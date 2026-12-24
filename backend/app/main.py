@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Dict
 from uuid import UUID
-from zoneinfo import ZoneInfo
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -12,7 +11,7 @@ import os
 from fastapi.staticfiles import StaticFiles
 from . import models, storage
 from .database import Base, SessionLocal, engine
-from .routers import ai, auth as auth_router, chats, contacts, notifications, status, upload
+from .routers import ai, auth as auth_router, chats, contacts, link_preview, notifications, status, upload
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -147,6 +146,8 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS location_data JSONB;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS forwarded_from_id UUID REFERENCES messages(id) ON DELETE SET NULL;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS forwarded_from_name VARCHAR(120);"))
+            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_type VARCHAR(16) NOT NULL DEFAULT 'none';"))
+            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_hash VARCHAR(255);"))
         except Exception as col_err:
             print(f"Warning verifying columns/tables: {col_err}")
 
@@ -215,6 +216,7 @@ app.include_router(notifications.router)
 app.include_router(status.router)
 app.include_router(upload.router)
 app.include_router(ai.router)
+app.include_router(link_preview.router)
 
 class CachedStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):

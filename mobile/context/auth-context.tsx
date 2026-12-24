@@ -40,11 +40,35 @@ export interface UserAccount {
   qrCode?: string;
 }
 
+export interface OtpRequestResult {
+  success: boolean;
+  channel?: 'phone' | 'email';
+  identifier?: string;
+  isExistingUser?: boolean;
+  expiresInSeconds?: number;
+  deliveryMode?: 'smtp' | 'sms' | 'dev';
+  devCode?: string | null;
+  message?: string;
+  error?: string;
+}
+
+export interface OtpVerifyResult {
+  success: boolean;
+  isNewUser?: boolean;
+  requiresTwoStep?: boolean;
+  requiresProfileSetup?: boolean;
+  hasBackup?: boolean;
+  backupInfo?: any;
+  error?: string;
+}
+
 interface AuthContextType {
   user: UserAccount | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   pendingTwoStepUser: UserAccount | null;
+  requestOtp: (channel: 'phone' | 'email', identifier: string) => Promise<OtpRequestResult>;
+  verifyOtp: (channel: 'phone' | 'email', identifier: string, code: string) => Promise<OtpVerifyResult>;
   login: (emailOrUsername: string, password: string) => Promise<{ success: boolean; requiresTwoStep?: boolean; error?: string }>;
   verifyTwoStep: (password: string) => Promise<{ success: boolean; error?: string }>;
   setTwoStepPassword: (password: string, recoveryEmail?: string) => Promise<{ success: boolean; error?: string }>;
@@ -200,6 +224,103 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadAuthSession();
   }, [loadAuthSession]);
 
+  const requestOtp = async (
+    channel: 'phone' | 'email',
+    identifier: string
+  ): Promise<OtpRequestResult> => {
+    try {
+      const response = await fetch(`${API_URL}/auth/otp/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel, identifier: identifier.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return {
+          success: false,
+          error: extractErrorMessage(data, 'Could not send verification code.'),
+        };
+      }
+      return {
+        success: true,
+        channel: data.channel,
+        identifier: data.identifier,
+        isExistingUser: Boolean(data.is_existing_user),
+        expiresInSeconds: data.expires_in_seconds ?? 600,
+        deliveryMode: data.delivery_mode,
+        devCode: data.dev_code ?? null,
+        message: data.message,
+      };
+    } catch (e: any) {
+      return {
+        success: false,
+        error: e?.message ? `Connection error: ${e.message}` : 'Network error. Please try again.',
+      };
+    }
+  };
+
+  const verifyOtp = async (
+    channel: 'phone' | 'email',
+    identifier: string,
+    code: string
+  ): Promise<OtpVerifyResult> => {
+    try {
+      const deviceName =
+        Device.modelName ||
+        Device.deviceName ||
+        (Platform.OS === 'ios' ? 'iOS Device' : Platform.OS === 'android' ? 'Android Device' : 'Web Client');
+      const deviceType = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
+
+      const response = await fetch(`${API_URL}/auth/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel,
+          identifier: identifier.trim(),
+          code: code.trim(),
+          device_name: deviceName,
+          device_type: deviceType,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return {
+          success: false,
+          error: extractErrorMessage(data, 'Invalid or expired verification code.'),
+        };
+      }
+
+      const token = data.access_token;
+      await AsyncStorage.setItem(TOKEN_STORAGE_KEY, token);
+
+      const formattedUser = data.user ? formatUserFromApi(data.user) : null;
+      if (data.requires_two_step && formattedUser) {
+        setPendingTwoStepUser(formattedUser);
+      } else if (formattedUser) {
+        setUser(formattedUser);
+        setIsAuthenticated(true);
+        setPendingTwoStepUser(null);
+        await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(formattedUser));
+      } else {
+        await loadAuthSession();
+      }
+
+      return {
+        success: true,
+        isNewUser: Boolean(data.is_new_user),
+        requiresTwoStep: Boolean(data.requires_two_step),
+        requiresProfileSetup: Boolean(data.requires_profile_setup),
+        hasBackup: Boolean(data.has_backup),
+        backupInfo: data.backup_info ?? null,
+      };
+    } catch (e: any) {
+      return {
+        success: false,
+        error: e?.message ? `Connection error: ${e.message}` : 'Network error. Please try again.',
+      };
+    }
+  };
+
   const login = async (
     emailOrUsername: string,
     password: string
@@ -318,6 +439,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (response.ok) {
           const result = await response.json();
           if (result.valid) {
+            if (pendingTwoStepUser) {
+              setUser(pendingTwoStepUser);
+              setIsAuthenticated(true);
+              await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(pendingTwoStepUser));
+              setPendingTwoStepUser(null);
+            } else {
+              await loadAuthSession();
+            }
             return { success: true };
           }
         }
@@ -554,6 +683,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (profileData.joined !== undefined) payload.joined = profileData.joined;
         if (profileData.reportsTo !== undefined) payload.reports_to = profileData.reportsTo;
         if (profileData.phone !== undefined) payload.phone = profileData.phone;
+        if (profileData.email !== undefined && profileData.email.trim()) {
+          payload.email = profileData.email.trim().toLowerCase();
+        }
         if (profileData.coffeePreference !== undefined) payload.coffee_preference = profileData.coffeePreference;
         if (profileData.topics !== undefined) payload.topics = profileData.topics;
         if (profileData.coffeeMatchingGender !== undefined) {
@@ -569,12 +701,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify(payload)
         });
 
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(extractErrorMessage(errData, 'Could not update profile details.'));
+        }
+
         if (res.ok) {
           const serverUser = await res.json();
           const syncedUser: UserAccount = {
             ...updated,
             fullName: serverUser.full_name || updated.fullName,
             username: serverUser.username || updated.username,
+            email: serverUser.email || updated.email,
             avatarUrl: serverUser.avatar_url || updated.avatarUrl,
             organization: serverUser.organization ?? updated.organization,
             aboutMe: serverUser.bio ?? updated.aboutMe,
@@ -740,6 +878,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLoading,
         pendingTwoStepUser,
+        requestOtp,
+        verifyOtp,
         login,
         verifyTwoStep,
         setTwoStepPassword,

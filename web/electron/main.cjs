@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeImage, session, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const isDev = !app.isPackaged;
@@ -76,6 +77,29 @@ app.whenReady().then(() => {
       return before;
     } catch {
       return 0;
+    }
+  });
+
+  ipcMain.handle('minichat:set-app-icon', async (_event, iconId) => {
+    try {
+      const safeId = String(iconId || 'classic').replace(/[^a-z0-9_]/gi, '');
+      const candidates = [
+        path.join(__dirname, '..', 'dist', 'images', 'icons', `${safeId}.png`),
+        path.join(__dirname, '..', 'public', 'images', 'icons', `${safeId}.png`),
+      ];
+      const match = candidates.find((p) => fs.existsSync(p));
+      if (!match) return false;
+      const img = nativeImage.createFromPath(match);
+      if (img.isEmpty()) return false;
+      if (process.platform === 'darwin' && app.dock) {
+        app.dock.setIcon(img);
+      }
+      BrowserWindow.getAllWindows().forEach((win) => {
+        if (process.platform !== 'darwin') win.setIcon(img);
+      });
+      return true;
+    } catch {
+      return false;
     }
   });
 

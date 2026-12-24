@@ -46,7 +46,7 @@ const colors = {
     destructive: '#ef4444',
     destructiveForeground: '#ffffff',
 
-    // Borders and input outlines
+    // Subtle hairline dividers and input lines
     border: '#e5ded4',
     input: '#e5ded4',
 

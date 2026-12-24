@@ -1,4 +1,4 @@
-import { Text, TextInput } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -14,6 +14,7 @@ import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } from '@/context/chat-context';
 import { CurvedCardBackground } from '@/components/CurvedCardBackground';
 import { BackButton } from '@/components/BackButton';
+import { isDoodlePreset } from '@/components/ChatDoodleBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
@@ -23,6 +24,10 @@ import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
 import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment } from '@/components/chat/ChatMediaAttachments';
+import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
+import { LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
+import { ViewOnceBubble } from '@/components/chat/ViewOnceBubble';
+import { encodeEphemeralText, parseEphemeralText, type EphemeralViewLimit } from '@/utils/chatEnhancements';
 import { ChatMediaTile, getMediaMosaicRows } from '@/components/chat/ChatMediaTile';
 import { styles } from '@/components/chat/chat-thread-styles';
 import { StoryViewerModal, StatusStory } from '@/components/status';
@@ -675,11 +680,10 @@ function Bubble({
               </Pressable>
             ) : isDoc ? (
               resolvedUri ? (
-                <DocumentAttachment
+                <DocumentPreviewCard
                   uri={resolvedUri}
-                  filename={docName}
-                  autoDownload={autoDownloadMedia && mediaLoadingPolicy.documents}
-                  accentColor={activeColor}
+                  fileName={docName}
+                  mine={mine}
                 />
               ) : (
                 <View style={[styles.docBubbleCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -833,9 +837,30 @@ function Bubble({
               mediaLoadingPolicy={mediaLoadingPolicy}
             />
           )}
-          <Text {...({ preserveFont: true } as any)} style={[styles.bubbleTextClean, (colors.compactBubbles || colors.compactUi) && { fontSize: 14, lineHeight: 19 }, message.isDeleted && styles.deletedMessageText, { color: colors.foreground, textAlign: mine ? 'right' : 'left', fontFamily: colors.chatFontFamily }]}>
-            {message.text}
-          </Text>
+          {(() => {
+            const parsedEph = parseEphemeralText(message.text);
+            if (parsedEph.maxViews && !message.isDeleted) {
+              return (
+                <ViewOnceBubble
+                  messageId={message.id}
+                  maxViews={parsedEph.maxViews}
+                  cleanText={parsedEph.cleanText}
+                  mediaUrl={message.mediaUrl}
+                  mediaType={message.mediaType}
+                  mine={mine}
+                />
+              );
+            }
+            const firstUrl = !message.isDeleted ? extractFirstUrl(parsedEph.cleanText) : null;
+            return (
+              <>
+                <Text {...({ preserveFont: true } as any)} style={[styles.bubbleTextClean, (colors.compactBubbles || colors.compactUi) && { fontSize: 14, lineHeight: 19 }, message.isDeleted && styles.deletedMessageText, { color: colors.foreground, textAlign: mine ? 'right' : 'left', fontFamily: colors.chatFontFamily }]}>
+                  {parsedEph.cleanText}
+                </Text>
+                {firstUrl && <LinkPreviewCard url={firstUrl} mine={mine} />}
+              </>
+            );
+          })()}
           <View style={[styles.bubbleMetaClean, mine && { alignSelf: 'flex-end' }]}>
             <Text style={[styles.bubbleTimeClean, { color: colors.mutedForeground }]}>
               {formatMessageTime(message.createdAt)}{message.isEdited && !message.isDeleted ? ' · edited' : ''}
@@ -916,7 +941,7 @@ function FlyingDeleteBubble({ ghost, accentColor }: { ghost: FlyingDeleteGhost; 
         paddingVertical: 9,
         borderRadius: 16,
         backgroundColor: ghost.mine ? `${accentColor}26` : colors.card,
-        borderWidth: 1,
+        
         borderColor: ghost.mine ? `${accentColor}66` : colors.border,
         justifyContent: 'center',
         alignItems: ghost.mine ? 'flex-end' : 'flex-start',
@@ -1254,7 +1279,7 @@ function SwipeableBubble({
             <View style={{ alignSelf: item.message.sender === 'me' ? 'flex-end' : 'flex-start', flexDirection: 'row', gap: 5, marginTop: -3, marginHorizontal: 8 }}>
               {item.message.isPinned && <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>📌 Pinned</Text>}
               {(item.message.reactions || []).map((reaction) => (
-                <View key={reaction.reaction} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                <View key={reaction.reaction} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, backgroundColor: colors.card,  borderColor: colors.border }}>
                   <Text style={{ color: colors.foreground, fontSize: 12 }}>{reaction.reaction} {reaction.count}</Text>
                 </View>
               ))}
@@ -1360,7 +1385,13 @@ export default function ChatThreadScreen() {
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [deleteChoiceVisible, setDeleteChoiceVisible] = useState(false);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  const { systemPrefs } = useThemePreference();
   const [draft, setDraft] = useState('');
+  const [viewLimit, setViewLimit] = useState<EphemeralViewLimit | null>(() =>
+    systemPrefs.defaultViewLimit === 1 || systemPrefs.defaultViewLimit === 2
+      ? systemPrefs.defaultViewLimit
+      : null,
+  );
   const updateTypingState = useChatTyping(conversation?.id, sendTyping);
   const [inputHeight, setInputHeight] = useState(44);
   const inputContentBaseHeightRef = useRef<number | null>(null);
@@ -2175,9 +2206,12 @@ export default function ChatThreadScreen() {
     setSelectedMediaName(null);
     setReplyingTo(null);
 
+    const outgoingText = viewLimit ? encodeEphemeralText(cleanText, viewLimit) : cleanText;
+    if (viewLimit && !systemPrefs.defaultViewLimit) setViewLimit(null);
+
     void sendMessage(
       conversation.id,
-      cleanText,
+      outgoingText,
       selectedMedia || undefined,
       selectedMediaType || (selectedMedia ? 'image' : undefined),
       replyingTo || undefined,
@@ -2280,7 +2314,7 @@ export default function ChatThreadScreen() {
             { backgroundColor: colors.background },
           ]}
         >
-          {Boolean(colors.chatBackground) && (
+          {Boolean(colors.chatBackground) && !isDoodlePreset(colors.chatBackground) && (
             <>
               <Image
                 source={{ uri: colors.chatBackground }}
@@ -2852,6 +2886,50 @@ export default function ChatThreadScreen() {
                   }
                 }}
               />}
+
+              {!isRecordingVoice && <Pressable
+                accessibilityLabel="Toggle View Once or View Twice"
+                accessibilityRole="button"
+                onPress={() => {
+                  if (!canSendTeamMessages) return;
+                  Haptics.selectionAsync();
+                  setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null));
+                }}
+                style={({ pressed }) => [
+                  styles.emojiInsideBtn,
+                  {
+                    right: 34,
+                    opacity: !canSendTeamMessages ? 0.35 : pressed ? 0.6 : 1,
+                    backgroundColor: viewLimit ? colors.primary + '22' : 'transparent',
+                    borderRadius: 12,
+                  },
+                ]}
+                disabled={!canSendTeamMessages}
+                hitSlop={6}
+              >
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    borderWidth: 1.5,
+                    borderStyle: 'dashed',
+                    borderColor: viewLimit ? colors.primary : colors.mutedForeground,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: viewLimit ? colors.primary : colors.mutedForeground,
+                    }}
+                  >
+                    {viewLimit ? `${viewLimit}×` : '1×'}
+                  </Text>
+                </View>
+              </Pressable>}
 
               {!isRecordingVoice && <Pressable
                 accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}

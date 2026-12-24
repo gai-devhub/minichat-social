@@ -27,6 +27,9 @@ import { useAuth } from './lib/context';
 import { useWorkspace } from './lib/socialStore';
 import { CallProvider } from './lib/callContext';
 import { CallOverlays } from './components/call/CallOverlays';
+import { SeasonalAmbientOverlay, SeasonalBrandBadge, useActiveOccasion } from './components/common/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from './components/common/AppIcons';
+import { useTheme } from './lib/ThemeContext';
 
 function pageForRoute(path: string, segments: string[]): ReactNode {
   if (path === '/' || path === '/messages') {
@@ -92,12 +95,17 @@ function AppRail({
   onCloseDrawers: () => void;
 }) {
   const { unreadMessages } = useWorkspace();
+  const { systemPrefs } = useTheme();
+  const activeOccasion = useActiveOccasion();
+  const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
   const drawerActive = notificationsOpen || callsOpen || communitiesOpen || contactsOpen;
 
   return (
     <aside className="app-rail" aria-label="MiniChat navigation">
       <Link className="app-rail__brand" to="/messages" onNavigate={onCloseDrawers} title="MiniChat" aria-label="MiniChat home">
-        <img src="./images/side-icon.png" alt="" aria-hidden="true" />
+        <SeasonalBrandBadge hatSize={28}>
+          <MiniChatAppIcon iconId={resolvedIcon} size={36} />
+        </SeasonalBrandBadge>
         <span className="app-rail__wordmark">MiniChat</span>
       </Link>
       <nav className="app-rail__nav" aria-label="MiniChat pages">
@@ -298,6 +306,7 @@ function SocialShell() {
           <EditProfileDrawer open={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
         </main>
       </div>
+      <SeasonalAmbientOverlay />
       <CallOverlays />
     </CallProvider>
   );

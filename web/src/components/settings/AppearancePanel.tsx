@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
+  Archive,
   Accessibility,
   Check,
   ChevronRight,
   Clock,
   Contrast,
+  CornerDownLeft,
+  Eye,
+  Flame,
   HardDrive,
   ImagePlus,
+  Link2,
   Minimize2,
   Monitor,
   Moon,
@@ -15,6 +20,7 @@ import {
   RotateCcw,
   Search,
   Smartphone,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -30,6 +36,19 @@ import {
   useTheme,
   type ThemePreference,
 } from '../../lib/ThemeContext';
+import {
+  OCCASION_LIST,
+  detectOccasionForDate,
+  OCCASIONS,
+  type SeasonalOverride,
+} from '../../lib/occasions';
+import { SeasonalHatSvg } from '../common/SeasonalDecor';
+import {
+  APP_ICON_CATALOG,
+  MiniChatAppIcon,
+  resolveAppIconId,
+  type AppIconId,
+} from '../common/AppIcons';
 import { SettingsGroup, SettingsRow, ToggleRow } from './SettingsControls';
 
 type PrefTab = 'display' | 'performance' | 'accessibility' | 'storage';
@@ -650,6 +669,175 @@ export function AppearancePanel() {
               hint="Tighter spacing, cards, and controls across the app"
               checked={systemPrefs.compactUi}
               onChange={(checked) => updateSystemPrefs({ compactUi: checked })}
+            />
+            <ToggleRow
+              icon={<Sparkles size={16} />}
+              title="Seasonal Animations"
+              hint="Festive app icon hats & subtle ambient animations for holidays"
+              checked={systemPrefs.seasonalAnimations ?? true}
+              onChange={(checked) => updateSystemPrefs({ seasonalAnimations: checked })}
+            />
+            {(systemPrefs.seasonalAnimations ?? true) && (() => {
+              const autoId = detectOccasionForDate();
+              const autoLabel = autoId ? `Auto (${OCCASIONS[autoId].shortLabel})` : 'Auto (by date)';
+              const currentOverride: SeasonalOverride = systemPrefs.seasonalOverride ?? 'auto';
+              return (
+                <div className="seasonal-picker-box">
+                  <div className="seasonal-picker-box__head">
+                    <span className="seasonal-picker-box__title">Occasion Theme &amp; Preview</span>
+                    <span className="seasonal-picker-box__sub">
+                      {currentOverride === 'auto'
+                        ? autoId
+                          ? `Active today: ${OCCASIONS[autoId].name}`
+                          : 'Automatically activates on holidays'
+                        : currentOverride === 'none'
+                          ? 'Hidden'
+                          : `Previewing ${OCCASIONS[currentOverride].name}`}
+                    </span>
+                  </div>
+                  <div className="seasonal-chips" role="radiogroup" aria-label="Seasonal occasion">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={currentOverride === 'auto'}
+                      className={`seasonal-chip${currentOverride === 'auto' ? ' is-active' : ''}`}
+                      onClick={() => updateSystemPrefs({ seasonalOverride: 'auto' })}
+                    >
+                      <span>{autoLabel}</span>
+                    </button>
+                    {OCCASION_LIST.map((item) => {
+                      const active = currentOverride === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`seasonal-chip${active ? ' is-active' : ''}`}
+                          onClick={() => updateSystemPrefs({ seasonalOverride: item.id })}
+                        >
+                          <SeasonalHatSvg occasion={item.id} size={18} />
+                          <span>{item.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Custom App Icon Gallery (16 Icons: Auto + Classic + 8 Occasions + 7 Styles) */}
+            {(() => {
+              const selectedIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+              const autoResolved = resolveAppIconId('auto');
+              return (
+                <div className="seasonal-picker-box">
+                  <div className="seasonal-picker-box__head">
+                    <span className="seasonal-picker-box__title">App Icon ({APP_ICON_CATALOG.length} Styles)</span>
+                    <span className="seasonal-picker-box__sub">
+                      {selectedIcon === 'auto'
+                        ? 'Auto-switches for holidays'
+                        : `Selected: ${APP_ICON_CATALOG.find((i) => i.id === selectedIcon)?.name ?? 'Classic'}`}
+                    </span>
+                  </div>
+                  <div className="app-icon-grid" role="radiogroup" aria-label="App icon">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selectedIcon === 'auto'}
+                      className={`app-icon-tile${selectedIcon === 'auto' ? ' is-active' : ''}`}
+                      onClick={() => {
+                        updateSystemPrefs({ appIcon: 'auto' });
+                        notify('App icon set to Auto (seasonal)');
+                      }}
+                    >
+                      <MiniChatAppIcon iconId={autoResolved} size={44} />
+                      <span>Auto</span>
+                    </button>
+                    {APP_ICON_CATALOG.map((icon) => {
+                      const active = selectedIcon === icon.id;
+                      return (
+                        <button
+                          key={icon.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`app-icon-tile${active ? ' is-active' : ''}`}
+                          onClick={() => {
+                            updateSystemPrefs({ appIcon: icon.id });
+                            notify(`App icon updated to ${icon.name}`);
+                          }}
+                        >
+                          <MiniChatAppIcon iconId={icon.id} size={44} />
+                          <span>{icon.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* WhatsApp & Telegram-style Chat Controls */}
+            <ToggleRow
+              icon={<Link2 size={16} />}
+              title="Rich Link Previews"
+              hint="Generate WhatsApp & Telegram-style website cards for links in chat"
+              checked={systemPrefs.linkPreviews ?? true}
+              onChange={(checked) => updateSystemPrefs({ linkPreviews: checked })}
+            />
+            <ToggleRow
+              icon={<Flame size={16} />}
+              title="Chat Streaks (🔥)"
+              hint="Show Snap-style consecutive-day flame badges on active chats"
+              checked={systemPrefs.showStreaks ?? true}
+              onChange={(checked) => updateSystemPrefs({ showStreaks: checked })}
+            />
+            <ToggleRow
+              icon={<Clock size={16} />}
+              title="Streak Expiry Reminders (⏳)"
+              hint="Show an hourglass indicator before a daily streak expires"
+              checked={systemPrefs.streakReminders ?? true}
+              onChange={(checked) => updateSystemPrefs({ streakReminders: checked })}
+            />
+            <ToggleRow
+              icon={<CornerDownLeft size={16} />}
+              title="Enter Key Sends Message"
+              hint="Press Enter to send, Shift+Enter for a new line"
+              checked={systemPrefs.sendWithEnter ?? true}
+              onChange={(checked) => updateSystemPrefs({ sendWithEnter: checked })}
+            />
+            <ToggleRow
+              icon={<Archive size={16} />}
+              title="Keep Chats Archived"
+              hint="Archived chats stay archived even when new messages arrive"
+              checked={systemPrefs.keepChatsArchived ?? false}
+              onChange={(checked) => updateSystemPrefs({ keepChatsArchived: checked })}
+            />
+            <SettingsRow
+              icon={<Eye size={16} />}
+              title="Default View-Once / Twice Mode"
+              hint="Default ephemeral view limit for newly composed messages"
+              control={
+                <div className="seasonal-chips" role="radiogroup" aria-label="Default view limit">
+                  {([
+                    { val: 0, label: 'Off' },
+                    { val: 1, label: '1× Once' },
+                    { val: 2, label: '2× Twice' },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      role="radio"
+                      aria-checked={(systemPrefs.defaultViewLimit ?? 0) === opt.val}
+                      className={`seasonal-chip${(systemPrefs.defaultViewLimit ?? 0) === opt.val ? ' is-active' : ''}`}
+                      onClick={() => updateSystemPrefs({ defaultViewLimit: opt.val })}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              }
             />
           </div>
         )}

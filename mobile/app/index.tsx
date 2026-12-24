@@ -19,7 +19,7 @@ export default function IndexGateway() {
   }
 
   if (!isAuthenticated) {
-    return <Redirect href="/auth/login" />;
+    return <Redirect href="/auth/welcome" />;
   }
 
   if (isPasscodeSet && !isUnlocked) {

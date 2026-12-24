@@ -1,29 +1,45 @@
-import { Text, TextInput } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { BackButton } from '@/components/BackButton';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 
 export default function ForgotPasswordPage() {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
+  const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
   const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, 24);
   const { requestPasswordReset } = useAuth();
 
   const [email, setEmail] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleSendCode = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setErrorMessage('');
 
     if (!email.trim() || !email.includes('@')) {
-      Alert.alert('Invalid Email', 'Please enter a valid company or work email address.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
 
@@ -34,11 +50,12 @@ export default function ForgotPasswordPage() {
     if (res.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.push({
-        pathname: '/auth/verify-code',
+        pathname: '/auth/verify-code' as any,
         params: { email: email.trim().toLowerCase() },
-      } as any);
+      });
     } else {
-      Alert.alert('Request Failed', res.error || 'Could not send verification code.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage(res.error || 'Could not send verification code.');
     }
   };
 
@@ -47,50 +64,53 @@ export default function ForgotPasswordPage() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 20) }]}>
+        <BackButton />
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: topInset + 10, paddingBottom: insets.bottom + 20 },
+          { paddingBottom: Math.max(insets.bottom, 24) + 16 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.centerContainer}>
-          {/* Brand App Icon & Header */}
           <View style={styles.brandSection}>
-            <View style={[styles.iconContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Image
-                source={require('@/assets/images/icon.png')}
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
+            <View style={{ marginBottom: 16 }}>
+              <MiniChatAppIcon iconId={resolvedIcon} size={76} />
             </View>
-
             <Text style={[styles.title, { color: colors.foreground }]}>Reset Password</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              Enter your registered work email and we will send you a 6-digit verification code
+              Enter your email address and we&apos;ll send you a 6-digit verification code
             </Text>
           </View>
 
-          {/* Form Container */}
           <View style={styles.formContainer}>
-            {/* Email Input */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                REGISTERED COMPANY EMAIL
+                EMAIL ADDRESS
               </Text>
               <View
                 style={[
                   styles.inputWrap,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+                  { borderBottomColor: errorMessage ? colors.destructive : colors.border },
                 ]}
               >
-                <Ionicons name="mail-outline" size={18} color={colors.mutedForeground} />
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={errorMessage ? colors.destructive : colors.mutedForeground}
+                />
                 <TextInput
                   value={email}
-                  onChangeText={setEmail}
-                  placeholder="e.g. gai.dev.official@ji-corp.com"
+                  onChangeText={(val) => {
+                    setEmail(val);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="e.g. alex@example.com"
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.textInput, { color: colors.foreground }]}
                   autoCapitalize="none"
@@ -104,44 +124,49 @@ export default function ForgotPasswordPage() {
                   </Pressable>
                 )}
               </View>
-            </View>
-
-            {/* Send Code Button */}
-            <Pressable
-              onPress={handleSendCode}
-              disabled={isSending}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { opacity: pressed || isSending ? 0.85 : 1 },
-              ]}
-            >
-              <LinearGradient
-                colors={[colors.primary, '#f05a47']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.btnGradient}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {isSending ? 'Sending Code...' : 'Send 6-Digit Code'}
+              {errorMessage ? (
+                <Text style={[styles.inlineError, { color: colors.destructive }]}>
+                  {errorMessage}
                 </Text>
-                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-              </LinearGradient>
-            </Pressable>
-
-            {/* Back to Login Link */}
-            <View style={styles.bottomLinkWrap}>
-              <Text style={[styles.bottomText, { color: colors.mutedForeground }]}>
-                Remember your password?{' '}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  router.push('/auth/login' as any);
-                }}
-              >
-                <Text style={[styles.bottomLinkText, { color: colors.primary }]}>Sign In</Text>
-              </Pressable>
+              ) : null}
             </View>
+          </View>
+        </View>
+
+        <View style={styles.bottomWrap}>
+          <Pressable
+            onPress={handleSendCode}
+            disabled={isSending}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { opacity: pressed || isSending ? 0.85 : 1 },
+            ]}
+          >
+            <LinearGradient
+              colors={[colors.primary, '#f05a47']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.btnGradient}
+            >
+              <Text style={styles.primaryBtnText}>
+                {isSending ? 'Sending Code...' : 'Send 6-Digit Code'}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </Pressable>
+
+          <View style={styles.bottomLinkWrap}>
+            <Text style={[styles.bottomText, { color: colors.mutedForeground }]}>
+              Remember your password?{' '}
+            </Text>
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.replace('/auth/login' as any);
+              }}
+            >
+              <Text style={[styles.bottomLinkText, { color: colors.primary }]}>Sign In</Text>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -150,16 +175,14 @@ export default function ForgotPasswordPage() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  scroll: {
-    flex: 1,
-  },
+  screen: { flex: 1 },
+  topBar: { paddingHorizontal: 18, paddingBottom: 6 },
+  scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 22,
+    paddingTop: 24,
   },
   centerContainer: {
     width: '100%',
@@ -168,31 +191,12 @@ const styles = StyleSheet.create({
   },
   brandSection: {
     alignItems: 'center',
-    marginBottom: 24,
-  },
-  iconContainer: {
-    width: 76,
-    height: 76,
-    borderRadius: 22,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 4,
-    marginBottom: 16,
-  },
-  appIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
+    marginBottom: 28,
   },
   title: {
     fontFamily: 'Outfit_700Bold',
-    fontSize: 26,
-    letterSpacing: -0.5,
+    fontSize: 25,
+    letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
@@ -203,12 +207,8 @@ const styles = StyleSheet.create({
     maxWidth: 300,
     lineHeight: 19,
   },
-  formContainer: {
-    gap: 16,
-  },
-  inputGroup: {
-    gap: 6,
-  },
+  formContainer: { gap: 18 },
+  inputGroup: { gap: 6 },
   inputLabel: {
     fontFamily: 'Inter_700Bold',
     fontSize: 11,
@@ -217,23 +217,33 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 46,
+    borderBottomWidth: 1.5,
+    paddingHorizontal: 2,
     gap: 10,
   },
   textInput: {
     flex: 1,
     height: '100%',
     fontFamily: 'Inter_500Medium',
-    fontSize: 14.5,
+    fontSize: 15,
+  },
+  inlineError: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+    marginTop: 4,
+  },
+  bottomWrap: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    gap: 12,
+    paddingTop: 24,
   },
   primaryBtn: {
-    height: 52,
+    height: 50,
     borderRadius: 14,
     overflow: 'hidden',
-    marginTop: 8,
   },
   btnGradient: {
     flex: 1,
@@ -244,22 +254,21 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontFamily: 'Inter_700Bold',
-    fontSize: 16,
+    fontSize: 15,
     color: '#FFFFFF',
-    letterSpacing: -0.2,
   },
   bottomLinkWrap: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 10,
+    alignItems: 'center',
+    paddingVertical: 4,
   },
   bottomText: {
     fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
   },
   bottomLinkText: {
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13.5,
   },
 });

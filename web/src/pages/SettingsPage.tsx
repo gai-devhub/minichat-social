@@ -4,14 +4,17 @@ import {
   Clock,
   Eye,
   Globe,
+  HardDrive,
   KeyRound,
   Link2,
   LogOut,
+  MonitorSmartphone,
   Palette,
   Pencil,
   QrCode,
   Radio,
   Search,
+  ShieldCheck,
   Smartphone,
   UserRound,
 } from 'lucide-react';
@@ -44,36 +47,35 @@ const SETTINGS_GROUPS = [
   {
     group: 'Account',
     items: [
-      { key: 'profile', label: 'Profile', icon: <UserRound size={16} /> },
-      { key: 'linked-devices', label: 'Linked devices', icon: <QrCode size={16} /> },
-      { key: 'availability', label: 'Availability', icon: <Clock size={16} /> },
-      { key: 'phone-number', label: 'Phone number', icon: <Smartphone size={16} /> },
+      { key: 'profile', label: 'Profile', icon: <UserRound size={15} />, color: '#3B82F6' },
+      { key: 'linked-devices', label: 'Linked devices', icon: <QrCode size={15} />, color: '#10B981' },
+      { key: 'availability', label: 'Availability', icon: <Clock size={15} />, color: '#F59E0B' },
+      { key: 'phone-number', label: 'Phone number', icon: <Smartphone size={15} />, color: '#06B6D4' },
     ],
   },
   {
-    group: 'Preferences',
+    group: 'Chats & Display',
     items: [
-      { key: 'appearance', label: 'Appearance', icon: <Palette size={16} /> },
-      { key: 'notifications', label: 'Notifications', icon: <Bell size={16} /> },
-      { key: 'status-settings', label: 'Status settings', icon: <Radio size={16} /> },
-      { key: 'language', label: 'Language', icon: <Globe size={16} /> },
+      { key: 'appearance', label: 'Appearance & Icons', icon: <Palette size={15} />, color: '#EC4899' },
+      { key: 'notifications', label: 'Notifications & Sounds', icon: <Bell size={15} />, color: '#EF4444' },
+      { key: 'status-settings', label: 'Stories & Status', icon: <Radio size={15} />, color: '#8B5CF6' },
+      { key: 'data-settings', label: 'Data & Storage', icon: <HardDrive size={15} />, color: '#14B8A6' },
+      { key: 'language', label: 'Language', icon: <Globe size={15} />, color: '#6366F1' },
     ],
   },
   {
     group: 'Privacy & Security',
     items: [
-      { key: 'privacy-settings', label: 'Privacy', icon: <Eye size={16} /> },
-      { key: 'connected-accounts', label: 'Connected accounts', icon: <Link2 size={16} /> },
-      { key: 'change-password', label: 'Password', icon: <KeyRound size={16} /> },
+      { key: 'privacy-settings', label: 'Privacy', icon: <Eye size={15} />, color: '#0EA5E9' },
+      { key: 'two-factor', label: 'Two-step verification', icon: <ShieldCheck size={15} />, color: '#22C55E' },
+      { key: 'active-sessions', label: 'Active sessions', icon: <MonitorSmartphone size={15} />, color: '#F97316' },
+      { key: 'connected-accounts', label: 'Connected accounts', icon: <Link2 size={15} />, color: '#A855F7' },
+      { key: 'change-password', label: 'Password', icon: <KeyRound size={15} />, color: '#64748B' },
     ],
   },
 ] as const;
 
-const HIDDEN_SECTIONS = [
-  { key: 'two-factor', label: 'Two-step verification' },
-  { key: 'active-sessions', label: 'Active sessions' },
-  { key: 'data-settings', label: 'Data & storage' },
-] as const;
+const HIDDEN_SECTIONS = [] as const;
 
 const ALL_SETTINGS = [
   ...SETTINGS_GROUPS.flatMap((g) => [...g.items]),
@@ -137,7 +139,13 @@ export default function SettingsPage({ section }: { section: string }) {
                       to={`/settings/${item.key}`}
                       className={`settings-menu__item${activeSection === item.key ? ' is-active' : ''}`}
                     >
-                      {item.icon}
+                      <span
+                        className="settings-menu__badge"
+                        style={{ backgroundColor: item.color }}
+                        aria-hidden="true"
+                      >
+                        {item.icon}
+                      </span>
                       <span>{item.label}</span>
                     </Link>
                   ))}

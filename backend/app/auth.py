@@ -56,17 +56,26 @@ def get_current_user(
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        uid: Optional[str] = payload.get("uid")
         username: Optional[str] = payload.get("sub")
-        if username is None:
+        if uid is None and username is None:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
 
-    user = (
-        db.query(models.UserAccount)
-        .filter_by(username=username)
-        .first()
-    )
+    user = None
+    if uid:
+        from uuid import UUID
+        try:
+            user = db.query(models.UserAccount).filter_by(id=UUID(uid)).first()
+        except Exception:
+            user = None
+    if user is None and username:
+        user = (
+            db.query(models.UserAccount)
+            .filter_by(username=username)
+            .first()
+        )
     if user is None:
         raise credentials_exception
     return user

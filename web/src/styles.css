@@ -11,6 +11,7 @@
   --accent: #d7e4df;
   --destructive: #ef4444;
   --border: #e5ded4;
+  --input-line: #d6cec2;
   --canvas: #e6e1d7;
   --shadow: 0 8px 28px rgba(17, 32, 42, 0.06);
 }
@@ -27,12 +28,43 @@
   --accent: #36504b;
   --destructive: #ff746d;
   --border: #30444a;
+  --input-line: #30444a;
   --canvas: #0d161c;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Borderless cards, buttons, modals & pills (preserves hairline dividers & underline inputs) */
+.card,
+.btn,
+.btn-secondary,
+.btn-ghost,
+.icon-btn,
+.modal,
+.doc-modal,
+.doc-preview-card,
+.doc-preview-card__btn,
+.seasonal-picker-box,
+.seasonal-chip,
+.app-icon-tile,
+.view-once-pill,
+.appearance-theme-card,
+.appearance-tab,
+.appearance-font-pill,
+.settings-group__card,
+.chat__search,
+.composer__box,
+.bubble-clean,
+.reaction-pill,
+.input {
+  border-color: transparent !important;
+}
+
+input[data-underline='true'] {
+  border-bottom-color: var(--input-line) !important;
 }
 
 

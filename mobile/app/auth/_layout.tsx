@@ -9,11 +9,14 @@ export default function AuthLayout() {
         animation: 'slide_from_right',
       }}
     >
+      <Stack.Screen name="welcome" />
+      <Stack.Screen name="phone-verify" />
+      <Stack.Screen name="otp-verify" />
+      <Stack.Screen name="restore-backup" />
+      <Stack.Screen name="profile-setup" />
+      <Stack.Screen name="two-step-verify" />
+      <Stack.Screen name="passcode-verify" />
       <Stack.Screen name="login" />
-      <Stack.Screen name="register" />
-      <Stack.Screen name="c-onboard" />
-      <Stack.Screen name="avatar" />
-      <Stack.Screen name="details" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="verify-code" />
       <Stack.Screen name="reset-password" />

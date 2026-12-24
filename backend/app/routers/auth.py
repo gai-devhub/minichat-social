@@ -4,14 +4,14 @@ import hmac
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any, List, Optional, cast
+from typing import Any, List, Optional
 from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from .. import auth, database, models, schemas, storage
 from mails.mailer import (
@@ -297,7 +297,7 @@ def verify_registration_code(
         user.username,
     )
     access_token = auth.create_access_token(
-        data={"sub": user.username},
+        data={"sub": user.username, "uid": str(user.id)},
         expires_delta=timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
     return {
@@ -457,7 +457,7 @@ def verify_login_link_code(
     db.commit()
 
     access_token = auth.create_access_token(
-        data={"sub": user.username},
+        data={"sub": user.username, "uid": str(user.id)},
         expires_delta=timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
     return {
@@ -1623,7 +1623,6 @@ def _profile_with_activity(
     *,
     include_private_me: bool = False,
 ):
-    now = datetime.now(timezone.utc)
     sent_messages = (
         db.query(func.count(models.Message.id))
         .filter(
@@ -1921,3 +1920,927 @@ def unlink_qr_device(
     db.delete(session_row)
     db.commit()
     return {"status": "unlinked"}
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp-Style Unified Phone / Email OTP Auth + Chat Backup Endpoints
+# ---------------------------------------------------------------------------
+
+
+def _normalize_phone(raw: str) -> str:
+    cleaned = "".join(ch for ch in raw.strip() if ch.isdigit() or ch == "+")
+    if not cleaned:
+        return ""
+    if not cleaned.startswith("+"):
+        cleaned = f"+{cleaned}"
+    digits = "".join(ch for ch in cleaned if ch.isdigit())
+    if len(digits) < 7 or len(digits) > 15:
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a valid phone number with country code (e.g. +15551234567).",
+        )
+    return f"+{digits}"
+
+
+def _normalize_email(raw: str) -> str:
+    cleaned = raw.strip().lower()
+    if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    return cleaned
+
+
+def _find_user_by_channel(
+    db: Session, channel: str, normalized_identifier: str
+) -> Optional[models.UserAccount]:
+    if channel == "email":
+        return (
+            db.query(models.UserAccount)
+            .filter(func.lower(models.UserAccount.email) == normalized_identifier)
+            .first()
+        )
+    # Phone lookup: compare stripped digits so formatted legacy phones still match
+    target_digits = "".join(ch for ch in normalized_identifier if ch.isdigit())
+    exact = (
+        db.query(models.UserAccount)
+        .filter(models.UserAccount.phone == normalized_identifier)
+        .first()
+    )
+    if exact:
+        return exact
+    candidates = (
+        db.query(models.UserAccount)
+        .filter(models.UserAccount.phone.isnot(None))
+        .all()
+    )
+    for candidate in candidates:
+        cand_digits = "".join(ch for ch in (candidate.phone or "") if ch.isdigit())
+        if cand_digits and cand_digits == target_digits:
+            return candidate
+    return None
+
+
+def _generate_numeric_otp(length: int = 6) -> str:
+    return "".join(str(secrets.randbelow(10)) for _ in range(length))
+
+
+def _hash_otp(channel: str, identifier: str, code: str) -> str:
+    return hashlib.sha256(f"{channel}:{identifier}:{code.strip()}".encode("utf-8")).hexdigest()
+
+
+def _send_sms_via_twilio(to_phone: str, body: str) -> bool:
+    sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+    token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+    from_number = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+    if not (sid and token and from_number):
+        return False
+    try:
+        import urllib.parse
+        import urllib.request
+
+        url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+        data = urllib.parse.urlencode(
+            {"To": to_phone, "From": from_number, "Body": body}
+        ).encode("utf-8")
+        req = urllib.request.Request(url, data=data, method="POST")
+        auth_bytes = base64.b64encode(f"{sid}:{token}".encode("utf-8")).decode("ascii")
+        req.add_header("Authorization", f"Basic {auth_bytes}")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return 200 <= resp.status < 300
+    except Exception as sms_err:
+        print(f"[Auth OTP] Twilio SMS delivery failed for {to_phone}: {sms_err}")
+        return False
+
+
+def _format_bytes_human(num_bytes: int) -> str:
+    if not num_bytes or num_bytes <= 0:
+        return "0 B"
+    units = ["B", "KB", "MB", "GB"]
+    size = float(num_bytes)
+    idx = 0
+    while size >= 1024 and idx < len(units) - 1:
+        size /= 1024.0
+        idx += 1
+    return f"{size:.1f} {units[idx]}" if idx > 0 else f"{int(size)} {units[idx]}"
+
+
+def _build_backup_metadata(
+    db: Session, user: models.UserAccount
+) -> schemas.BackupMetadataOut:
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=user.id)
+        .first()
+    )
+    if not setting:
+        setting = models.UserBackupSetting(
+            user_id=user.id,
+            provider="none",
+            auto_backup_frequency="weekly",
+            include_videos=False,
+            include_media=True,
+            e2e_encrypted=False,
+            e2e_secret_type="none",
+        )
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+
+    conv_ids = [
+        m.conversation_id
+        for m in db.query(models.ConversationMember).filter_by(user_id=user.id).all()
+    ]
+    msg_count = (
+        db.query(models.Message)
+        .filter(models.Message.conversation_id.in_(conv_ids))
+        .count()
+        if conv_ids
+        else 0
+    )
+    contacts_count = db.query(models.Contact).filter_by(user_id=user.id).count()
+    # Rough estimate: ~480 bytes per serialized message + 2KB per conversation/contact metadata
+    est_bytes = max(1024, msg_count * 480 + len(conv_ids) * 1024 + contacts_count * 256)
+    has_secret = bool(setting.e2e_secret_hash)
+    secret_type = setting.e2e_secret_type if has_secret and setting.e2e_secret_type in ("passcode", "password") else "none"
+
+    return schemas.BackupMetadataOut(
+        provider=setting.provider or "none",
+        account_label=setting.account_label,
+        auto_backup_frequency=setting.auto_backup_frequency or "weekly",
+        include_videos=bool(setting.include_videos),
+        include_media=bool(setting.include_media),
+        e2e_encrypted=bool(setting.e2e_encrypted) and has_secret,
+        has_e2e_secret=has_secret,
+        e2e_secret_type=secret_type,  # type: ignore[arg-type]
+        last_backup_at=setting.last_backup_at,
+        last_backup_size_bytes=int(setting.last_backup_size_bytes or 0),
+        formatted_last_backup_size=_format_bytes_human(int(setting.last_backup_size_bytes or 0)),
+        last_backup_message_count=int(setting.last_backup_message_count or 0),
+        last_backup_conversation_count=int(setting.last_backup_conversation_count or 0),
+        last_backup_filename=setting.last_backup_filename,
+        current_conversations_count=len(conv_ids),
+        current_messages_count=msg_count,
+        current_contacts_count=contacts_count,
+        estimated_size_bytes=est_bytes,
+        formatted_estimated_size=_format_bytes_human(est_bytes),
+    )
+
+
+def _generate_unique_username(db: Session, base_seed: str) -> str:
+    import re
+
+    clean = re.sub(r"[^a-z0-9._]", "", base_seed.lower())[:20] or "user"
+    candidate = clean
+    for _ in range(25):
+        exists = (
+            db.query(models.UserAccount)
+            .filter(func.lower(models.UserAccount.username) == candidate)
+            .first()
+        )
+        if not exists:
+            return candidate
+        candidate = f"{clean[:14]}{secrets.randbelow(9000) + 1000}"
+    return f"user_{secrets.token_hex(4)}"
+
+
+@router.post("/otp/request", response_model=schemas.OtpRequestOut)
+def request_auth_otp(
+    payload: schemas.OtpRequestIn,
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """
+    WhatsApp-style unified registration & login OTP request.
+    Supports both 'phone' and 'email' channels.
+    """
+    channel = payload.channel
+    normalized = (
+        _normalize_phone(payload.identifier)
+        if channel == "phone"
+        else _normalize_email(payload.identifier)
+    )
+
+    now = datetime.now(timezone.utc)
+    recent = (
+        db.query(models.AuthOtpChallenge)
+        .filter(
+            models.AuthOtpChallenge.channel == channel,
+            models.AuthOtpChallenge.identifier == normalized,
+            models.AuthOtpChallenge.consumed.is_(False),
+        )
+        .order_by(models.AuthOtpChallenge.created_at.desc())
+        .first()
+    )
+    if recent and recent.created_at:
+        created = recent.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if (now - created) < timedelta(seconds=25):
+            wait_sec = max(1, 25 - int((now - created).total_seconds()))
+            raise HTTPException(
+                status_code=429,
+                detail=f"Please wait {wait_sec}s before requesting a new code.",
+            )
+
+    # Mark previous active OTPs as consumed
+    db.query(models.AuthOtpChallenge).filter(
+        models.AuthOtpChallenge.channel == channel,
+        models.AuthOtpChallenge.identifier == normalized,
+        models.AuthOtpChallenge.consumed.is_(False),
+    ).update({"consumed": True})
+
+    code = _generate_numeric_otp(6)
+    challenge = models.AuthOtpChallenge(
+        channel=channel,
+        identifier=normalized,
+        code_hash=_hash_otp(channel, normalized, code),
+        expires_at=now + timedelta(minutes=10),
+        attempts=0,
+        consumed=False,
+    )
+    db.add(challenge)
+    db.commit()
+
+    existing_user = _find_user_by_channel(db, channel, normalized)
+    is_prod = os.getenv("APP_ENV", "development").lower() == "production"
+    allow_dev_code = (not is_prod) or os.getenv("OTP_DEV_MODE", "true").lower() in ("true", "1", "yes")
+
+    delivery_mode = "dev"
+    dev_code: Optional[str] = None
+    message = f"We sent a 6-digit verification code to {normalized}."
+
+    if channel == "email":
+        delivery = send_verification_email(
+            email=normalized,
+            code=code,
+            name=existing_user.full_name if existing_user else "MiniChat User",
+            username=existing_user.username if existing_user else normalized.split("@")[0],
+            expire_minutes=10,
+            purpose="registration" if not existing_user else "login",
+        )
+        if delivery.get("sent") and delivery.get("mode") == "smtp":
+            delivery_mode = "smtp"
+        else:
+            delivery_mode = "dev"
+            if allow_dev_code:
+                dev_code = code
+                message = f"Verification code ready for {normalized} (dev preview mode)."
+    else:
+        sent_sms = _send_sms_via_twilio(
+            normalized,
+            f"Your MiniChat verification code is {code}. Do not share this code with anyone.",
+        )
+        if sent_sms:
+            delivery_mode = "sms"
+        else:
+            delivery_mode = "dev"
+            if allow_dev_code:
+                dev_code = code
+                message = f"SMS provider not configured — use dev code for {normalized}."
+            print(f"[Auth OTP] Phone OTP for {normalized}: {code}")
+
+    return schemas.OtpRequestOut(
+        success=True,
+        channel=channel,
+        identifier=normalized,
+        is_existing_user=bool(existing_user),
+        expires_in_seconds=600,
+        delivery_mode=delivery_mode,  # type: ignore[arg-type]
+        dev_code=dev_code,
+        message=message,
+    )
+
+
+@router.post("/otp/verify", response_model=schemas.OtpVerifyOut)
+def verify_auth_otp(
+    payload: schemas.OtpVerifyIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """
+    Verify a 6-digit phone or email OTP.
+    Automatically signs in an existing user or creates a new account (WhatsApp-style).
+    """
+    channel = payload.channel
+    normalized = (
+        _normalize_phone(payload.identifier)
+        if channel == "phone"
+        else _normalize_email(payload.identifier)
+    )
+    submitted_code = "".join(ch for ch in payload.code.strip() if ch.isdigit())
+    if len(submitted_code) != 6:
+        raise HTTPException(status_code=400, detail="Please enter the 6-digit verification code.")
+
+    challenge = (
+        db.query(models.AuthOtpChallenge)
+        .filter(
+            models.AuthOtpChallenge.channel == channel,
+            models.AuthOtpChallenge.identifier == normalized,
+            models.AuthOtpChallenge.consumed.is_(False),
+        )
+        .order_by(models.AuthOtpChallenge.created_at.desc())
+        .first()
+    )
+    if not challenge:
+        raise HTTPException(status_code=400, detail="Verification code expired or invalid. Please request a new one.")
+
+    now = datetime.now(timezone.utc)
+    expires_at = challenge.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        challenge.consumed = True
+        db.commit()
+        raise HTTPException(status_code=400, detail="This verification code has expired. Please request a new one.")
+
+    if challenge.attempts >= 5:
+        challenge.consumed = True
+        db.commit()
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Please request a new code.")
+
+    expected_hash = _hash_otp(channel, normalized, submitted_code)
+    if not hmac.compare_digest(str(challenge.code_hash), expected_hash):
+        challenge.attempts += 1
+        db.commit()
+        remaining = max(0, 5 - challenge.attempts)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Incorrect verification code. {remaining} attempt{'s' if remaining != 1 else ''} remaining.",
+        )
+
+    challenge.consumed = True
+    db.commit()
+
+    user = _find_user_by_channel(db, channel, normalized)
+    is_new_user = False
+
+    if not user:
+        is_new_user = True
+        if channel == "email":
+            seed = normalized.split("@")[0]
+            user_email = normalized
+            user_phone = None
+        else:
+            digits = "".join(ch for ch in normalized if ch.isdigit())
+            seed = f"user{digits[-4:]}" if len(digits) >= 4 else f"user{digits}"
+            user_email = f"phone_{digits}@phone.minichat.local"
+            user_phone = normalized
+
+        unique_username = _generate_unique_username(db, seed)
+        user = models.UserAccount(
+            full_name="MiniChat User",
+            username=unique_username,
+            email=user_email,
+            phone=user_phone,
+            password_hash=auth.get_password_hash(secrets.token_urlsafe(24)),
+            qr_code=generate_user_qr_code(),
+        )
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError as err:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Could not create account. Please try again.") from err
+        db.refresh(user)
+
+        if channel == "email":
+            background_tasks.add_task(
+                _send_account_created_email_safely,
+                user.email,
+                user.full_name,
+                user.username,
+            )
+
+    # Record active session if device info provided
+    if payload.device_name:
+        existing_session = (
+            db.query(models.ActiveSession)
+            .filter_by(user_id=user.id, device_name=payload.device_name)
+            .first()
+        )
+        if existing_session:
+            existing_session.last_active_at = now
+            existing_session.is_current = True
+        else:
+            db.add(
+                models.ActiveSession(
+                    user_id=user.id,
+                    device_name=payload.device_name,
+                    device_type=payload.device_type or "mobile",
+                    is_current=True,
+                    last_active_at=now,
+                )
+            )
+        db.commit()
+
+    access_token = auth.create_access_token(
+        data={"sub": user.username, "uid": str(user.id)},
+        expires_delta=timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+
+    backup_info = _build_backup_metadata(db, user)
+    has_backup = bool(backup_info.last_backup_at is not None)
+    requires_profile_setup = is_new_user or (user.full_name == "MiniChat User")
+
+    return schemas.OtpVerifyOut(
+        access_token=access_token,
+        token_type="bearer",
+        is_new_user=is_new_user,
+        requires_two_step=bool(user.two_step_verification) and not is_new_user,
+        requires_profile_setup=requires_profile_setup,
+        has_backup=has_backup,
+        backup_info=backup_info,
+        user=schemas.UserOut.model_validate(user),
+    )
+
+
+@router.get("/backup/settings", response_model=schemas.BackupMetadataOut)
+def get_backup_settings(
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    return _build_backup_metadata(db, current_user)
+
+
+@router.put("/backup/settings", response_model=schemas.BackupMetadataOut)
+def update_backup_settings(
+    payload: schemas.BackupSettingsUpdateIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
+    if not setting:
+        setting = models.UserBackupSetting(user_id=current_user.id)
+        db.add(setting)
+
+    # Enforce E2E backup password/passcode if configured on this account
+    if setting.e2e_secret_hash:
+        if not payload.e2e_secret or not auth.verify_password(
+            payload.e2e_secret.strip(), str(setting.e2e_secret_hash)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Please enter your correct end-to-end backup password or passcode before backing up.",
+            )
+
+    if payload.provider is not None:
+        setting.provider = payload.provider
+    if payload.account_label is not None:
+        setting.account_label = payload.account_label.strip() or None
+    if payload.auto_backup_frequency is not None:
+        setting.auto_backup_frequency = payload.auto_backup_frequency
+    if payload.include_videos is not None:
+        setting.include_videos = payload.include_videos
+    if payload.include_media is not None:
+        setting.include_media = payload.include_media
+    if payload.e2e_encrypted is not None:
+        setting.e2e_encrypted = payload.e2e_encrypted
+
+    db.commit()
+    db.refresh(setting)
+    return _build_backup_metadata(db, current_user)
+
+
+@router.post("/backup/e2e/setup", response_model=schemas.BackupMetadataOut)
+def setup_backup_e2e_secret(
+    payload: schemas.BackupE2eSetupIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """
+    Set up or change the user's End-to-End Encrypted Backup password or 6-digit passcode.
+    Stored only as a bcrypt hash so the server never retains the plaintext secret.
+    """
+    secret_clean = payload.secret.strip()
+    if payload.secret_type == "passcode":
+        if not secret_clean.isdigit() or len(secret_clean) != 6:
+            raise HTTPException(
+                status_code=400,
+                detail="Backup passcode must be exactly 6 digits.",
+            )
+    elif len(secret_clean) < 6:
+        raise HTTPException(
+            status_code=400,
+            detail="Backup password must be at least 6 characters long.",
+        )
+
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
+    if not setting:
+        setting = models.UserBackupSetting(user_id=current_user.id)
+        db.add(setting)
+
+    # If an E2E secret is already set, require current_secret to change it
+    if setting.e2e_secret_hash:
+        if not payload.current_secret or not auth.verify_password(
+            payload.current_secret.strip(), str(setting.e2e_secret_hash)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Your current backup password or passcode is incorrect.",
+            )
+
+    setting.e2e_secret_type = payload.secret_type
+    setting.e2e_secret_hash = auth.get_password_hash(secret_clean)
+    setting.e2e_encrypted = True
+    db.commit()
+    db.refresh(setting)
+    return _build_backup_metadata(db, current_user)
+
+
+@router.post("/backup/e2e/verify")
+def verify_backup_e2e_secret(
+    payload: schemas.BackupE2eVerifyIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """Verify the user's End-to-End Backup password or 6-digit passcode."""
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
+    if not setting or not setting.e2e_secret_hash:
+        return {"valid": True, "message": "No end-to-end backup secret configured."}
+
+    if not auth.verify_password(payload.secret.strip(), str(setting.e2e_secret_hash)):
+        raise HTTPException(
+            status_code=403,
+            detail="Incorrect backup password or passcode.",
+        )
+    return {"valid": True, "message": "Backup secret verified."}
+
+
+@router.post("/backup/e2e/disable", response_model=schemas.BackupMetadataOut)
+def disable_backup_e2e_secret(
+    payload: schemas.BackupE2eDisableIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """Turn off End-to-End Encrypted Backup after verifying the current secret."""
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
+    if not setting or not setting.e2e_secret_hash:
+        return _build_backup_metadata(db, current_user)
+
+    if not auth.verify_password(payload.current_secret.strip(), str(setting.e2e_secret_hash)):
+        raise HTTPException(
+            status_code=403,
+            detail="Incorrect backup password or passcode.",
+        )
+
+    setting.e2e_secret_hash = None
+    setting.e2e_secret_type = "none"
+    setting.e2e_encrypted = False
+    db.commit()
+    db.refresh(setting)
+    return _build_backup_metadata(db, current_user)
+
+
+@router.post("/backup/create")
+def create_chat_backup(
+    payload: schemas.BackupCreateIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """
+    Build a complete chat backup archive for the user so the mobile client can
+    optionally encrypt it and save it to iCloud Drive, Google Drive (Gmail),
+    OneDrive, Dropbox, or local Files via the OS share/save sheet.
+    """
+    setting = (
+        db.query(models.UserBackupSetting)
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
+    if not setting:
+        setting = models.UserBackupSetting(user_id=current_user.id)
+        db.add(setting)
+
+    # Enforce E2E backup password/passcode if configured on this account
+    if setting.e2e_secret_hash:
+        if not payload.e2e_secret or not auth.verify_password(
+            payload.e2e_secret.strip(), str(setting.e2e_secret_hash)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Please enter your correct end-to-end backup password or passcode before backing up.",
+            )
+
+    if payload.provider is not None:
+        setting.provider = payload.provider
+    if payload.account_label is not None:
+        setting.account_label = payload.account_label.strip() or None
+    if payload.include_videos is not None:
+        setting.include_videos = payload.include_videos
+    if payload.include_media is not None:
+        setting.include_media = payload.include_media
+    if payload.e2e_encrypted is not None:
+        setting.e2e_encrypted = payload.e2e_encrypted
+
+    memberships = (
+        db.query(models.ConversationMember)
+        .filter_by(user_id=current_user.id)
+        .all()
+    )
+    conv_ids = [m.conversation_id for m in memberships]
+    conversations = (
+        db.query(models.Conversation)
+        .filter(models.Conversation.id.in_(conv_ids))
+        .all()
+        if conv_ids
+        else []
+    )
+
+    include_media = bool(setting.include_media)
+    include_videos = bool(setting.include_videos)
+
+    serialized_conversations = []
+    total_messages = 0
+    for conv in conversations:
+        msgs = (
+            db.query(models.Message)
+            .filter(
+                models.Message.conversation_id == conv.id,
+                models.Message.is_deleted.is_(False),
+            )
+            .order_by(models.Message.created_at.asc())
+            .all()
+        )
+        serialized_msgs = []
+        for m in msgs:
+            media_type = m.media_type
+            media_url = m.media_url
+            if not include_media:
+                media_url = None
+            elif not include_videos and media_type and "video" in media_type.lower():
+                media_url = None
+
+            serialized_msgs.append(
+                {
+                    "id": str(m.id),
+                    "sender_id": str(m.sender_id),
+                    "is_me": str(m.sender_id) == str(current_user.id),
+                    "text": m.text,
+                    "media_url": media_url,
+                    "media_type": media_type if media_url else None,
+                    "audio_waveform": m.audio_waveform,
+                    "audio_duration": m.audio_duration,
+                    "poll_data": m.poll_data,
+                    "location_data": m.location_data,
+                    "reply_to_id": str(m.reply_to_id) if m.reply_to_id else None,
+                    "reply_target_snapshot": m.reply_target_snapshot,
+                    "is_edited": bool(m.is_edited),
+                    "is_pinned": bool(m.is_pinned),
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                }
+            )
+        total_messages += len(serialized_msgs)
+        member_ids = [
+            str(cm.user_id)
+            for cm in db.query(models.ConversationMember)
+            .filter_by(conversation_id=conv.id)
+            .all()
+        ]
+        serialized_conversations.append(
+            {
+                "id": str(conv.id),
+                "name": conv.name,
+                "username": conv.username,
+                "handle": conv.handle,
+                "conversation_type": conv.conversation_type,
+                "description": conv.description,
+                "avatar_url": conv.avatar_url,
+                "avatar_tone": conv.avatar_tone,
+                "member_ids": member_ids,
+                "created_at": conv.created_at.isoformat() if conv.created_at else None,
+                "messages": serialized_msgs,
+            }
+        )
+
+    contacts = db.query(models.Contact).filter_by(user_id=current_user.id).all()
+    serialized_contacts = [
+        {
+            "contact_user_id": str(c.contact_user_id),
+            "nickname": c.nickname,
+            "is_favorite": bool(c.is_favorite),
+        }
+        for c in contacts
+    ]
+
+    now = datetime.now(timezone.utc)
+    backup_payload = {
+        "schema_version": 1,
+        "app": "MiniChat",
+        "created_at": now.isoformat(),
+        "provider": setting.provider or "local",
+        "account_label": setting.account_label,
+        "owner": {
+            "id": str(current_user.id),
+            "username": current_user.username,
+            "full_name": current_user.full_name,
+            "phone": current_user.phone,
+            "email": current_user.email,
+            "bio": current_user.bio,
+            "avatar_url": current_user.avatar_url,
+        },
+        "contacts": serialized_contacts,
+        "conversations": serialized_conversations,
+        "stats": {
+            "conversations_count": len(serialized_conversations),
+            "messages_count": total_messages,
+            "contacts_count": len(serialized_contacts),
+        },
+    }
+
+    import json
+
+    encoded_bytes = len(json.dumps(backup_payload).encode("utf-8"))
+    date_tag = now.strftime("%Y%m%d-%H%M")
+    filename = payload.filename or f"minichat-backup-{current_user.username}-{date_tag}.mcbackup"
+
+    setting.last_backup_at = now
+    setting.last_backup_size_bytes = encoded_bytes
+    setting.last_backup_message_count = total_messages
+    setting.last_backup_conversation_count = len(serialized_conversations)
+    setting.last_backup_filename = filename
+    db.commit()
+    db.refresh(setting)
+
+    return {
+        "success": True,
+        "filename": filename,
+        "metadata": _build_backup_metadata(db, current_user),
+        "backup_payload": backup_payload,
+    }
+
+
+@router.post("/backup/restore")
+def restore_chat_backup(
+    payload: schemas.BackupRestoreIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    """
+    Restore chats, messages, contacts, and profile bio from a decrypted
+    MiniChat backup archive (from iCloud Drive, Google Drive, OneDrive, or Files).
+    """
+    data = payload.backup_data
+    if not isinstance(data, dict) or data.get("app") != "MiniChat":
+        raise HTTPException(
+            status_code=400,
+            detail="This file is not a valid MiniChat backup archive.",
+        )
+
+    restored_contacts = 0
+    restored_conversations = 0
+    restored_messages = 0
+
+    # 1. Restore profile bio/name if current account still has defaults
+    owner = data.get("owner") or {}
+    if isinstance(owner, dict):
+        if owner.get("bio") and not current_user.bio:
+            current_user.bio = str(owner["bio"])
+        if owner.get("full_name") and current_user.full_name == "MiniChat User":
+            current_user.full_name = str(owner["full_name"])
+
+    # 2. Restore contacts (only for users that exist in DB)
+    for item in data.get("contacts") or []:
+        try:
+            contact_uid = UUID(str(item.get("contact_user_id")))
+        except Exception:
+            continue
+        if contact_uid == current_user.id:
+            continue
+        target_user = db.query(models.UserAccount).filter_by(id=contact_uid).first()
+        if not target_user:
+            continue
+        exists = (
+            db.query(models.Contact)
+            .filter_by(user_id=current_user.id, contact_user_id=contact_uid)
+            .first()
+        )
+        if not exists:
+            db.add(
+                models.Contact(
+                    user_id=current_user.id,
+                    contact_user_id=contact_uid,
+                    nickname=item.get("nickname"),
+                    is_favorite=bool(item.get("is_favorite", False)),
+                )
+            )
+            restored_contacts += 1
+
+    # 3. Restore conversations & missing messages
+    for conv_item in data.get("conversations") or []:
+        if not isinstance(conv_item, dict):
+            continue
+        conv_uuid: Optional[UUID] = None
+        try:
+            conv_uuid = UUID(str(conv_item.get("id")))
+        except Exception:
+            conv_uuid = None
+
+        conv = (
+            db.query(models.Conversation).filter_by(id=conv_uuid).first()
+            if conv_uuid
+            else None
+        )
+        if not conv:
+            conv_type = conv_item.get("conversation_type")
+            if conv_type not in ("direct", "group", "channel", "saved"):
+                conv_type = "direct"
+            conv = models.Conversation(
+                name=str(conv_item.get("name") or "Restored Chat")[:255],
+                username=conv_item.get("username"),
+                conversation_type=conv_type,
+                is_team=conv_type in ("group", "channel"),
+                description=conv_item.get("description"),
+                avatar_url=conv_item.get("avatar_url"),
+                avatar_tone=conv_item.get("avatar_tone") or "coral",
+                created_by=current_user.id,
+            )
+            db.add(conv)
+            db.flush()
+            restored_conversations += 1
+
+        # Ensure current user is a member
+        my_membership = (
+            db.query(models.ConversationMember)
+            .filter_by(conversation_id=conv.id, user_id=current_user.id)
+            .first()
+        )
+        if not my_membership:
+            db.add(
+                models.ConversationMember(
+                    conversation_id=conv.id,
+                    user_id=current_user.id,
+                    role="owner",
+                )
+            )
+
+        for msg_item in conv_item.get("messages") or []:
+            if not isinstance(msg_item, dict):
+                continue
+            msg_uuid: Optional[UUID] = None
+            try:
+                msg_uuid = UUID(str(msg_item.get("id")))
+            except Exception:
+                msg_uuid = None
+
+            if msg_uuid and db.query(models.Message).filter_by(id=msg_uuid).first():
+                continue
+
+            sender_uid = current_user.id
+            if not msg_item.get("is_me") and msg_item.get("sender_id"):
+                try:
+                    cand_uid = UUID(str(msg_item["sender_id"]))
+                    if db.query(models.UserAccount).filter_by(id=cand_uid).first():
+                        sender_uid = cand_uid
+                except Exception:
+                    pass
+
+            created_dt = datetime.now(timezone.utc)
+            if msg_item.get("created_at"):
+                try:
+                    created_dt = datetime.fromisoformat(str(msg_item["created_at"]))
+                except Exception:
+                    pass
+
+            msg = models.Message(
+                conversation_id=conv.id,
+                sender_id=sender_uid,
+                text=msg_item.get("text"),
+                media_url=msg_item.get("media_url"),
+                media_type=msg_item.get("media_type"),
+                audio_waveform=msg_item.get("audio_waveform"),
+                audio_duration=msg_item.get("audio_duration"),
+                poll_data=msg_item.get("poll_data"),
+                location_data=msg_item.get("location_data"),
+                is_edited=bool(msg_item.get("is_edited", False)),
+                is_pinned=bool(msg_item.get("is_pinned", False)),
+                status="read",
+                created_at=created_dt,
+            )
+            db.add(msg)
+            restored_messages += 1
+
+    db.commit()
+    return {
+        "success": True,
+        "restored_conversations": restored_conversations,
+        "restored_messages": restored_messages,
+        "restored_contacts": restored_contacts,
+        "message": (
+            f"Restored {restored_messages} messages across "
+            f"{restored_conversations} conversations and {restored_contacts} contacts."
+        ),
+    }

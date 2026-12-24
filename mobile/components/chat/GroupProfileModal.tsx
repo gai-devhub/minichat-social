@@ -468,7 +468,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 20,
-    borderWidth: 1,
+    
     padding: 20,
     marginBottom: 16,
   },

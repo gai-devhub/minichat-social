@@ -15,9 +15,8 @@ import { ChatProvider } from '@/context/chat-context';
 import { CallProvider } from '@/context/call-context';
 import { ThemeProvider } from '@/context/theme-context';
 import { GlobalCallManager } from '@/components/call';
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
+import { GlobalDoodleBackground } from '@/components/ChatDoodleBackground';
+import { SeasonalAmbientOverlay } from '@/components/SeasonalDecor';
 
 const queryClient = new QueryClient();
 
@@ -39,7 +38,11 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(APP_FONTS_MAP);
+  useFonts(APP_FONTS_MAP);
+
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -71,14 +74,6 @@ export default function RootLayout() {
     }
   }, []);
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
-  if (!fontsLoaded && !fontError) return null;
-
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
@@ -91,6 +86,8 @@ export default function RootLayout() {
                     <ChatProvider>
                       <CallProvider>
                         <RootLayoutNav />
+                        <GlobalDoodleBackground />
+                        <SeasonalAmbientOverlay />
                         <GlobalCallManager />
                       </CallProvider>
                     </ChatProvider>

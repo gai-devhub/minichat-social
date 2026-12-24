@@ -1,17 +1,19 @@
 {
   "expo": {
-    "name": "Mini Chat",
-    "slug": "mini-chat",
+    "name": "MiniChat",
+    "slug": "minichat-social",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mini-chat",
+    "scheme": "minichat",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.anonymous.mini-chat"
+      "bundleIdentifier": "com.minichat.social"
     },
-    "android": {},
+    "android": {
+      "package": "com.minichat.social"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
@@ -24,7 +26,11 @@
           "backgroundColor": "#f8f6f2",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#15232a",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-video",
@@ -42,6 +48,26 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          { "name": "Christmas", "ios": "./assets/images/icons/christmas.png", "android": { "foregroundImage": "./assets/images/icons/christmas.png", "backgroundColor": "#143A2B" } },
+          { "name": "NewYear", "ios": "./assets/images/icons/new_year.png", "android": { "foregroundImage": "./assets/images/icons/new_year.png", "backgroundColor": "#1E1B4B" } },
+          { "name": "Valentine", "ios": "./assets/images/icons/valentine.png", "android": { "foregroundImage": "./assets/images/icons/valentine.png", "backgroundColor": "#4C0519" } },
+          { "name": "Easter", "ios": "./assets/images/icons/easter.png", "android": { "foregroundImage": "./assets/images/icons/easter.png", "backgroundColor": "#4C1D95" } },
+          { "name": "EidAlFitr", "ios": "./assets/images/icons/eid_al_fitr.png", "android": { "foregroundImage": "./assets/images/icons/eid_al_fitr.png", "backgroundColor": "#064E3B" } },
+          { "name": "EidAlAdha", "ios": "./assets/images/icons/eid_al_adha.png", "android": { "foregroundImage": "./assets/images/icons/eid_al_adha.png", "backgroundColor": "#115E59" } },
+          { "name": "Halloween", "ios": "./assets/images/icons/halloween.png", "android": { "foregroundImage": "./assets/images/icons/halloween.png", "backgroundColor": "#2E1065" } },
+          { "name": "Diwali", "ios": "./assets/images/icons/diwali.png", "android": { "foregroundImage": "./assets/images/icons/diwali.png", "backgroundColor": "#7C2D12" } },
+          { "name": "Sunset", "ios": "./assets/images/icons/sunset.png", "android": { "foregroundImage": "./assets/images/icons/sunset.png", "backgroundColor": "#FF6B4A" } },
+          { "name": "Ocean", "ios": "./assets/images/icons/ocean.png", "android": { "foregroundImage": "./assets/images/icons/ocean.png", "backgroundColor": "#0C4A6E" } },
+          { "name": "Emerald", "ios": "./assets/images/icons/emerald.png", "android": { "foregroundImage": "./assets/images/icons/emerald.png", "backgroundColor": "#065F46" } },
+          { "name": "Aurora", "ios": "./assets/images/icons/aurora.png", "android": { "foregroundImage": "./assets/images/icons/aurora.png", "backgroundColor": "#312E81" } },
+          { "name": "GoldNoir", "ios": "./assets/images/icons/gold_noir.png", "android": { "foregroundImage": "./assets/images/icons/gold_noir.png", "backgroundColor": "#1C1917" } },
+          { "name": "MinimalLight", "ios": "./assets/images/icons/minimal_light.png", "android": { "foregroundImage": "./assets/images/icons/minimal_light.png", "backgroundColor": "#F8FAFC" } },
+          { "name": "CyberNeon", "ios": "./assets/images/icons/cyber_neon.png", "android": { "foregroundImage": "./assets/images/icons/cyber_neon.png", "backgroundColor": "#09090B" } }
+        ]
       ]
     ],
     "experiments": {

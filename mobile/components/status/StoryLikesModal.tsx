@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     height: SCREEN_HEIGHT * 0.58,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderWidth: 1,
+    
     borderBottomWidth: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 38,
     borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
+    
     paddingHorizontal: 12,
     gap: 8,
     marginBottom: 14,

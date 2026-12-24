@@ -1,19 +1,32 @@
-import { Text, TextInput } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { BackButton } from '@/components/BackButton';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 
 export default function ResetPasswordPage() {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
+  const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
   const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, 24);
   const { email, code } = useLocalSearchParams<{ email?: string; code?: string }>();
   const userEmail = email || '';
   const verificationCode = code || '';
@@ -24,22 +37,25 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleReset = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setErrorMessage('');
 
     if (!newPassword.trim()) {
-      Alert.alert('Missing Password', 'Please enter your new password.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Please enter your new password.');
       return;
     }
-
     if (newPassword.length < 6) {
-      Alert.alert('Weak Password', 'Password must be at least 6 characters long.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Password must be at least 6 characters long.');
       return;
     }
-
     if (newPassword !== confirmPassword) {
-      Alert.alert('Password Mismatch', 'New password and confirm password do not match.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
@@ -49,13 +65,13 @@ export default function ResetPasswordPage() {
 
     if (result.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      // Navigate to the dedicated Password Reset Successfully UI
-      router.push({
+      router.replace({
         pathname: '/auth/reset-success' as any,
         params: { email: userEmail },
       });
     } else {
-      Alert.alert('Error', result.error || 'Failed to reset password. Please try again.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage(result.error || 'Failed to reset password. Please try again.');
     }
   };
 
@@ -64,38 +80,34 @@ export default function ResetPasswordPage() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 20) }]}>
+        <BackButton />
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: topInset + 10, paddingBottom: insets.bottom + 20 },
+          { paddingBottom: Math.max(insets.bottom, 24) + 16 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.centerContainer}>
-          {/* Brand App Icon & Header */}
           <View style={styles.brandSection}>
-            <View style={[styles.iconContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Image
-                source={require('@/assets/images/icon.png')}
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
+            <View style={{ marginBottom: 16 }}>
+              <MiniChatAppIcon iconId={resolvedIcon} size={74} />
             </View>
-
             <Text style={[styles.title, { color: colors.foreground }]}>Create New Password</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              Set a strong, secure password for{' '}
+              Set a new password for{' '}
               <Text style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}>
                 {userEmail}
               </Text>
             </Text>
           </View>
 
-          {/* Form Container */}
           <View style={styles.formContainer}>
-            {/* 1. New Password Input */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
                 NEW PASSWORD
@@ -103,17 +115,21 @@ export default function ResetPasswordPage() {
               <View
                 style={[
                   styles.inputWrap,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+                  { borderBottomColor: errorMessage ? colors.destructive : colors.border },
                 ]}
               >
-                <Ionicons name="lock-closed-outline" size={18} color={colors.primary} />
+                <Ionicons name="lock-closed-outline" size={18} color={errorMessage ? colors.destructive : colors.mutedForeground} />
                 <TextInput
                   value={newPassword}
-                  onChangeText={setNewPassword}
+                  onChangeText={(val) => {
+                    setNewPassword(val);
+                    if (errorMessage) setErrorMessage('');
+                  }}
                   placeholder="Enter new password (min. 6 chars)"
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.textInput, { color: colors.foreground }]}
                   secureTextEntry={!showPassword}
+                  autoFocus
                 />
                 <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
                   <Ionicons
@@ -125,7 +141,6 @@ export default function ResetPasswordPage() {
               </View>
             </View>
 
-            {/* 2. Confirm New Password Input */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
                 CONFIRM NEW PASSWORD
@@ -133,13 +148,16 @@ export default function ResetPasswordPage() {
               <View
                 style={[
                   styles.inputWrap,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+                  { borderBottomColor: errorMessage ? colors.destructive : colors.border },
                 ]}
               >
-                <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
+                <Ionicons name="shield-checkmark-outline" size={18} color={errorMessage ? colors.destructive : colors.mutedForeground} />
                 <TextInput
                   value={confirmPassword}
-                  onChangeText={setConfirmPassword}
+                  onChangeText={(val) => {
+                    setConfirmPassword(val);
+                    if (errorMessage) setErrorMessage('');
+                  }}
                   placeholder="Re-enter your new password"
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.textInput, { color: colors.foreground }]}
@@ -153,44 +171,36 @@ export default function ResetPasswordPage() {
                   />
                 </Pressable>
               </View>
-            </View>
-
-            {/* Reset Password Button */}
-            <Pressable
-              onPress={handleReset}
-              disabled={isSubmitting}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { opacity: pressed || isSubmitting ? 0.85 : 1 },
-              ]}
-            >
-              <LinearGradient
-                colors={[colors.primary, '#f05a47']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.btnGradient}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {isSubmitting ? 'Saving Password...' : 'Reset & Save Password'}
+              {errorMessage ? (
+                <Text style={[styles.inlineError, { color: colors.destructive }]}>
+                  {errorMessage}
                 </Text>
-                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-              </LinearGradient>
-            </Pressable>
-
-            {/* Back to Login */}
-            <View style={styles.bottomLinkWrap}>
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  router.replace('/auth/login' as any);
-                }}
-              >
-                <Text style={[styles.bottomLinkText, { color: colors.mutedForeground }]}>
-                  ← Cancel and Back to Sign In
-                </Text>
-              </Pressable>
+              ) : null}
             </View>
           </View>
+        </View>
+
+        <View style={styles.bottomWrap}>
+          <Pressable
+            onPress={handleReset}
+            disabled={isSubmitting}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { opacity: pressed || isSubmitting ? 0.85 : 1 },
+            ]}
+          >
+            <LinearGradient
+              colors={[colors.primary, '#f05a47']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.btnGradient}
+            >
+              <Text style={styles.primaryBtnText}>
+                {isSubmitting ? 'Updating...' : 'Update Password'}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -198,16 +208,14 @@ export default function ResetPasswordPage() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  scroll: {
-    flex: 1,
-  },
+  screen: { flex: 1 },
+  topBar: { paddingHorizontal: 18, paddingBottom: 6 },
+  scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 22,
+    paddingTop: 24,
   },
   centerContainer: {
     width: '100%',
@@ -216,47 +224,23 @@ const styles = StyleSheet.create({
   },
   brandSection: {
     alignItems: 'center',
-    marginBottom: 20,
-  },
-  iconContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: 12,
-  },
-  appIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
+    marginBottom: 28,
   },
   title: {
     fontFamily: 'Outfit_700Bold',
-    fontSize: 24,
+    fontSize: 25,
     letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 13,
+    fontSize: 13.5,
     textAlign: 'center',
-    marginTop: 4,
-    maxWidth: 300,
-    lineHeight: 18,
+    marginTop: 6,
+    lineHeight: 20,
   },
-  formContainer: {
-    gap: 15,
-  },
-  inputGroup: {
-    gap: 6,
-  },
+  formContainer: { gap: 18 },
+  inputGroup: { gap: 6 },
   inputLabel: {
     fontFamily: 'Inter_700Bold',
     fontSize: 11,
@@ -265,23 +249,32 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 50,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 46,
+    borderBottomWidth: 1.5,
+    paddingHorizontal: 2,
     gap: 10,
   },
   textInput: {
     flex: 1,
     height: '100%',
     fontFamily: 'Inter_500Medium',
-    fontSize: 14.5,
+    fontSize: 15,
+  },
+  inlineError: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+    marginTop: 4,
+  },
+  bottomWrap: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    paddingTop: 24,
   },
   primaryBtn: {
-    height: 52,
+    height: 50,
     borderRadius: 14,
     overflow: 'hidden',
-    marginTop: 6,
   },
   btnGradient: {
     flex: 1,
@@ -292,18 +285,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontFamily: 'Inter_700Bold',
-    fontSize: 15.5,
+    fontSize: 15,
     color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  bottomLinkWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  bottomLinkText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
   },
 });

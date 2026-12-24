@@ -15,6 +15,7 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
+import { isDoodlePreset } from '@/components/ChatDoodleBackground';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MarkdownText } from '@/components/chat/MarkdownText';
 import { useColors } from '@/hooks/useColors';
@@ -130,7 +131,7 @@ export default function AIChatScreen() {
     <View style={[styles.root, { backgroundColor: canvasBackground }]}>
       <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding" keyboardVerticalOffset={0}>
         <View style={[styles.chatScene, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 48) + 4, overflow: 'hidden' }]}>
-          {Boolean(colors.chatBackground) && (
+          {Boolean(colors.chatBackground) && !isDoodlePreset(colors.chatBackground) && (
             <>
               <Image
                 source={{ uri: colors.chatBackground }}

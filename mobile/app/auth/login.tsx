@@ -10,9 +10,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
 import { useColors } from '@/hooks/useColors';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { useThemePreference } from '@/context/theme-context';
 
 export default function LoginPage() {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
+  const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, 28);
   const { login } = useAuth();
@@ -30,11 +36,13 @@ export default function LoginPage() {
     setErrorMessage('');
 
     if (!emailOrUsername.trim()) {
-      Alert.alert('Missing Input', 'Please enter your username or company email.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Please enter your username, email, or phone.');
       return;
     }
     if (!password.trim()) {
-      Alert.alert('Missing Input', 'Please enter your password.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErrorMessage('Please enter your password.');
       return;
     }
 
@@ -44,22 +52,17 @@ export default function LoginPage() {
 
     if (!result.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const exactError = result.error || 'Invalid credentials. Please create an account or verify password.';
+      const exactError = result.error || 'Incorrect username, email, or password.';
       setErrorMessage(exactError);
-      Alert.alert(
-        'Authentication Error',
-        exactError,
-        [
-          { text: 'Try Again', style: 'cancel' },
-          { text: 'Create Account', onPress: () => router.push('/auth/register' as any) },
-        ]
-      );
       return;
     }
 
     if (result.requiresTwoStep) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      router.push('/auth/two-step-verify' as any);
+      router.push({
+        pathname: '/auth/two-step-verify' as any,
+        params: { next: 'restore', requiresProfileSetup: '0' },
+      });
       return;
     }
 
@@ -70,7 +73,10 @@ export default function LoginPage() {
     }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    router.replace('/(tabs)');
+    router.replace({
+      pathname: '/auth/restore-backup' as any,
+      params: { isNewUser: '0', requiresProfileSetup: '0' },
+    });
   };
 
   return (
@@ -90,65 +96,39 @@ export default function LoginPage() {
         <View style={styles.centerContainer}>
           {/* Brand App Icon & Header */}
           <View style={styles.brandSection}>
-            <View style={[styles.iconContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Image
-                source={require('@/assets/images/icon.png')}
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
+            <View style={{ marginBottom: 16 }}>
+              <MiniChatAppIcon iconId={resolvedIcon} size={82} />
             </View>
 
-            <Text style={[styles.title, { color: colors.foreground }]}>Welcome Back</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>Welcome to MiniChat</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              Sign in to access your company workspace & chats
+              Fast, private messaging with friends, groups &amp; channels
             </Text>
           </View>
 
           {/* Form Container */}
           <View style={styles.formContainer}>
-            {/* Error Banner at Top of Form */}
-            {errorMessage ? (
-              <View
-                style={[
-                  styles.errorBanner,
-                  {
-                    backgroundColor: colors.destructive + '14',
-                    borderColor: colors.destructive + '40',
-                  },
-                ]}
-              >
-                <Ionicons name="alert-circle" size={17} color={colors.destructive} />
-                <Text style={[styles.errorText, { color: colors.destructive }]}>
-                  {errorMessage}
-                </Text>
-                <Pressable onPress={() => setErrorMessage('')} hitSlop={8}>
-                  <Ionicons name="close" size={15} color={colors.destructive} />
-                </Pressable>
-              </View>
-            ) : null}
-
-            {/* Username / Company Email */}
+            {/* Username / Email / Phone */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                USERNAME OR COMPANY EMAIL
+                EMAIL, PHONE OR USERNAME
               </Text>
               <View
                 style={[
                   styles.inputWrap,
                   {
-                    backgroundColor: colors.card,
-                    borderColor: errorMessage ? colors.destructive : colors.border,
+                    borderBottomColor: errorMessage ? colors.destructive : colors.input,
                   },
                 ]}
               >
-                <Ionicons name="mail-outline" size={18} color={errorMessage ? colors.destructive : colors.mutedForeground} />
+                <Ionicons name="at-outline" size={18} color={errorMessage ? colors.destructive : colors.mutedForeground} />
                 <TextInput
                   value={emailOrUsername}
                   onChangeText={(val) => {
                     setEmailOrUsername(val);
                     if (errorMessage) setErrorMessage('');
                   }}
-                  placeholder="e.g. mail@ji-corp.com"
+                  placeholder="alex or alex@example.com"
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.textInput, { color: colors.foreground }]}
                   autoCapitalize="none"
@@ -165,23 +145,12 @@ export default function LoginPage() {
 
             {/* Password */}
             <View style={styles.inputGroup}>
-              <View style={styles.passwordLabelRow}>
-                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PASSWORD</Text>
-                <Pressable
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    router.push('/auth/forgot-password' as any);
-                  }}
-                >
-                  <Text style={[styles.forgotLink, { color: colors.primary }]}>Forgot?</Text>
-                </Pressable>
-              </View>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PASSWORD</Text>
               <View
                 style={[
                   styles.inputWrap,
                   {
-                    backgroundColor: colors.card,
-                    borderColor: errorMessage ? colors.destructive : colors.border,
+                    borderBottomColor: errorMessage ? colors.destructive : colors.input,
                   },
                 ]}
               >
@@ -207,31 +176,47 @@ export default function LoginPage() {
                   />
                 </Pressable>
               </View>
+              {errorMessage ? (
+                <Text style={[styles.inlineError, { color: colors.destructive }]}>
+                  {errorMessage}
+                </Text>
+              ) : null}
             </View>
 
-            {/* Remember Me */}
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                setRememberMe(!rememberMe);
-              }}
-              style={styles.rememberRow}
-            >
-              <View
-                style={[
-                  styles.checkbox,
-                  {
-                    borderColor: rememberMe ? colors.primary : colors.border,
-                    backgroundColor: rememberMe ? colors.primary : 'transparent',
-                  },
-                ]}
+            {/* Remember Me & Forgot Password */}
+            <View style={styles.passwordLabelRow}>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setRememberMe(!rememberMe);
+                }}
+                style={styles.rememberRow}
               >
-                {rememberMe && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
-              </View>
-              <Text style={[styles.rememberText, { color: colors.foreground }]}>
-                Keep me signed in on this device
-              </Text>
-            </Pressable>
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: rememberMe ? colors.primary : colors.border,
+                      backgroundColor: rememberMe ? colors.primary : 'transparent',
+                    },
+                  ]}
+                >
+                  {rememberMe && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                </View>
+                <Text style={[styles.rememberText, { color: colors.foreground }]}>
+                  Keep me signed in
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  router.push('/auth/forgot-password' as any);
+                }}
+              >
+                <Text style={[styles.forgotLink, { color: colors.primary }]}>Forgot password?</Text>
+              </Pressable>
+            </View>
 
             {/* Sign In Primary Button */}
             <Pressable
@@ -263,7 +248,7 @@ export default function LoginPage() {
               <Pressable
                 onPress={() => {
                   Haptics.selectionAsync();
-                  router.push('/auth/register' as any);
+                  router.push('/auth/phone-verify' as any);
                 }}
               >
                 <Text style={[styles.bottomLinkText, { color: colors.primary }]}>Create One</Text>
@@ -353,10 +338,9 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 46,
+    borderBottomWidth: 1.5,
+    paddingHorizontal: 2,
     gap: 10,
   },
   textInput: {
@@ -365,21 +349,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 6,
-  },
-  errorText: {
-    flex: 1,
+  inlineError: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12.5,
+    marginTop: 4,
   },
   rememberRow: {
     flexDirection: 'row',

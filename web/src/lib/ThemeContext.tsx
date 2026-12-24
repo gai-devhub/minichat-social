@@ -2,6 +2,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 import { ensureFontLoaded, getFontById } from './fonts';
+import { resolveActiveOccasion, type SeasonalOverride } from './occasions';
+import { resolveAppIconId, type AppIconId } from '../components/common/AppIcons';
 
 export type Theme = 'light' | 'dark';
 export type ThemePreference = Theme | 'system';
@@ -15,6 +17,15 @@ export interface SystemAppearancePrefs {
   autoPlayMedia: boolean;
   highContrast: boolean;
   audioFeedback: boolean;
+  seasonalAnimations: boolean;
+  seasonalOverride: SeasonalOverride;
+  appIcon: AppIconId;
+  linkPreviews: boolean;
+  showStreaks: boolean;
+  streakReminders: boolean;
+  sendWithEnter: boolean;
+  keepChatsArchived: boolean;
+  defaultViewLimit: 0 | 1 | 2;
 }
 
 export const DEFAULT_ACCENT_COLOR = '#f05a47';
@@ -28,6 +39,15 @@ const DEFAULT_SYSTEM_PREFS: SystemAppearancePrefs = {
   autoPlayMedia: true,
   highContrast: false,
   audioFeedback: false,
+  seasonalAnimations: true,
+  seasonalOverride: 'auto',
+  appIcon: 'auto',
+  linkPreviews: true,
+  showStreaks: true,
+  streakReminders: true,
+  sendWithEnter: true,
+  keepChatsArchived: false,
+  defaultViewLimit: 0,
 };
 
 const THEME_KEY = '@minichat_web_theme';
@@ -116,6 +136,30 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--primary', effectiveAccent);
     root.style.setProperty('--coral-soft', `${effectiveAccent}24`);
   }, [resolvedTheme, accentColor, systemPrefs]);
+
+  // Sync macOS Dock icon (Electron) & browser favicon with active occasion / chosen icon
+  useEffect(() => {
+    const activeOcc = resolveActiveOccasion(
+      systemPrefs.seasonalAnimations ?? true,
+      systemPrefs.seasonalOverride ?? 'auto',
+    );
+    const iconId = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOcc?.id ?? null);
+
+    // 1. Update browser favicon
+    const href = `./images/icons/${iconId}.png`;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = href;
+
+    // 2. Update Electron macOS Dock icon
+    const bridge = (window as Window & { minichatDesktop?: { setAppIcon?: (id: string) => Promise<boolean> } })
+      .minichatDesktop;
+    bridge?.setAppIcon?.(iconId).catch(() => {});
+  }, [systemPrefs.appIcon, systemPrefs.seasonalAnimations, systemPrefs.seasonalOverride]);
 
   useEffect(() => {
     const sysOption = getFontById(systemFont);

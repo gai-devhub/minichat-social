@@ -48,6 +48,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="availability" options={{ title: 'Availability' }} />
       <Stack.Screen name="privacy-settings" options={{ title: 'Privacy Settings' }} />
       <Stack.Screen name="data-settings" options={{ title: 'Data and Storage' }} />
+      <Stack.Screen name="chat-backup" options={{ title: 'Chat Backup' }} />
       <Stack.Screen name="status-settings" options={{ title: 'Status Settings' }} />
       <Stack.Screen name="connected-accounts" options={{ title: 'Connected Accounts' }} />
       <Stack.Screen name="active-sessions" options={{ title: 'Active Sessions' }} />

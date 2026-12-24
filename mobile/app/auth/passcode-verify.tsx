@@ -76,7 +76,7 @@ export default function PasscodeVerifyPage() {
   useEffect(() => {
     // If no passcode is set, bypass directly to app
     if (!isPasscodeSet) {
-      router.replace('/(tabs)');
+      router.replace('/(tabs)/messages' as any);
       return;
     }
 
@@ -86,7 +86,7 @@ export default function PasscodeVerifyPage() {
         const success = await authenticateWithBiometrics();
         if (success) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          router.replace('/(tabs)');
+          router.replace('/(tabs)/messages' as any);
         }
       }, 400);
       return () => clearTimeout(timer);
@@ -117,7 +117,7 @@ export default function PasscodeVerifyPage() {
         const isValid = verifyPasscode(newPin);
         if (isValid) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          router.replace('/(tabs)');
+          router.replace('/(tabs)/messages' as any);
         } else {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
           triggerShake();
@@ -170,7 +170,7 @@ export default function PasscodeVerifyPage() {
     const success = await authenticateWithBiometrics();
     if (success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace('/(tabs)');
+      router.replace('/(tabs)/messages' as any);
     }
   };
 
@@ -194,7 +194,7 @@ export default function PasscodeVerifyPage() {
     await disablePasscodeLock();
     setIsVerifyingReset(false);
     setIsResetModalVisible(false);
-    router.replace('/(tabs)');
+    router.replace('/(tabs)/messages' as any);
   };
 
   const handleVerifyTwoStepReset = async () => {
@@ -220,7 +220,7 @@ export default function PasscodeVerifyPage() {
       await disablePasscodeLock();
       setIsVerifyingReset(false);
       setIsResetModalVisible(false);
-      router.replace('/(tabs)');
+      router.replace('/(tabs)/messages' as any);
     } else {
       setIsVerifyingReset(false);
       try {
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     borderRadius: 24,
-    borderWidth: 1,
+    
     padding: 24,
     alignItems: 'center',
     shadowColor: '#000',

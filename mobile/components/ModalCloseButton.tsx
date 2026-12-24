@@ -27,7 +27,6 @@ export function ModalCloseButton({ onPress }: ModalCloseButtonProps) {
           height: btnSize,
           borderRadius: Math.round(btnSize * 0.35),
           backgroundColor: colors.card,
-          borderColor: colors.border,
           opacity: pressed ? 0.75 : 1,
         },
       ]}
@@ -41,7 +40,6 @@ export function ModalCloseButton({ onPress }: ModalCloseButtonProps) {
 
 const styles = StyleSheet.create({
   closeBtn: {
-    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

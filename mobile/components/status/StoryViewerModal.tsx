@@ -1593,7 +1593,7 @@ export function StoryViewerModal({
                   {
                     backgroundColor: colors.card,
                     borderColor: colors.border,
-                    borderWidth: StyleSheet.hairlineWidth,
+                    
                     height: compact ? 36 : 44,
                     borderRadius: compact ? 18 : 22,
                     paddingLeft: compact ? 12 : 16,

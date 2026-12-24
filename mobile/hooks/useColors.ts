@@ -55,7 +55,7 @@ export function useColors() {
           foreground: '#ffffff',
           cardForeground: '#ffffff',
           mutedForeground: '#e2e8f0',
-          border: 'rgba(255, 255, 255, 0.45)',
+          border: 'rgba(255, 255, 255, 0.22)',
           input: 'rgba(255, 255, 255, 0.45)',
         }
       : {
@@ -64,7 +64,7 @@ export function useColors() {
           foreground: '#000000',
           cardForeground: '#000000',
           mutedForeground: '#1f2937',
-          border: 'rgba(0, 0, 0, 0.45)',
+          border: 'rgba(0, 0, 0, 0.18)',
           input: 'rgba(0, 0, 0, 0.45)',
         }
     : oledPalette;

@@ -1170,7 +1170,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 35,
     borderRadius: 10,
-    borderWidth: 1,
+    
     gap: 6,
   },
   searchInput: {

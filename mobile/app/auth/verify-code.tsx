@@ -1,37 +1,44 @@
-import { Text, TextInput } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { BackButton } from '@/components/BackButton';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 
 export default function VerifyCodePage() {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
+  const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
   const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, 24);
   const { email } = useLocalSearchParams<{ email?: string }>();
   const userEmail = email || '';
   const { verifyResetCode, requestPasswordReset } = useAuth();
 
-  // 6-digit code inputs state
   const [code, setCode] = useState(['', '', '', '', '', '']);
-  const inputRefs = useRef<Array<TextInput | null>>([]);
+  const inputRefs = useRef<Array<any>>([]);
   const [isVerifying, setIsVerifying] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(45);
 
-  // Resend countdown timer
   useEffect(() => {
-    let timer: any;
-    if (resendSeconds > 0) {
-      timer = setInterval(() => {
-        setResendSeconds((prev) => prev - 1);
-      }, 1000);
-    }
+    if (resendSeconds <= 0) return;
+    const timer = setInterval(() => setResendSeconds((prev) => Math.max(0, prev - 1)), 1000);
     return () => clearInterval(timer);
   }, [resendSeconds]);
 
@@ -45,24 +52,20 @@ export default function VerifyCodePage() {
         newCode[i] = char;
       });
       setCode(newCode);
-      const nextIndex = Math.min(pasted.length, 5);
-      inputRefs.current[nextIndex]?.focus();
+      inputRefs.current[Math.min(pasted.length, 5)]?.focus();
       return;
     }
 
     newCode[index] = cleaned;
     setCode(newCode);
-
     if (cleaned && index < 5) {
       inputRefs.current[index + 1]?.focus();
     }
   };
 
   const handleKeyPress = (e: any, index: number) => {
-    if (e.nativeEvent.key === 'Backspace') {
-      if (!code[index] && index > 0) {
-        inputRefs.current[index - 1]?.focus();
-      }
+    if (e.nativeEvent.key === 'Backspace' && !code[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
     }
   };
 
@@ -80,7 +83,6 @@ export default function VerifyCodePage() {
 
   const handleVerify = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
     const fullCode = code.join('');
     if (fullCode.length < 6) {
       Alert.alert('Incomplete Code', 'Please enter all 6 digits of your verification code.');
@@ -93,7 +95,6 @@ export default function VerifyCodePage() {
 
     if (res.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      // Navigate to the separate Reset Password page with email and code
       router.push({
         pathname: '/auth/reset-password' as any,
         params: { email: userEmail, code: fullCode },
@@ -108,28 +109,24 @@ export default function VerifyCodePage() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 20) }]}>
+        <BackButton />
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: topInset + 10, paddingBottom: insets.bottom + 20 },
+          { paddingBottom: Math.max(insets.bottom, 24) + 16 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.centerContainer}>
-          {/* Brand App Icon & Header */}
           <View style={styles.brandSection}>
-            <View style={[styles.iconContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Image
-                source={require('@/assets/images/icon.png')}
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
+            <View style={{ marginBottom: 16 }}>
+              <MiniChatAppIcon iconId={resolvedIcon} size={74} />
             </View>
-
-
-
             <Text style={[styles.title, { color: colors.foreground }]}>Verification Code</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
               We sent a 6-digit code to{'\n'}
@@ -139,95 +136,73 @@ export default function VerifyCodePage() {
             </Text>
           </View>
 
-          {/* Form Container */}
-          <View style={styles.formContainer}>
-            {/* 6 Digit Input Boxes */}
-            <View style={styles.otpRow}>
-              {code.map((digit, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.otpBoxWrap,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: digit ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <TextInput
-                    ref={(ref) => {
-                      inputRefs.current[idx] = ref;
-                    }}
-                    value={digit}
-                    onChangeText={(val) => handleDigitChange(val, idx)}
-                    onKeyPress={(e) => handleKeyPress(e, idx)}
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                    style={[
-                      styles.otpInput,
-                      {
-                        color: colors.foreground,
-                      },
-                    ]}
-                  />
-                </View>
-              ))}
-            </View>
-
-            {/* Resend Code Row */}
-            <View style={styles.resendRow}>
-              <Text style={[styles.resendInfo, { color: colors.mutedForeground }]}>
-                Didn't receive code?{' '}
-              </Text>
-              <Pressable onPress={handleResend} disabled={resendSeconds > 0}>
-                <Text
-                  style={[
-                    styles.resendBtnText,
-                    { color: resendSeconds > 0 ? colors.mutedForeground : colors.primary },
-                  ]}
-                >
-                  {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend Code'}
-                </Text>
-              </Pressable>
-            </View>
-
-            {/* Verify Code Button */}
-            <Pressable
-              onPress={handleVerify}
-              disabled={isVerifying}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { opacity: pressed || isVerifying ? 0.85 : 1 },
-              ]}
-            >
-              <LinearGradient
-                colors={[colors.primary, '#f05a47']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.btnGradient}
+          <View style={styles.otpRow}>
+            {code.map((digit, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.otpBox,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: digit ? colors.primary : colors.border,
+                  },
+                ]}
               >
-                <Text style={styles.primaryBtnText}>
-                  {isVerifying ? 'Verifying Code...' : 'Verify Code'}
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-              </LinearGradient>
-            </Pressable>
-
-            {/* Back to Forgot Password / Edit Email */}
-            <View style={styles.bottomLinkWrap}>
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  router.back();
-                }}
-              >
-                <Text style={[styles.bottomLinkText, { color: colors.mutedForeground }]}>
-                  ← Change Email Address
-                </Text>
-              </Pressable>
-            </View>
+                <TextInput
+                  ref={(ref) => {
+                    inputRefs.current[idx] = ref;
+                  }}
+                  value={digit}
+                  onChangeText={(val) => handleDigitChange(val, idx)}
+                  onKeyPress={(e) => handleKeyPress(e, idx)}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  selectTextOnFocus
+                  autoFocus={idx === 0}
+                  style={[styles.otpInput, { color: colors.foreground }]}
+                />
+              </View>
+            ))}
           </View>
+
+          <View style={styles.resendRow}>
+            <Text style={[styles.resendInfo, { color: colors.mutedForeground }]}>
+              Didn&apos;t receive a code?{' '}
+            </Text>
+            <Pressable onPress={handleResend} disabled={resendSeconds > 0}>
+              <Text
+                style={[
+                  styles.resendBtnText,
+                  { color: resendSeconds > 0 ? colors.mutedForeground : colors.primary },
+                ]}
+              >
+                {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend Code'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.bottomWrap}>
+          <Pressable
+            onPress={handleVerify}
+            disabled={isVerifying}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { opacity: pressed || isVerifying ? 0.85 : 1 },
+            ]}
+          >
+            <LinearGradient
+              colors={[colors.primary, '#f05a47']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.btnGradient}
+            >
+              <Text style={styles.primaryBtnText}>
+                {isVerifying ? 'Verifying...' : 'Verify Code'}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -235,88 +210,58 @@ export default function VerifyCodePage() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  scroll: {
-    flex: 1,
-  },
+  screen: { flex: 1 },
+  topBar: { paddingHorizontal: 18, paddingBottom: 6 },
+  scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 22,
+    paddingTop: 24,
   },
   centerContainer: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
+    alignItems: 'center',
   },
   brandSection: {
     alignItems: 'center',
-    marginBottom: 24,
-  },
-  iconContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: 14,
-  },
-  appIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
+    marginBottom: 28,
   },
   title: {
     fontFamily: 'Outfit_700Bold',
-    fontSize: 24,
+    fontSize: 25,
     letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 13,
+    fontSize: 13.5,
     textAlign: 'center',
     marginTop: 6,
-    maxWidth: 320,
-    lineHeight: 19,
-  },
-  formContainer: {
-    gap: 18,
+    lineHeight: 20,
   },
   otpRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 8,
-    paddingHorizontal: 4,
-  },
-  otpBoxWrap: {
-    width: 48,
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    gap: 8,
     justifyContent: 'center',
+    marginBottom: 18,
+  },
+  otpBox: {
+    width: 46,
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1.5,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    justifyContent: 'center',
   },
   otpInput: {
     width: '100%',
     height: '100%',
     textAlign: 'center',
+    fontFamily: 'Outfit_700Bold',
     fontSize: 22,
-    fontFamily: 'Inter_700Bold',
   },
   resendRow: {
     flexDirection: 'row',
@@ -331,11 +276,16 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     fontSize: 13,
   },
+  bottomWrap: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    paddingTop: 24,
+  },
   primaryBtn: {
-    height: 52,
+    height: 50,
     borderRadius: 14,
     overflow: 'hidden',
-    marginTop: 8,
   },
   btnGradient: {
     flex: 1,
@@ -346,18 +296,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontFamily: 'Inter_700Bold',
-    fontSize: 15.5,
+    fontSize: 15,
     color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  bottomLinkWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
-  },
-  bottomLinkText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
   },
 });

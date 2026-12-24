@@ -18,6 +18,8 @@ import { detectDeviceLabel, useAuth } from '../../lib/context';
 import { QrCodeBox } from './QrCodeBox';
 import { VerifyLinkPage } from '../../pages/VerifyLinkPage';
 import { useTheme } from '../../lib/ThemeContext';
+import { SeasonalAmbientOverlay, SeasonalBrandBadge, useActiveOccasion } from '../common/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '../common/AppIcons';
 
 type AuthMode = 'qr' | 'login';
 type LoginPhase = 'idle' | 'loading' | 'success' | 'error';
@@ -72,6 +74,7 @@ function AuthStatusStage({
         {label}
       </div>
       {action}
+      <SeasonalAmbientOverlay />
     </div>
   );
 }
@@ -229,11 +232,12 @@ export function AuthScreen() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img
-            src="./images/icon-192.png"
-            alt="MiniChat"
-            style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover' }}
-          />
+          <SeasonalBrandBadge hatSize={24}>
+            <MiniChatAppIcon
+              iconId={resolveAppIconId(useTheme().systemPrefs.appIcon ?? 'auto', useActiveOccasion()?.id ?? null)}
+              size={34}
+            />
+          </SeasonalBrandBadge>
           <span style={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.01em' }}>
             MiniChat
           </span>
@@ -505,14 +509,16 @@ export function AuthScreen() {
                         </label>
                         <input
                           className="input"
+                          data-underline="true"
                           placeholder="you@example.com or @username"
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
                           style={{
                             border: 'none',
-                            background: 'var(--secondary)',
-                            borderRadius: 999,
-                            padding: '12px 18px',
+                            borderBottom: '1.5px solid var(--border)',
+                            background: 'transparent',
+                            borderRadius: 0,
+                            padding: '10px 4px',
                           }}
                           required
                         />
@@ -533,15 +539,17 @@ export function AuthScreen() {
                         <div style={{ position: 'relative', width: '100%' }}>
                           <input
                             className="input"
+                            data-underline="true"
                             type={showPassword ? 'text' : 'password'}
                             placeholder="Enter your password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             style={{
                               border: 'none',
-                              background: 'var(--secondary)',
-                              borderRadius: 999,
-                              padding: '12px 44px 12px 18px',
+                              borderBottom: '1.5px solid var(--border)',
+                              background: 'transparent',
+                              borderRadius: 0,
+                              padding: '10px 36px 10px 4px',
                             }}
                             required
                           />
@@ -750,6 +758,7 @@ export function AuthScreen() {
         <span>·</span>
         <span>Terms &amp; Privacy</span>
       </footer>
+      <SeasonalAmbientOverlay />
     </div>
   );
 }

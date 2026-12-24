@@ -113,6 +113,12 @@ class UserAccount(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    backup_settings = relationship(
+        "UserBackupSetting",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
 
 class Contact(Base):
@@ -538,3 +544,40 @@ class AiConversation(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     messages_json = Column(Text, nullable=False, default="[]")
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class AuthOtpChallenge(Base):
+    __tablename__ = "auth_otp_challenges"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    channel = Column(String(16), nullable=False, index=True)  # "phone" | "email"
+    identifier = Column(String(160), nullable=False, index=True)
+    code_hash = Column(String(64), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    consumed = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class UserBackupSetting(Base):
+    __tablename__ = "user_backup_settings"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+    provider = Column(String(32), default="none", nullable=False)  # icloud, google_drive, onedrive, local, none
+    account_label = Column(String(160), nullable=True)
+    auto_backup_frequency = Column(String(32), default="weekly", nullable=False)  # off, daily, weekly, monthly
+    include_videos = Column(Boolean, default=False, nullable=False)
+    include_media = Column(Boolean, default=True, nullable=False)
+    e2e_encrypted = Column(Boolean, default=False, nullable=False)
+    e2e_secret_type = Column(String(16), default="none", nullable=False)  # none, passcode, password
+    e2e_secret_hash = Column(String(255), nullable=True)
+    last_backup_at = Column(DateTime(timezone=True), nullable=True)
+    last_backup_size_bytes = Column(Integer, default=0, nullable=False)
+    last_backup_message_count = Column(Integer, default=0, nullable=False)
+    last_backup_conversation_count = Column(Integer, default=0, nullable=False)
+    last_backup_filename = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("UserAccount", back_populates="backup_settings")

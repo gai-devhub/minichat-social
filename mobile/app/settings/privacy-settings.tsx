@@ -351,7 +351,7 @@ export default function PrivacySettingsScreen() {
                   color: pinError ? '#EF4444' : colors.foreground,
                   backgroundColor: colors.card,
                   borderColor: pinError ? '#EF4444' : colors.border,
-                  borderWidth: 1,
+                  
                   borderRadius: 16,
                   height: 52,
                   textAlign: 'center'

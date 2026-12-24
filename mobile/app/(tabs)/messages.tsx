@@ -17,6 +17,9 @@ import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { TypingIndicator } from '@/components/chat/chat-helpers';
+import { SeasonalLogoAccessory, useActiveOccasion } from '@/components/SeasonalDecor';
+import { computeChatStreak } from '@/utils/chatEnhancements';
+import { useThemePreference } from '@/context/theme-context';
 
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 export { Avatar, UserAvatar };
@@ -71,6 +74,8 @@ function formatTime(date: string) {
 
 export default function MessagesScreen() {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, 48);
   const {
@@ -264,6 +269,18 @@ export default function MessagesScreen() {
               <Text style={[styles.chatName, { color: colors.foreground }]} numberOfLines={1}>
                 {item.name}
               </Text>
+              {(systemPrefs.showStreaks ?? true) && (() => {
+                const streak = computeChatStreak(item.messages ?? []);
+                if (!streak) return null;
+                return (
+                  <View style={styles.streakBadge}>
+                    <Text style={styles.streakBadgeText}>
+                      {streak.emoji} {streak.count}
+                      {streak.expiringSoon && (systemPrefs.streakReminders ?? true) ? ' ⏳' : ''}
+                    </Text>
+                  </View>
+                );
+              })()}
             </View>
             {Boolean(lastMessageTime) && (
               <Text
@@ -338,10 +355,15 @@ export default function MessagesScreen() {
       {/* Top Header */}
       <View style={[styles.header, colors.compactUi && { paddingHorizontal: 12, paddingVertical: 6 }]}>
         <View>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>YOUR SPACE</Text>
-          <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
-            Messages
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>
+            {activeOccasion ? activeOccasion.greeting.toUpperCase() : 'YOUR SPACE'}
           </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
+              Messages
+            </Text>
+            {activeOccasion && <SeasonalLogoAccessory size={26} style={{ marginTop: -4 }} />}
+          </View>
         </View>
 
         <View style={styles.headerRight}>
@@ -790,7 +812,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 44,
     borderRadius: 14,
-    borderWidth: 1,
+    
     paddingHorizontal: 12,
     gap: 8,
   },
@@ -1092,5 +1114,17 @@ const styles = StyleSheet.create({
   actionItemDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 50,
+  },
+  streakBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    backgroundColor: 'rgba(249, 115, 22, 0.15)',
+    marginLeft: 6,
+  },
+  streakBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#EA580C',
   },
 });

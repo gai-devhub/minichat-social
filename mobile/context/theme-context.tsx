@@ -8,6 +8,44 @@ import {
   TextProps,
 } from 'react-native';
 import { getFontBoldFamilyById, getFontFamilyById } from '@/hooks/useFonts';
+import { resolveActiveOccasion, type SeasonalOverride } from '@/utils/occasions';
+import { resolveAppIconId, type AppIconId, type ConcreteAppIconId } from '@/components/AppIcons';
+import { requireOptionalNativeModule } from 'expo';
+
+type AlternateAppIconsModule = {
+  supportsAlternateIcons?: boolean;
+  getAppIconName?: () => string | null;
+  setAlternateAppIcon?: (name: string | null) => Promise<string | null>;
+};
+
+function getAlternateAppIconsModule(): AlternateAppIconsModule | null {
+  try {
+    if (!requireOptionalNativeModule('ExpoAlternateAppIcons')) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-alternate-app-icons') as AlternateAppIconsModule;
+  } catch {
+    return null;
+  }
+}
+
+const NATIVE_ICON_MAP: Record<ConcreteAppIconId, string | null> = {
+  classic: null,
+  christmas: 'Christmas',
+  new_year: 'NewYear',
+  valentine: 'Valentine',
+  easter: 'Easter',
+  eid_al_fitr: 'EidAlFitr',
+  eid_al_adha: 'EidAlAdha',
+  halloween: 'Halloween',
+  diwali: 'Diwali',
+  sunset: 'Sunset',
+  ocean: 'Ocean',
+  emerald: 'Emerald',
+  aurora: 'Aurora',
+  gold_noir: 'GoldNoir',
+  minimal_light: 'MinimalLight',
+  cyber_neon: 'CyberNeon',
+};
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -27,6 +65,14 @@ export interface MobileSystemPrefs {
   hapticsEnabled: boolean;
   highContrast: boolean;
   audioFeedback: boolean;
+  seasonalAnimations: boolean;
+  seasonalOverride: SeasonalOverride;
+  appIcon: AppIconId;
+  linkPreviews: boolean;
+  showStreaks: boolean;
+  streakReminders: boolean;
+  keepChatsArchived: boolean;
+  defaultViewLimit: 0 | 1 | 2;
 }
 
 const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
@@ -35,6 +81,14 @@ const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   hapticsEnabled: true,
   highContrast: false,
   audioFeedback: false,
+  seasonalAnimations: true,
+  seasonalOverride: 'auto',
+  appIcon: 'auto',
+  linkPreviews: true,
+  showStreaks: true,
+  streakReminders: true,
+  keepChatsArchived: false,
+  defaultViewLimit: 0,
 };
 
 type FontOverride = { preserveFont?: boolean };
@@ -134,7 +188,7 @@ const ThemeContext = createContext<{
   systemPrefs: MobileSystemPrefs;
   updateSystemPrefs: (patch: Partial<MobileSystemPrefs>) => void;
 }>({
-  theme: 'dark',
+  theme: 'system',
   setTheme: () => { },
   accentColor: '#f05a47',
   setAccentColor: () => { },
@@ -155,15 +209,16 @@ const ThemeContext = createContext<{
 });
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const [theme, setThemeState] = useState<ThemePreference>('dark');
+  const [theme, setThemeState] = useState<ThemePreference>('system');
   const [accentColor, setAccentColorState] = useState<string>('#f05a47');
   const [chatFont, setChatFontState] = useState<string>('inter');
   const [systemFont, setSystemFontState] = useState<string>('inter');
-  const [chatBackground, setChatBackgroundState] = useState<string>('');
+  const [chatBackground, setChatBackgroundState] = useState<string>('preset:doodle');
   const [trueBlackOled, setTrueBlackOledState] = useState<boolean>(false);
   const [compactBubbles, setCompactBubblesState] = useState<boolean>(false);
   const [compactUi, setCompactUiState] = useState<boolean>(false);
   const [systemPrefs, setSystemPrefs] = useState<MobileSystemPrefs>(DEFAULT_MOBILE_SYSTEM_PREFS);
+  const [prefsHydrated, setPrefsHydrated] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((stored) => {
@@ -187,7 +242,11 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     }).catch(() => { });
 
     AsyncStorage.getItem(CHAT_BG_STORAGE_KEY).then((stored) => {
-      if (stored) setChatBackgroundState(stored);
+      if (stored === 'none') {
+        setChatBackgroundState('none');
+      } else if (stored) {
+        setChatBackgroundState(stored);
+      }
     }).catch(() => { });
 
     AsyncStorage.getItem(OLED_STORAGE_KEY).then((stored) => {
@@ -210,8 +269,36 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           /* ignore malformed prefs */
         }
       }
-    }).catch(() => { });
+    }).catch(() => { }).finally(() => {
+      setPrefsHydrated(true);
+    });
   }, []);
+
+  // Dynamically sync native iOS/Android Home Screen icon with active occasion or user selection
+  useEffect(() => {
+    if (!prefsHydrated) return;
+    const altIcons = getAlternateAppIconsModule();
+    if (!altIcons?.supportsAlternateIcons || !altIcons.setAlternateAppIcon) return;
+    const activeOcc = resolveActiveOccasion(
+      systemPrefs.seasonalAnimations ?? true,
+      systemPrefs.seasonalOverride ?? 'auto',
+    );
+    const resolvedId = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOcc?.id ?? null);
+    const targetNativeName = NATIVE_ICON_MAP[resolvedId] ?? null;
+    try {
+      const currentNativeName = altIcons.getAppIconName?.() ?? null;
+      if (currentNativeName !== targetNativeName) {
+        void altIcons.setAlternateAppIcon(targetNativeName).catch(() => {});
+      }
+    } catch {
+      // ignore if native module unavailable on web/unsupported runtime
+    }
+  }, [
+    prefsHydrated,
+    systemPrefs.appIcon,
+    systemPrefs.seasonalAnimations,
+    systemPrefs.seasonalOverride,
+  ]);
 
   const setTheme = (nextTheme: ThemePreference) => {
     setThemeState(nextTheme);
@@ -235,7 +322,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   const setChatBackground = (nextBg: string) => {
     setChatBackgroundState(nextBg);
-    AsyncStorage.setItem(CHAT_BG_STORAGE_KEY, nextBg).catch(() => { });
+    AsyncStorage.setItem(CHAT_BG_STORAGE_KEY, nextBg || 'none').catch(() => { });
   };
 
   const setTrueBlackOled = (val: boolean) => {

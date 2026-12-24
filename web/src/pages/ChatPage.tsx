@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Ban, Bell, BellOff, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, Copy, Download, FileText, Info, Loader2, MessageCircle, Mic, Paperclip, Pencil, Phone, Pin, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, Video, X, XCircle } from 'lucide-react';
+import { Ban, Bell, BellOff, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, Copy, Download, Info, Loader2, MessageCircle, Mic, Paperclip, Pencil, Phone, Pin, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, Video, X, XCircle } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
 import { CurvedCardBackground } from '../components/common/CurvedCardBackground';
@@ -16,6 +16,15 @@ import { StartConversationDrawer } from '../components/chat/StartConversationDra
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
 import { ChatDateJump, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
 import { MarkdownText } from '../components/chat/MarkdownText';
+import { LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
+import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
+import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
+import {
+  computeChatStreak,
+  encodeEphemeralText,
+  parseEphemeralText,
+  type EphemeralViewLimit,
+} from '../lib/chatEnhancements';
 import { useAuth } from '../lib/context';
 import { useTheme } from '../lib/ThemeContext';
 import { playMessageCue } from '../lib/audioFeedback';
@@ -105,7 +114,13 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'teams'>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const { systemPrefs } = useTheme();
   const [draft, setDraft] = useState('');
+  const [viewLimit, setViewLimit] = useState<EphemeralViewLimit | null>(() =>
+    systemPrefs.defaultViewLimit === 1 || systemPrefs.defaultViewLimit === 2
+      ? systemPrefs.defaultViewLimit
+      : null,
+  );
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -540,8 +555,9 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
           }
         : undefined;
 
+      const outgoingText = encodeEphemeralText(text, viewLimit);
       const message = await sendMessage(selected.id, {
-        text,
+        text: outgoingText,
         reply_to_id: replyingTo?.id,
         reply_target_snapshot: replySnapshot,
       });
@@ -554,6 +570,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
       });
       setDraft('');
       setReplyingTo(null);
+      if (viewLimit && !systemPrefs.defaultViewLimit) setViewLimit(null);
       playMessageCue('sent');
     } catch (error) {
       notifyError(error instanceof Error ? error.message : 'Message could not be sent');
@@ -909,7 +926,10 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
       for (const item of pendingMedia) {
         const uploaded = await uploadFile(item.file);
         const trimmedCaption = item.caption.trim();
-        const caption = trimmedCaption || (uploaded.media_type === 'document' ? item.name : undefined);
+        const rawCaption = trimmedCaption || (uploaded.media_type === 'document' ? item.name : '');
+        const caption = viewLimit
+          ? encodeEphemeralText(rawCaption, viewLimit)
+          : rawCaption || undefined;
         const message = await sendMessage(selected.id, {
           text: caption,
           media_url: uploaded.url,
@@ -1165,7 +1185,23 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
               >
                 <Avatar name={conversation.name} src={conversation.avatar_url} online={conversation.online} showPresence={!conversation.is_team} />
                 <span className="list__body">
-                  <span className="list__title"><span className="list__title-text">{conversation.name}</span>{conversation.is_team && <Users size={13} />}</span>
+                  <span className="list__title">
+                    <span className="list__title-text">{conversation.name}</span>
+                    {conversation.is_team && <Users size={13} />}
+                    {(systemPrefs.showStreaks ?? true) && (() => {
+                      const streak = computeChatStreak(conversation.messages ?? []);
+                      if (!streak) return null;
+                      return (
+                        <span
+                          className="streak-pill"
+                          title={`${streak.count}-day chat streak${streak.expiringSoon ? ' · Reply today to keep it alive!' : ''}`}
+                        >
+                          {streak.emoji} {streak.count}
+                          {streak.expiringSoon && (systemPrefs.streakReminders ?? true) ? ' ⏳' : ''}
+                        </span>
+                      );
+                    })()}
+                  </span>
                   <span className="list__meta">
                     {(typingUserIds[conversation.id] ?? []).some((id) => id !== user?.id)
                       ? <TypingIndicator />
@@ -1755,6 +1791,23 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                       }}
                     />
                   </label>
+                  <button
+                    type="button"
+                    className={`composer__action composer__view-limit${viewLimit ? ' is-active' : ''}`}
+                    title={
+                      viewLimit === 1
+                        ? 'View Once (1×) active — click for View Twice (2×)'
+                        : viewLimit === 2
+                          ? 'View Twice (2×) active — click to turn off'
+                          : 'Enable View Once (1×) or View Twice (2×)'
+                    }
+                    aria-label="Toggle View Once or View Twice"
+                    onClick={() =>
+                      setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null))
+                    }
+                  >
+                    <span className="view-limit-badge">{viewLimit ? `${viewLimit}×` : '1×'}</span>
+                  </button>
                   <div className="composer__box">
                     {recording ? (
                       <div className="composer__recording" aria-label={`Recording audio, ${formatAudioTime(recordingSeconds)}`}>
@@ -1786,7 +1839,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                             updateTypingState(Boolean(event.target.value.trim()));
                           }}
                           onKeyDown={(event) => {
-                            if (event.key === 'Enter' && !event.shiftKey) {
+                            if (event.key === 'Enter' && !event.shiftKey && (systemPrefs.sendWithEnter ?? true)) {
                               event.preventDefault();
                               event.currentTarget.form?.requestSubmit();
                             }
@@ -2243,15 +2296,18 @@ function MessageBubble({
   isThrowing?: boolean;
 }) {
   const mine = message.is_me ?? message.sender === 'me';
+  const { systemPrefs } = useTheme();
+  const parsedEphemeral = parseEphemeralText(message.text);
   const resolvedMedia = message.media_url ? resolveMediaUrl(message.media_url) : '';
   const isDoc = message.media_type === 'document';
   const isAudio = message.media_type === 'audio';
   const isCall = message.media_type === 'voice_call' || message.media_type === 'video_call' || Boolean(message.call_status);
-  const docName = message.text?.trim() || (resolvedMedia ? decodeURIComponent(resolvedMedia.split('/').pop() || 'Attachment') : 'Attachment');
+  const docName = parsedEphemeral.cleanText.trim() || (resolvedMedia ? decodeURIComponent(resolvedMedia.split('/').pop() || 'Attachment') : 'Attachment');
   const isImageOrVideo = Boolean(resolvedMedia && (message.media_type === 'image' || message.media_type === 'video'));
-  const showText = Boolean(message.text && !isDoc && !(isAudio && message.text === 'Voice message'));
+  const showText = Boolean(parsedEphemeral.cleanText && !isDoc && !(isAudio && parsedEphemeral.cleanText === 'Voice message'));
+  const firstUrl = (systemPrefs.linkPreviews ?? true) && showText ? extractFirstUrl(parsedEphemeral.cleanText) : null;
   const overlayTimestampOnMedia =
-    isImageOrVideo && !message.is_deleted && !showText && !message.is_pinned;
+    isImageOrVideo && !parsedEphemeral.maxViews && !message.is_deleted && !showText && !message.is_pinned;
 
   if (isCall) {
     const isVideoCall = message.media_type === 'video_call';
@@ -2432,43 +2488,53 @@ function MessageBubble({
                   </button>
                 );
               })()}
-              {resolvedMedia && (message.media_type === 'image' || message.media_type === 'video') && (
-                <ChatMediaTile
-                  src={resolvedMedia}
-                  isVideo={message.media_type === 'video'}
-                  autoDownload={message.media_type === 'video' ? mediaPolicy.videos : mediaPolicy.photos}
-                  className="bubble__media-frame"
-                  timestampOverlay={
-                    overlayTimestampOnMedia
-                      ? {
-                          text: `${clockTime(message.created_at)}${message.is_edited && !message.is_deleted ? ' · edited' : ''}`,
-                          mine,
-                          status: message.status,
-                        }
-                      : undefined
-                  }
-                  onOpen={() => onOpenMedia(message.id)}
+              {parsedEphemeral.maxViews ? (
+                <ViewOnceBubble
+                  messageId={message.id}
+                  maxViews={parsedEphemeral.maxViews}
+                  cleanText={parsedEphemeral.cleanText}
+                  mediaUrl={resolvedMedia || null}
+                  mediaType={message.media_type}
+                  mine={mine}
                 />
+              ) : (
+                <>
+                  {resolvedMedia && (message.media_type === 'image' || message.media_type === 'video') && (
+                    <ChatMediaTile
+                      src={resolvedMedia}
+                      isVideo={message.media_type === 'video'}
+                      autoDownload={message.media_type === 'video' ? mediaPolicy.videos : mediaPolicy.photos}
+                      className="bubble__media-frame"
+                      timestampOverlay={
+                        overlayTimestampOnMedia
+                          ? {
+                              text: `${clockTime(message.created_at)}${message.is_edited && !message.is_deleted ? ' · edited' : ''}`,
+                              mine,
+                              status: message.status,
+                            }
+                          : undefined
+                      }
+                      onOpen={() => onOpenMedia(message.id)}
+                    />
+                  )}
+                  {resolvedMedia && isAudio && (
+                    <VoiceMessagePlayer
+                      src={resolvedMedia}
+                      audioWaveform={message.audio_waveform}
+                      initialDuration={message.audio_duration}
+                    />
+                  )}
+                  {resolvedMedia && isDoc && (
+                    <DocumentPreviewCard url={resolvedMedia} fileName={docName} mine={mine} />
+                  )}
+                  {showText && (
+                    <>
+                      <div className="bubble-clean__text">{parsedEphemeral.cleanText}</div>
+                      {firstUrl && <LinkPreviewCard url={firstUrl} mine={mine} />}
+                    </>
+                  )}
+                </>
               )}
-              {resolvedMedia && isAudio && (
-                <VoiceMessagePlayer
-                  src={resolvedMedia}
-                  audioWaveform={message.audio_waveform}
-                  initialDuration={message.audio_duration}
-                />
-              )}
-              {resolvedMedia && isDoc && (
-                <a className="doc-card" href={resolvedMedia} target="_blank" rel="noreferrer" download={docName}>
-                  <span className="doc-card__icon" aria-hidden="true">
-                    <FileText size={20} />
-                  </span>
-                  <span className="doc-card__meta">
-                    <span className="doc-card__title">{docName}</span>
-                    <span className="doc-card__sub">Click to download and open</span>
-                  </span>
-                </a>
-              )}
-              {showText && <div className="bubble-clean__text">{message.text}</div>}
 
               {Boolean(message.reactions?.length) && (
                 <div className="bubble-clean__reactions">

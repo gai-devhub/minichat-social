@@ -844,7 +844,7 @@ export default function DataSettingsScreen() {
 
             <View style={styles.exportActionRow}>
               <Pressable
-                style={[styles.exportBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
+                style={[styles.exportBtn, { backgroundColor: colors.card, borderColor: colors.border, }]}
                 onPress={handleCopyExport}
               >
                 <Ionicons name="copy-outline" size={18} color={colors.foreground} />
@@ -940,7 +940,7 @@ export default function DataSettingsScreen() {
 
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
                 <Pressable
-                  style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
+                  style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border, }]}
                   onPress={() => setDeleteModalVisible(false)}
                 >
                   <Text style={[styles.actionBtnText, { color: colors.foreground }]}>Cancel</Text>

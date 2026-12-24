@@ -712,3 +712,97 @@ class ResetCodeResponse(BaseModel):
     message: str
     email: Optional[str] = None
     expires_in_minutes: Optional[int] = 10
+
+
+class OtpRequestIn(BaseModel):
+    channel: Literal["phone", "email"]
+    identifier: str = Field(min_length=3, max_length=160)
+
+
+class OtpRequestOut(BaseModel):
+    success: bool
+    channel: Literal["phone", "email"]
+    identifier: str
+    is_existing_user: bool
+    expires_in_seconds: int = 600
+    delivery_mode: Literal["smtp", "sms", "dev"]
+    dev_code: Optional[str] = None
+    message: str
+
+
+class OtpVerifyIn(BaseModel):
+    channel: Literal["phone", "email"]
+    identifier: str = Field(min_length=3, max_length=160)
+    code: str = Field(min_length=4, max_length=12)
+    device_name: Optional[str] = None
+    device_type: Optional[str] = None
+
+
+class BackupMetadataOut(BaseModel):
+    provider: str = "none"
+    account_label: Optional[str] = None
+    auto_backup_frequency: str = "weekly"
+    include_videos: bool = False
+    include_media: bool = True
+    e2e_encrypted: bool = False
+    has_e2e_secret: bool = False
+    e2e_secret_type: Literal["none", "passcode", "password"] = "none"
+    last_backup_at: Optional[datetime] = None
+    last_backup_size_bytes: int = 0
+    formatted_last_backup_size: str = "0 B"
+    last_backup_message_count: int = 0
+    last_backup_conversation_count: int = 0
+    last_backup_filename: Optional[str] = None
+    current_conversations_count: int = 0
+    current_messages_count: int = 0
+    current_contacts_count: int = 0
+    estimated_size_bytes: int = 0
+    formatted_estimated_size: str = "0 B"
+
+
+class BackupE2eSetupIn(BaseModel):
+    secret_type: Literal["passcode", "password"]
+    secret: str = Field(min_length=4, max_length=128)
+    current_secret: Optional[str] = None
+
+
+class BackupE2eVerifyIn(BaseModel):
+    secret: str = Field(min_length=1, max_length=128)
+
+
+class BackupE2eDisableIn(BaseModel):
+    current_secret: str = Field(min_length=1, max_length=128)
+
+
+class BackupSettingsUpdateIn(BaseModel):
+    provider: Optional[Literal["icloud", "google_drive", "onedrive", "local", "none"]] = None
+    account_label: Optional[str] = None
+    auto_backup_frequency: Optional[Literal["off", "daily", "weekly", "monthly"]] = None
+    include_videos: Optional[bool] = None
+    include_media: Optional[bool] = None
+    e2e_encrypted: Optional[bool] = None
+
+
+class BackupCreateIn(BaseModel):
+    provider: Optional[Literal["icloud", "google_drive", "onedrive", "local", "none"]] = None
+    account_label: Optional[str] = None
+    include_videos: Optional[bool] = None
+    include_media: Optional[bool] = None
+    e2e_encrypted: Optional[bool] = None
+    e2e_secret: Optional[str] = None
+    filename: Optional[str] = None
+
+
+class BackupRestoreIn(BaseModel):
+    backup_data: dict
+
+
+class OtpVerifyOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    is_new_user: bool
+    requires_two_step: bool = False
+    requires_profile_setup: bool = False
+    has_backup: bool = False
+    backup_info: Optional[BackupMetadataOut] = None
+    user: UserOut

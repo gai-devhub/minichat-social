@@ -101,7 +101,7 @@ export default function HubSettingsPage() {
     } catch (e) {
       console.warn('Sign out error:', e);
     } finally {
-      router.replace('/auth/login' as any);
+      router.replace('/auth/welcome' as any);
     }
   };
 
@@ -245,7 +245,6 @@ export default function HubSettingsPage() {
               }}
               style={({ pressed }) => [
                 styles.listRow,
-                styles.listRowLast,
                 { backgroundColor: pressed ? colors.card : 'transparent' },
               ]}
             >
@@ -253,6 +252,25 @@ export default function HubSettingsPage() {
                 <Ionicons name="call-outline" size={19} color={colors.mutedForeground} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Phone Number</Text>
               </View>
+            </Pressable>
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/settings/chat-backup' as any);
+              }}
+              style={({ pressed }) => [
+                styles.listRow,
+                styles.listRowLast,
+                { backgroundColor: pressed ? colors.card : 'transparent' },
+              ]}
+            >
+              <View style={styles.rowLeft}>
+                <Ionicons name="cloud-upload-outline" size={19} color={colors.mutedForeground} />
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Chat Backup</Text>
+              </View>
+              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>iCloud / Drive</Text>
             </Pressable>
           </View>
         </View>
