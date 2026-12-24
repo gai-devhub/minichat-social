@@ -9,9 +9,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChat, Conversation } from '@/context/chat-context';
 import { UserProfileModal, UserProfileData } from '@/components/chat/UserProfileModal';
-import { TeamProfileModal } from '@/components/chat/TeamProfileModal';
+import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { NewThreadModal, ContactItem } from '@/components/chat/NewThreadModal';
-import { CreateTeamModal } from '@/components/chat/CreateTeamModal';
+import { CreateGroupModal } from '@/components/chat/CreateGroupModal';
 import { MinimizedCallPill } from '@/components/call';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
@@ -630,7 +630,7 @@ export default function MessagesScreen() {
       {/* Open the matching profile for the selected conversation type. */}
       {selectedUser && (
         selectedUser.isTeam ? (
-          <TeamProfileModal
+          <GroupProfileModal
             visible
             conversation={selectedUser}
             onClose={() => {
@@ -660,7 +660,7 @@ export default function MessagesScreen() {
       />
 
       {/* Create Team Modal */}
-      <CreateTeamModal
+      <CreateGroupModal
         visible={createTeamModalVisible}
         onClose={() => setCreateTeamModalVisible(false)}
         conversations={conversations}

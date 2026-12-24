@@ -891,7 +891,7 @@ export default function HubProfilePage() {
               style={styles.menuItem}
               onPress={() => {
                 setMenuVisible(false);
-                router.push('/hub/settings' as any);
+                router.push('/account/settings' as any);
               }}
             >
               <Ionicons name="settings-outline" size={18} color={colors.foreground} />

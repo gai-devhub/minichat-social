@@ -19,7 +19,7 @@ import { useToast } from '../components/common/Toast';
 import { openEditProfileDrawer } from '../components/profile/EditProfileDrawer';
 import { useAuth } from '../lib/context';
 import { shareProfileCard } from '../lib/shareProfile';
-import { useWorkspace } from '../lib/workspace';
+import { useWorkspace } from '../lib/socialStore';
 import { regenerateQrCode, updateMe } from '../services/profile';
 import { uploadFile } from '../services/upload';
 import { Link } from '../lib/router';

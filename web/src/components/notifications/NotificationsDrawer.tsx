@@ -22,7 +22,7 @@ import { useToast } from '../common/Toast';
 import { messagePreviewText, relativeTime } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import type { Notification } from '../../lib/types';
-import { useWorkspace } from '../../lib/workspace';
+import { useWorkspace } from '../../lib/socialStore';
 import {
   deleteNotification,
   markAllNotificationsRead,

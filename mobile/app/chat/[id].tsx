@@ -19,7 +19,7 @@ import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
-import { TeamProfileModal } from '@/components/chat/TeamProfileModal';
+import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
 import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment } from '@/components/chat/ChatMediaAttachments';
@@ -3588,7 +3588,7 @@ export default function ChatThreadScreen() {
 
 
         {profileModalVisible && (conversation.isTeam ? (
-          <TeamProfileModal
+          <GroupProfileModal
             visible={profileModalVisible}
             onClose={() => setProfileModalVisible(false)}
             conversation={conversation}

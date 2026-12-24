@@ -6,7 +6,7 @@ import { Avatar } from '../common/Avatar';
 import { EmptyState } from '../common/EmptyState';
 import { useToast } from '../common/Toast';
 import { navigate } from '../../lib/router';
-import { useWorkspace } from '../../lib/workspace';
+import { useWorkspace } from '../../lib/socialStore';
 import {
   createChannel,
   createGroup,

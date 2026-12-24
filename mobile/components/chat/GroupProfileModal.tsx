@@ -13,17 +13,17 @@ import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
 
-interface TeamProfileModalProps {
+interface GroupProfileModalProps {
   visible: boolean;
   onClose: () => void;
   conversation?: Partial<Conversation>;
 }
 
-export function TeamProfileModal({
+export function GroupProfileModal({
   visible,
   onClose,
   conversation,
-}: TeamProfileModalProps) {
+}: GroupProfileModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
   const insets = useSafeAreaInsets();

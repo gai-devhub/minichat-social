@@ -9,7 +9,7 @@ import type { Conversation, DirectoryEmployee } from '../../lib/types';
 import { addTeamMember, removeTeamMember } from '../../services/chats';
 import { discoverPeople as fetchDirectory } from '../../services/contacts';
 
-export function TeamProfileModal({
+export function GroupProfileModal({
   open,
   conversation,
   onClose,

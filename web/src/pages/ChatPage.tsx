@@ -11,7 +11,7 @@ import { MediaPreviewModal, detectMediaType, type SelectedMediaItem } from '../c
 import { MediaViewerModal, type MediaViewerItem } from '../components/chat/MediaViewerModal';
 import { ChatMediaTile, MediaGroupBubble, isGroupableMediaMessage } from '../components/chat/ChatMediaTile';
 import { UserProfileModal } from '../components/chat/UserProfileModal';
-import { TeamProfileModal } from '../components/chat/TeamProfileModal';
+import { GroupProfileModal } from '../components/chat/GroupProfileModal';
 import { StartConversationDrawer } from '../components/chat/StartConversationDrawer';
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
 import { ChatDateJump, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
@@ -22,7 +22,7 @@ import { playMessageCue } from '../lib/audioFeedback';
 import { useCall } from '../lib/callContext';
 import { clockTime, messagePreviewText, truncate } from '../lib/format';
 import { navigate } from '../lib/router';
-import { useWorkspace } from '../lib/workspace';
+import { useWorkspace } from '../lib/socialStore';
 import type { Conversation, DirectoryEmployee, Message, StatusStory } from '../lib/types';
 import { chatWithAi, clearConversation, createConversation, deleteConversation, deleteMessage, editMessage, fetchAiMessages, fetchMessages, markConversationRead, pinMessage, sendMessage, setConversationBlocked, toggleReaction, updateConversationSettings } from '../services/chats';
 import { commentOnStory, deleteStory, fetchStories, markStoryViewed, toggleStoryLike } from '../services/status';
@@ -1899,7 +1899,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
           }}
         />
 
-        <TeamProfileModal
+        <GroupProfileModal
           open={Boolean(infoConversation && infoConversation.is_team)}
           conversation={infoConversation}
           onClose={() => setInfoConversation(null)}

@@ -31,8 +31,8 @@ function RootLayoutNav() {
       <Stack.Screen name="ai-chat" options={{ headerShown: false }} />
       <Stack.Screen name="calls" options={{ headerShown: false }} />
       <Stack.Screen name="notifications" options={{ headerShown: false }} />
-      <Stack.Screen name="status-management" options={{ headerShown: false }} />
-      <Stack.Screen name="hub" options={{ headerShown: false }} />
+      <Stack.Screen name="manage-stories" options={{ headerShown: false }} />
+      <Stack.Screen name="account" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ headerShown: false }} />
     </Stack>
   );

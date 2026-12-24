@@ -42,7 +42,7 @@ const MIN_RIGHT_PANE_WIDTH = 320;
 const DIVIDER_WIDTH = 12;
 const QUICK_EMOJIS = ['😀', '😂', '❤️', '🔥', '👏', '🙌', '😍', '🎉', '✨', '👍'];
 
-export default function StatusManagementPage() {
+export default function ManageStoriesPage() {
   const { user } = useAuth();
   const stories = useAsyncData(fetchStories);
   const { notify, notifyError } = useToast();

@@ -98,7 +98,7 @@ export default function SocialTabLayout() {
           }}
         />
         <Tabs.Screen
-          name="index"
+          name="channels"
           options={{
             title: 'Channels',
             tabBarIcon: ({ color, size, focused }) => (
@@ -111,7 +111,7 @@ export default function SocialTabLayout() {
           }}
         />
         <Tabs.Screen
-          name="hub"
+          name="contacts"
           options={{
             title: 'Contacts',
             tabBarIcon: ({ color, size, focused }) => (

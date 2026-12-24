@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './context';
-import { useWorkspace } from './workspace';
+import { useWorkspace } from './socialStore';
 import { realtime } from '../services/realtime';
 import { sendMessage } from '../services/chats';
 

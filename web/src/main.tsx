@@ -5,7 +5,7 @@ import { AuthProvider } from './lib/context';
 import { AppRoot } from './AppRoot';
 import { ThemeProvider } from './lib/ThemeContext';
 import { ToastProvider } from './components/common/Toast';
-import { WorkspaceProvider } from './lib/workspace';
+import { WorkspaceProvider } from './lib/socialStore';
 
 import './styles.css';
 import './styles.app.css';

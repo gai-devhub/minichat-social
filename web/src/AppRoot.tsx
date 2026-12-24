@@ -16,7 +16,7 @@ import StoryPage from './pages/StoryPage';
 import ProfilePage from './pages/ProfilePage';
 import PublicProfilePage from './pages/PublicProfilePage';
 import SettingsPage from './pages/SettingsPage';
-import StatusManagementPage from './pages/StatusManagementPage';
+import ManageStoriesPage from './pages/ManageStoriesPage';
 import { CallsDrawer } from './components/calls/CallsDrawer';
 import { CommunitiesDrawer } from './components/social/CommunitiesDrawer';
 import { ContactsDrawer } from './components/social/ContactsDrawer';
@@ -24,12 +24,12 @@ import { NotificationsDrawer } from './components/notifications/NotificationsDra
 import { EditProfileDrawer, OPEN_EDIT_PROFILE_EVENT } from './components/profile/EditProfileDrawer';
 import { Link, isActive, useRoute } from './lib/router';
 import { useAuth } from './lib/context';
-import { useWorkspace } from './lib/workspace';
+import { useWorkspace } from './lib/socialStore';
 import { CallProvider } from './lib/callContext';
 import { CallOverlays } from './components/call/CallOverlays';
 
 function pageForRoute(path: string, segments: string[]): ReactNode {
-  if (path === '/' || path === '/dashboard' || path === '/hub' || path === '/messages') {
+  if (path === '/' || path === '/messages') {
     return <ChatPage />;
   }
   if (path === '/messages/new') return <ChatPage newConversation />;
@@ -38,13 +38,13 @@ function pageForRoute(path: string, segments: string[]): ReactNode {
   }
   switch (path) {
     case '/status':
+    case '/stories':
       return <StoryPage />;
+    case '/manage-stories':
     case '/status-management':
-      return <StatusManagementPage />;
-    case '/hub/profile':
+      return <ManageStoriesPage />;
     case '/profile':
       return <ProfilePage />;
-    case '/hub/settings':
     case '/settings':
       return <SettingsPage section="" />;
     default:
@@ -263,12 +263,9 @@ function SocialShell() {
   const page = pageForRoute(path, route.segments);
   const isFullHeight =
     path === '/' ||
-    path === '/dashboard' ||
-    path === '/hub' ||
     path.startsWith('/messages') ||
     path.startsWith('/chat/') ||
-    path.startsWith('/settings') ||
-    path.startsWith('/hub/settings');
+    path.startsWith('/settings');
 
   return (
     <CallProvider>

@@ -140,7 +140,7 @@ export default function HubSettingsPage() {
           <Pressable
             onPress={() => {
               Haptics.selectionAsync();
-              router.push('/hub/profile' as any);
+              router.push('/account/profile' as any);
             }}
             style={({ pressed }) => [
               styles.heroCard,
@@ -450,7 +450,7 @@ export default function HubSettingsPage() {
               style={styles.menuItem}
               onPress={() => {
                 setMenuVisible(false);
-                router.push('/hub/profile' as any);
+                router.push('/account/profile' as any);
               }}
             >
               <Ionicons name="person-outline" size={18} color={colors.foreground} />

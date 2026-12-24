@@ -118,14 +118,14 @@ function PolicyRow({ icon, title, description, value, onChange }: PolicyRowProps
 }
 
 // ─── Main modal ───────────────────────────────────────────────────────────────
-export interface CreateTeamModalProps {
+export interface CreateGroupModalProps {
   visible: boolean;
   onClose: () => void;
   conversations: ChatContextValue['conversations'];
   createTeam: ChatContextValue['createTeam'];
 }
 
-export function CreateTeamModal({ visible, onClose, conversations, createTeam }: CreateTeamModalProps) {
+export function CreateGroupModal({ visible, onClose, conversations, createTeam }: CreateGroupModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
 

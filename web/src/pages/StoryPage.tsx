@@ -128,13 +128,13 @@ export default function StoryPage() {
         role="button"
         tabIndex={0}
         onClick={() => {
-          if (mineGroup?.stories.length) navigate('/status-management');
+          if (mineGroup?.stories.length) navigate('/manage-stories');
           else openComposer('text');
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            if (mineGroup?.stories.length) navigate('/status-management');
+            if (mineGroup?.stories.length) navigate('/manage-stories');
             else openComposer('text');
           }
         }}

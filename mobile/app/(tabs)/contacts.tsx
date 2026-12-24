@@ -96,10 +96,10 @@ export default function ContactsScreen() {
           <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/calls' as any)}>
             <Ionicons name="call-outline" size={20} color={colors.primary} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/hub/profile' as any)}>
+          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/account/profile' as any)}>
             <Ionicons name="person-outline" size={20} color={colors.primary} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/hub/settings' as any)}>
+          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/account/settings' as any)}>
             <Ionicons name="settings-outline" size={20} color={colors.primary} />
           </Pressable>
         </View>

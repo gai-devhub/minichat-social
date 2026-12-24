@@ -395,7 +395,7 @@ export default function StatusScreen() {
           onPress={() => {
             if (myStatusGroup) {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              router.push('/status-management');
+              router.push('/manage-stories');
             } else {
               Haptics.selectionAsync();
               setNewStatusModalVisible(true);
