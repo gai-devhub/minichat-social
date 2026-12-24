@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>Welcome to MiniChat, {{ username }}!</title>
+  {% include "components/styles.html" %}
+</head>
+<body style="margin: 0; padding: 0; background-color: #FFFFFF; width: 100% !important; -webkit-text-size-adjust: 100%;">
+  
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; width: 100%;">
+    <tr>
+      <td align="center" style="padding: 28px 16px 40px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 430px; width: 100%;">
+          
+          <!-- 1. Header: Inbox Illustration -->
+          <tr>
+            <td align="center" style="padding-bottom: 16px;">
+              <img src="cid:inbox.png" width="170" alt="MiniChat" style="display: block; width: 170px; max-width: 100%; height: auto; margin: 0 auto; border: 0;" />
+            </td>
+          </tr>
+
+          <!-- 2. Headline -->
+          <tr>
+            <td align="center" style="padding-bottom: 6px;">
+              <h1 class="header-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #0F172A; letter-spacing: -0.4px; line-height: 1.25; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                Welcome to MiniChat,<br>{{ username }}!
+              </h1>
+            </td>
+          </tr>
+
+          <!-- 3. Subtitle -->
+          <tr>
+            <td align="center" style="padding-bottom: 20px;">
+              <p style="margin: 0 auto; font-size: 13px; line-height: 1.5; color: #64748B; max-width: 360px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                Your profile has been created and verified.<br>You're now set up for secure workplace messaging and team collaboration.
+              </p>
+            </td>
+          </tr>
+
+          <!-- 4. Two-Column Details Card (Side-by-Side Clean Layout without Borders) -->
+          <tr>
+            <td style="padding-bottom: 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8FAFD; border-radius: 18px; width: 100%;">
+                <tr>
+                  <td style="padding: 22px 22px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        
+                        <!-- Left Column: User details (~60% width) with dividing line -->
+                        <td valign="middle" style="width: 60%; padding-right: 14px; border-right: 1px solid #E2EBF5;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            
+                            <!-- Row 1: Username -->
+                            <tr>
+                              <td width="28" valign="middle" style="padding-right: 10px;">
+                                <img src="cid:icon_user.png" width="28" height="28" style="display: block; width: 28px; height: 28px; border: 0;" alt="Username" />
+                              </td>
+                              <td valign="middle">
+                                <div style="font-size: 8.5px; font-weight: 700; color: #8A9CAE; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  USERNAME
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  {{ username }}
+                                </div>
+                              </td>
+                            </tr>
+
+                            <!-- Spacer -->
+                            <tr><td colspan="2" height="12"></td></tr>
+
+                            <!-- Row 2: Email -->
+                            <tr>
+                              <td width="28" valign="middle" style="padding-right: 10px;">
+                                <img src="cid:icon_mail.png" width="28" height="28" style="display: block; width: 28px; height: 28px; border: 0;" alt="Email" />
+                              </td>
+                              <td valign="middle">
+                                <div style="font-size: 8.5px; font-weight: 700; color: #8A9CAE; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  EMAIL
+                                </div>
+                                <div style="font-size: 11px; font-weight: 600; color: #0F172A; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  <a href="mailto:{{ email }}" style="color: inherit; text-decoration: none;">{{ email }}</a>
+                                </div>
+                              </td>
+                            </tr>
+
+                            <!-- Spacer -->
+                            <tr><td colspan="2" height="12"></td></tr>
+
+                            <!-- Row 3: Created On -->
+                            <tr>
+                              <td width="28" valign="middle" style="padding-right: 10px;">
+                                <img src="cid:icon_cal.png" width="28" height="28" style="display: block; width: 28px; height: 28px; border: 0;" alt="Created On" />
+                              </td>
+                              <td valign="middle">
+                                <div style="font-size: 8.5px; font-weight: 700; color: #8A9CAE; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  CREATED ON
+                                </div>
+                                <div style="font-size: 11px; font-weight: 600; color: #0F172A; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  {{ formatted_date }}
+                                </div>
+                              </td>
+                            </tr>
+
+                          </table>
+                        </td>
+
+                        <!-- Right Column: Account Verified Badge (~40% width) -->
+                        <td align="center" valign="middle" style="width: 40%; padding-left: 14px;">
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                            <tr>
+                              <td align="center">
+                                <img src="cid:icon_verified.png" width="38" height="38" style="display: block; width: 38px; height: 38px; border: 0; margin: 0 auto 6px;" alt="Verified" />
+                                <div style="font-size: 12px; font-weight: 800; color: #0F172A; margin-bottom: 3px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; white-space: nowrap;">
+                                  Account Verified
+                                </div>
+                                <div style="font-size: 10.5px; color: #64748B; line-height: 1.35; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                  Your account is<br>ready to use.
+                                </div>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 5. Footer Component -->
+          <tr>
+            <td>
+              {% include "components/footer.html" %}
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

@@ -1,0 +1,226 @@
+/** @jsxImportSource react */
+import React, { createContext, useContext, useEffect, useState } from 'react';
+
+import { ensureFontLoaded, getFontById } from './fonts';
+
+export type Theme = 'light' | 'dark';
+export type ThemePreference = Theme | 'system';
+
+export interface SystemAppearancePrefs {
+  autoThemeSchedule: boolean;
+  trueBlackOled: boolean;
+  compactBubbles: boolean;
+  compactUi: boolean;
+  reduceMotion: boolean;
+  autoPlayMedia: boolean;
+  highContrast: boolean;
+  audioFeedback: boolean;
+}
+
+export const DEFAULT_ACCENT_COLOR = '#f05a47';
+
+const DEFAULT_SYSTEM_PREFS: SystemAppearancePrefs = {
+  autoThemeSchedule: true,
+  trueBlackOled: false,
+  compactBubbles: false,
+  compactUi: false,
+  reduceMotion: false,
+  autoPlayMedia: true,
+  highContrast: false,
+  audioFeedback: false,
+};
+
+const THEME_KEY = '@minichat_web_theme';
+const ACCENT_KEY = '@minichat_web_accent';
+const CHAT_FONT_KEY = '@minichat_web_chat_font';
+const SYSTEM_FONT_KEY = '@minichat_web_system_font';
+const CHAT_BG_KEY = '@minichat_web_chat_bg';
+const SYSTEM_PREFS_KEY = '@minichat_web_system_prefs';
+
+interface ThemeContextValue {
+  theme: ThemePreference;
+  resolvedTheme: Theme;
+  setTheme: (next: ThemePreference) => void;
+  toggleTheme: () => void;
+  accentColor: string;
+  setAccentColor: (hex: string) => void;
+  chatFont: string;
+  setChatFont: (fontId: string) => void;
+  systemFont: string;
+  setSystemFont: (fontId: string) => void;
+  chatBackground: string;
+  setChatBackground: (bg: string) => void;
+  systemPrefs: SystemAppearancePrefs;
+  updateSystemPrefs: (patch: Partial<SystemAppearancePrefs>) => void;
+  resetAppearanceDefaults: () => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+
+function readStoredSystemPrefs(): SystemAppearancePrefs {
+  try {
+    const raw = localStorage.getItem(SYSTEM_PREFS_KEY);
+    if (!raw) return DEFAULT_SYSTEM_PREFS;
+    return { ...DEFAULT_SYSTEM_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_SYSTEM_PREFS;
+  }
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [preference, setPreference] = useState<ThemePreference>(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+  });
+  const [systemTheme, setSystemTheme] = useState<Theme>(() =>
+    window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  );
+  const [accentColor, setAccentColorState] = useState<string>(
+    () => localStorage.getItem(ACCENT_KEY) || DEFAULT_ACCENT_COLOR,
+  );
+  const [chatFont, setChatFontState] = useState<string>(
+    () => localStorage.getItem(CHAT_FONT_KEY) || 'inter',
+  );
+  const [systemFont, setSystemFontState] = useState<string>(
+    () => localStorage.getItem(SYSTEM_FONT_KEY) || 'inter',
+  );
+  const [chatBackground, setChatBackgroundState] = useState<string>(
+    () => localStorage.getItem(CHAT_BG_KEY) || '',
+  );
+  const [systemPrefs, setSystemPrefs] = useState<SystemAppearancePrefs>(readStoredSystemPrefs);
+
+  const resolvedTheme: Theme = preference === 'system' ? systemTheme : preference;
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? 'dark' : 'light');
+    };
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', resolvedTheme);
+    root.setAttribute('data-oled', systemPrefs.trueBlackOled ? 'true' : 'false');
+    root.setAttribute('data-compact-bubbles', systemPrefs.compactBubbles ? 'true' : 'false');
+    root.setAttribute('data-compact-ui', systemPrefs.compactUi ? 'true' : 'false');
+    root.setAttribute('data-reduce-motion', systemPrefs.reduceMotion ? 'true' : 'false');
+    root.setAttribute('data-high-contrast', systemPrefs.highContrast ? 'true' : 'false');
+
+    const effectiveAccent =
+      accentColor === DEFAULT_ACCENT_COLOR && resolvedTheme === 'dark'
+        ? '#ff806c'
+        : accentColor;
+    root.style.setProperty('--primary', effectiveAccent);
+    root.style.setProperty('--coral-soft', `${effectiveAccent}24`);
+  }, [resolvedTheme, accentColor, systemPrefs]);
+
+  useEffect(() => {
+    const sysOption = getFontById(systemFont);
+    const chatOption = getFontById(chatFont);
+    ensureFontLoaded(sysOption);
+    ensureFontLoaded(chatOption);
+    const root = document.documentElement;
+    root.style.setProperty('--system-font-family', sysOption.cssFamily);
+    root.style.setProperty('--chat-font-family', chatOption.cssFamily);
+    root.style.fontFamily = sysOption.cssFamily;
+    document.body.style.fontFamily = sysOption.cssFamily;
+  }, [systemFont, chatFont]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-has-chat-bg', chatBackground ? 'true' : 'false');
+    if (!chatBackground) {
+      root.style.removeProperty('--chat-bg-image');
+    } else if (chatBackground.startsWith('linear-gradient') || chatBackground.startsWith('radial-gradient')) {
+      root.style.setProperty('--chat-bg-image', chatBackground);
+    } else {
+      root.style.setProperty('--chat-bg-image', `url("${chatBackground}")`);
+    }
+  }, [chatBackground]);
+
+  const setTheme = (next: ThemePreference) => {
+    localStorage.setItem(THEME_KEY, next);
+    setPreference(next);
+  };
+
+  const toggleTheme = () => {
+    const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+  };
+
+  const setAccentColor = (hex: string) => {
+    const normalized = hex.trim();
+    localStorage.setItem(ACCENT_KEY, normalized);
+    setAccentColorState(normalized);
+  };
+
+  const setChatFont = (fontId: string) => {
+    localStorage.setItem(CHAT_FONT_KEY, fontId);
+    setChatFontState(fontId);
+  };
+
+  const setSystemFont = (fontId: string) => {
+    localStorage.setItem(SYSTEM_FONT_KEY, fontId);
+    setSystemFontState(fontId);
+  };
+
+  const setChatBackground = (bg: string) => {
+    if (bg) {
+      localStorage.setItem(CHAT_BG_KEY, bg);
+    } else {
+      localStorage.removeItem(CHAT_BG_KEY);
+    }
+    setChatBackgroundState(bg);
+  };
+
+  const updateSystemPrefs = (patch: Partial<SystemAppearancePrefs>) => {
+    setSystemPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      localStorage.setItem(SYSTEM_PREFS_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const resetAppearanceDefaults = () => {
+    setTheme('system');
+    setAccentColor(DEFAULT_ACCENT_COLOR);
+    setChatFont('inter');
+    setSystemFont('inter');
+    setChatBackground('');
+    localStorage.setItem(SYSTEM_PREFS_KEY, JSON.stringify(DEFAULT_SYSTEM_PREFS));
+    setSystemPrefs(DEFAULT_SYSTEM_PREFS);
+  };
+
+  return (
+    <ThemeContext.Provider
+      value={{
+        theme: preference,
+        resolvedTheme,
+        setTheme,
+        toggleTheme,
+        accentColor,
+        setAccentColor,
+        chatFont,
+        setChatFont,
+        systemFont,
+        setSystemFont,
+        chatBackground,
+        setChatBackground,
+        systemPrefs,
+        updateSystemPrefs,
+        resetAppearanceDefaults,
+      }}
+    >
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error('useTheme must be used within ThemeProvider');
+  return context;
+}

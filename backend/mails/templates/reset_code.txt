@@ -1,0 +1,8 @@
+{% if purpose == "registration" %}MiniChat Email Verification{% else %}MiniChat Password Reset Verification{% endif %}
+
+{% if purpose == "registration" %}Your 8-character verification code is: {{ code }}{% else %}Your 6-digit verification code is: {{ code }}{% endif %}
+
+This code will expire in {{ expire_minutes | default(10) }} minutes.
+{% if purpose == "registration" %}If you did not request a MiniChat account, you can safely ignore this email.{% else %}If you did not request this password reset, you can safely ignore this email.{% endif %}
+
+© {{ year }} MiniChat Inc. All rights reserved.

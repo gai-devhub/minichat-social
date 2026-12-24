@@ -1,0 +1,82 @@
+import React from 'react';
+import { useCall } from '@/context/call-context';
+import { VoiceCallModal } from './VoiceCallModal';
+import { VideoCallModal } from './VideoCallModal';
+import { IncomingCallModal } from './IncomingCallModal';
+
+export function GlobalCallManager() {
+  const {
+    call,
+    incomingCall,
+    videoSwitchRequest,
+    isVideoSwitchPending,
+    videoSwitchDeclinedNotice,
+    clearVideoSwitchDeclinedNotice,
+    isMinimized,
+    acceptCall,
+    declineCall,
+    minimizeCall,
+    endCall,
+    switchToVoice,
+    requestSwitchToVideo,
+    acceptVideoSwitch,
+    declineVideoSwitch,
+  } = useCall();
+
+  // 1. Incoming Call Ringing Screen (Answer / Decline)
+  if (incomingCall) {
+    return (
+      <IncomingCallModal
+        visible={true}
+        callerName={incomingCall.callerName}
+        callerHandle={incomingCall.callerHandle}
+        callerAvatarUrl={incomingCall.callerAvatarUrl}
+        teamName={incomingCall.teamName}
+        teamUsername={incomingCall.teamUsername}
+        teamAvatarUrl={incomingCall.teamAvatarUrl}
+        callType={incomingCall.type}
+        onAccept={acceptCall}
+        onDecline={declineCall}
+      />
+    );
+  }
+
+  // 2. Active In-Call / Outgoing Calling Screen
+  if (!call || isMinimized) return null;
+
+  if (call.type === 'voice') {
+    return (
+      <VoiceCallModal
+        visible={true}
+        onClose={endCall}
+        onMinimize={minimizeCall}
+        callerName={call.callerName}
+        callerHandle={call.callerHandle}
+        callerAvatarUrl={call.callerAvatarUrl}
+        callStatus={call.status}
+        durationSeconds={call.durationSeconds}
+        onSwitchToVideo={requestSwitchToVideo}
+        videoSwitchRequest={videoSwitchRequest}
+        isVideoSwitchPending={isVideoSwitchPending}
+        videoSwitchDeclinedNotice={videoSwitchDeclinedNotice}
+        onDismissDeclinedNotice={clearVideoSwitchDeclinedNotice}
+        onAcceptVideoSwitch={acceptVideoSwitch}
+        onDeclineVideoSwitch={declineVideoSwitch}
+      />
+    );
+  }
+
+  return (
+    <VideoCallModal
+      visible={true}
+      onClose={endCall}
+      onMinimize={minimizeCall}
+      callerName={call.callerName}
+      callerHandle={call.callerHandle}
+      callerAvatarUrl={call.callerAvatarUrl}
+      callStatus={call.status}
+      durationSeconds={call.durationSeconds}
+      onSwitchToVoice={switchToVoice}
+    />
+  );
+}

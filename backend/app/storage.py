@@ -1,0 +1,234 @@
+import os
+import uuid
+from functools import lru_cache
+from datetime import datetime, timezone
+from urllib.parse import unquote, urlparse
+import boto3
+from sqlalchemy.orm import Session
+from . import models
+
+# Environment config for S3
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_S3_REGION", "us-east-1"))
+AWS_S3_BUCKET = os.getenv("AWS_S3_BUCKET", os.getenv("AWS_BUCKET_NAME", ""))
+AWS_S3_ENDPOINT = os.getenv("AWS_S3_ENDPOINT", "")  # Optional custom endpoint (MinIO / Cloudflare R2)
+
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+
+def get_s3_client():
+    if not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY or not AWS_S3_BUCKET:
+        return None
+    kwargs = {
+        "aws_access_key_id": AWS_ACCESS_KEY_ID,
+        "aws_secret_access_key": AWS_SECRET_ACCESS_KEY,
+        "region_name": AWS_REGION,
+    }
+    if AWS_S3_ENDPOINT:
+        kwargs["endpoint_url"] = AWS_S3_ENDPOINT
+    return boto3.client("s3", **kwargs)
+
+
+def upload_bytes(file_bytes: bytes, filename: str, content_type: str = "image/jpeg", folder: str = "media") -> str:
+    """
+    Upload file bytes to AWS S3 (or local uploads directory if S3 is not configured).
+    Returns the public URL to the file.
+    """
+    ext = os.path.splitext(filename)[1]
+    unique_name = f"{folder}/{uuid.uuid4().hex}{ext}"
+
+    s3_client = get_s3_client()
+    if s3_client and AWS_S3_BUCKET:
+        try:
+            s3_client.put_object(
+                Bucket=AWS_S3_BUCKET,
+                Key=unique_name,
+                Body=file_bytes,
+                ContentType=content_type,
+                CacheControl="public, max-age=31536000, immutable",
+            )
+            if AWS_S3_ENDPOINT:
+                return f"{AWS_S3_ENDPOINT.rstrip('/')}/{AWS_S3_BUCKET}/{unique_name}"
+            if "." in AWS_S3_BUCKET:
+                return f"https://s3.{AWS_REGION}.amazonaws.com/{AWS_S3_BUCKET}/{unique_name}"
+            return f"https://{AWS_S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{unique_name}"
+        except Exception as e:
+            print(f"Error uploading to S3, falling back to local storage: {e}")
+
+    # Fallback to local server storage
+    local_file_path = os.path.join(UPLOAD_DIR, os.path.basename(unique_name))
+    with open(local_file_path, "wb") as f:
+        f.write(file_bytes)
+
+    server_host = os.getenv("SERVER_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+    return f"{server_host}/uploads/{os.path.basename(unique_name)}"
+
+
+def delete_file(file_url: str) -> bool:
+    """
+    Delete a file from AWS S3 or local uploads directory.
+    """
+    if not file_url or not isinstance(file_url, str):
+        return False
+
+    s3_client = get_s3_client()
+    if s3_client and AWS_S3_BUCKET:
+        try:
+            # Extract key from path-style, virtual-hosted, or custom URLs
+            key = None
+            if f"/{AWS_S3_BUCKET}/" in file_url:
+                key = file_url.split(f"/{AWS_S3_BUCKET}/", 1)[1]
+            elif f"{AWS_S3_BUCKET}/" in file_url:
+                key = file_url.split(f"{AWS_S3_BUCKET}/", 1)[1]
+            elif ".amazonaws.com/" in file_url:
+                key = file_url.split(".amazonaws.com/", 1)[1]
+
+            if key:
+                # Strip any query parameters (presigned params, cachebusters)
+                key = key.split("?")[0].strip()
+                if key:
+                    s3_client.delete_object(Bucket=AWS_S3_BUCKET, Key=key)
+                    print(f"Automatically deleted S3 object from bucket '{AWS_S3_BUCKET}': {key}")
+                    return True
+        except Exception as e:
+            print(f"Error deleting file from S3: {e}")
+
+    # Check local server storage
+    parsed_url = urlparse(file_url)
+    if "/uploads/" in parsed_url.path:
+        fname = unquote(parsed_url.path.split("/uploads/")[-1]).strip()
+        local_path = os.path.join(UPLOAD_DIR, fname)
+        if os.path.exists(local_path):
+            try:
+                os.remove(local_path)
+                print(f"Automatically deleted local upload: {fname}")
+                return True
+            except Exception as e:
+                print(f"Error removing local file: {e}")
+                return False
+        # Treat an already-removed file as successfully cleaned up.
+        return True
+
+    return False
+
+
+def is_managed_upload_url(file_url: str) -> bool:
+    """Return whether a URL points to storage managed by this backend."""
+    if not file_url:
+        return False
+    parsed_url = urlparse(file_url)
+    if "/uploads/" in parsed_url.path:
+        return True
+    if AWS_S3_BUCKET and (
+        AWS_S3_BUCKET in parsed_url.netloc or f"/{AWS_S3_BUCKET}/" in parsed_url.path
+    ):
+        return True
+    return False
+
+
+@lru_cache(maxsize=4096)
+def get_file_size_bytes(file_url: str) -> int:
+    """Return the stored object size for a MiniChat upload, or zero if unavailable."""
+    if not file_url:
+        return 0
+
+    parsed = urlparse(file_url)
+    path = unquote(parsed.path)
+    if "/uploads/" in path:
+        filename = path.rsplit("/uploads/", 1)[1].split("?", 1)[0]
+        local_path = os.path.join(UPLOAD_DIR, os.path.basename(filename))
+        try:
+            return os.path.getsize(local_path)
+        except OSError:
+            return 0
+
+    client = get_s3_client()
+    if not client or not AWS_S3_BUCKET:
+        return 0
+
+    key = None
+    if f"/{AWS_S3_BUCKET}/" in path:
+        key = path.split(f"/{AWS_S3_BUCKET}/", 1)[1]
+    elif parsed.netloc.lower().startswith(f"{AWS_S3_BUCKET.lower()}."):
+        key = path.lstrip("/")
+    if not key:
+        return 0
+
+    try:
+        response = client.head_object(Bucket=AWS_S3_BUCKET, Key=key.split("?", 1)[0])
+        return int(response.get("ContentLength", 0))
+    except Exception:
+        return 0
+
+
+from sqlalchemy import event
+
+
+@event.listens_for(models.Message, "after_delete")
+def message_after_delete_handler(mapper, connection, target):
+    """Automatically purge message media from S3/storage when message is deleted."""
+    if target and getattr(target, "media_url", None):
+        delete_file(target.media_url)
+
+
+@event.listens_for(models.StatusStory, "after_delete")
+def status_after_delete_handler(mapper, connection, target):
+    """Automatically purge status media from S3/storage when status is deleted."""
+    if target:
+        for attr in ["image_url", "video_url", "audio_url"]:
+            url = getattr(target, attr, None)
+            if url:
+                delete_file(url)
+
+
+@event.listens_for(models.UserAccount, "after_delete")
+def user_after_delete_handler(mapper, connection, target):
+    """Automatically purge avatar from S3/storage when user is deleted."""
+    if target and getattr(target, "avatar_url", None):
+        delete_file(target.avatar_url)
+
+
+@event.listens_for(models.Conversation, "after_delete")
+def conversation_after_delete_handler(mapper, connection, target):
+    """Automatically purge conversation avatar from S3/storage when conversation is deleted."""
+    if target and getattr(target, "avatar_url", None):
+        delete_file(target.avatar_url)
+
+
+def cleanup_expired_statuses(db: Session) -> int:
+    """
+    Query expired status stories from PostgreSQL, delete their media from S3/storage,
+    and remove the records from the database.
+    """
+    now = datetime.now(timezone.utc)
+    expired_stories = (
+        db.query(models.StatusStory)
+        .filter(models.StatusStory.expires_at.isnot(None), models.StatusStory.expires_at <= now)
+        .with_for_update(skip_locked=True)
+        .all()
+    )
+
+    deleted_count = 0
+    for s in expired_stories:
+        media_urls = [s.image_url, s.video_url, s.audio_url]
+        failed_urls = []
+        for media_url in filter(None, media_urls):
+            # External media URLs are not ours to remove. For uploads owned by
+            # this service, retain the expired row and retry if storage fails.
+            if is_managed_upload_url(media_url) and not delete_file(media_url):
+                failed_urls.append(media_url)
+        if failed_urls:
+            print(
+                f"Keeping expired status {s.id} for retry because "
+                f"{len(failed_urls)} media object(s) could not be deleted."
+            )
+            continue
+        db.delete(s)
+        deleted_count += 1
+
+    if deleted_count > 0:
+        db.commit()
+
+    return deleted_count

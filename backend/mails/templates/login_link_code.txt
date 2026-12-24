@@ -1,0 +1,8 @@
+MiniChat Sign-In Code
+
+Your 6-character sign-in code is: {{ code[:3] }}-{{ code[3:] }}
+
+This code will expire in {{ expire_minutes | default(10) }} minutes.
+If you did not try to sign in to MiniChat, you can safely ignore this email.
+
+© {{ year }} MiniChat Inc. All rights reserved.

@@ -1,0 +1,59 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+__pycache__/
+.mypy_cache/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+ios/
+android/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+/.vscode/
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+.vercel
+
+.env
+
+# runtime uploads & previews
+/backend/uploads/
+.pytest_cache/
+backend/mails/last_*.html
+
+# Website build output and dependencies
+website/node_modules/
+website/.next/
+website/out/
+website/.env*
+website/next-env.d.ts
+
+# Web / Electron build output
+web/release/

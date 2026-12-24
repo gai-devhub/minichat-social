@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg2-binary
+pydantic
+pydantic-settings
+websockets
+passlib[bcrypt]
+python-jose[cryptography]
+python-multipart
+python-dotenv
+Jinja2
+email-validator
+boto3
+cryptography>=41.0.0

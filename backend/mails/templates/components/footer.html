@@ -1,0 +1,74 @@
+<!-- MiniChat Email Footer Component -->
+{% if footer_style == 'dark' %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #152033; border-radius: 12px; padding: 16px 20px;">
+  <tr>
+    <td width="32" valign="middle" style="padding-right: 14px;">
+      <img src="cid:app_icon.png" width="30" height="30" style="display: block; width: 30px; height: 30px; border-radius: 8px; border: 0;" alt="MiniChat" />
+    </td>
+    <td width="1" style="background-color: #2E3E5B;"></td>
+    <td valign="middle" style="padding-left: 14px;">
+      <div style="font-size: 11.5px; font-weight: 700; color: #FFFFFF; margin-bottom: 2px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        MiniChat Security &bull; Authentication Service
+      </div>
+      <div style="font-size: 10.5px; color: #8A9CAE; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        {% if ref_id %}Ref: REF-{{ ref_id }} &bull; {% endif %}&copy; {{ year | default(2026) }} MiniChat Inc. All rights reserved.
+      </div>
+    </td>
+  </tr>
+</table>
+{% else %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <tr>
+    <td align="center" style="border-top: 1px solid #EDF2F7; padding-top: 26px; padding-bottom: 8px;">
+
+      <!-- App Icon (Centered, No Text) -->
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom: 14px;">
+        <tr>
+          <td align="center">
+            <img src="cid:app_icon.png" width="28" height="28" style="display: block; width: 28px; height: 28px; border-radius: 7px; border: 0;" alt="MiniChat" />
+          </td>
+        </tr>
+      </table>
+
+      <!-- Optional Footer Note -->
+      {% if footer_note %}
+      <p style="margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: #64748B; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        {{ footer_note }}
+      </p>
+      {% endif %}
+
+      <!-- Helpful Navigation Links -->
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom: 12px;">
+        <tr>
+          <td align="center" style="font-size: 11px; color: #64748B; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+            <a href="https://minichat.app/help" style="color: #64748B; text-decoration: none; font-weight: 500;">Help Center</a>
+            <span style="color: #CBD5E1; padding: 0 6px;">&bull;</span>
+            <a href="https://minichat.app/privacy" style="color: #64748B; text-decoration: none; font-weight: 500;">Privacy Policy</a>
+            <span style="color: #CBD5E1; padding: 0 6px;">&bull;</span>
+            <a href="https://minichat.app/terms" style="color: #64748B; text-decoration: none; font-weight: 500;">Terms</a>
+            <span style="color: #CBD5E1; padding: 0 6px;">&bull;</span>
+            <a href="https://minichat.app/support" style="color: #64748B; text-decoration: none; font-weight: 500;">Support</a>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Recipient & Account Notification Details -->
+      {% if email %}
+      <p style="margin: 0 0 6px; font-size: 11px; line-height: 1.5; color: #94A3B8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        This email was sent to <a href="mailto:{{ email }}" style="color: #64748B; text-decoration: none; font-weight: 600;">{{ email }}</a> regarding your MiniChat account.
+      </p>
+      {% endif %}
+
+      <!-- Security Reference & Legal -->
+      <p style="margin: 0 0 4px; font-size: 10.5px; line-height: 1.5; color: #94A3B8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        {% if ref_id %}Security Reference: <span style="color: #64748B; font-family: monospace; font-size: 11px;">REF-{{ ref_id }}</span> &bull; {% endif %}Automated Notification
+      </p>
+
+      <p style="margin: 4px 0 0; font-size: 10.5px; color: #94A3B8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        &copy; {{ year | default(2026) }} MiniChat Inc. &bull; Tesano, Accra, Ghana
+      </p>
+
+    </td>
+  </tr>
+</table>
+{% endif %}

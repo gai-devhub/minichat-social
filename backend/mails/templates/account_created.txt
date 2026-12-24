@@ -1,0 +1,11 @@
+Welcome to MiniChat, {{ username }}!
+
+Your profile has been created and verified. You're now set up for secure workplace messaging and team collaboration.
+
+ACCOUNT DETAILS:
+- Username: {{ username }}
+- Email: {{ email }}
+- Created On: {{ formatted_date }}
+- Status: Account Verified
+
+© {{ year }} MiniChat Inc. All rights reserved.

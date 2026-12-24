@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.app.json",
+  "files": [],
+  "include": [
+    "src",
+    "tests",
+    "dev",
+    "plugins",
+    "*.config.ts",
+    "*.config.js",
+    ".github/workflows/*.js",
+    "deploy/*.js",
+    "public copy/sw.js"
+  ],
+  "exclude": [
+    "src/lib/widget-sandbox",
+    "src/lib/gramjs/tl/generateModules.ts",
+    "src/lib/gramjs/tl/types-generator"
+  ]
+}
