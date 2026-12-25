@@ -19,7 +19,6 @@ import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { getLanguageLabel } from '@/app/settings/language';
 import {
   getOfflineSendMode,
   OFFLINE_MONTHLY_LIMIT,
@@ -38,7 +37,7 @@ const BACKUP_PROVIDER_LABELS: Record<string, string> = {
 
 export default function HubSettingsPage() {
   const colors = useColors();
-  const { theme, systemPrefs, appLanguage, setAppLanguage } = useThemePreference();
+  const { theme, systemPrefs, setAppLanguage } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const resolvedAppIcon = resolveAppIconId(
     systemPrefs.appIcon ?? 'auto',
@@ -391,24 +390,6 @@ export default function HubSettingsPage() {
                 trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
-            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/settings/language' as any);
-              }}
-              style={({ pressed }) => [
-                styles.listRow,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="language-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Language</Text>
-              </View>
-              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{getLanguageLabel(appLanguage)}</Text>
-            </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
             <Pressable
