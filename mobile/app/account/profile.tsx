@@ -756,15 +756,17 @@ export default function HubProfilePage() {
               )}
             </View>
           </View>
+        </View>
 
-          <View style={styles.bioBlock}>
-            <Text style={[styles.bioLabel, { color: colors.primary }]}>BIO</Text>
-            <Text style={[styles.bioText, { color: profile.bio ? colors.foreground : colors.mutedForeground }]}>
-              {profile.bio || 'Hey there! I am using MiniChat.'}
-            </Text>
-          </View>
+        <View style={[styles.bioSection, { borderTopColor: colors.border }]}>
+          <Text style={[styles.bioLabel, { color: colors.primary }]}>BIO</Text>
+          <Text style={[styles.bioText, { color: profile.bio ? colors.foreground : colors.mutedForeground }]}>
+            {profile.bio || 'Hey there! I am using MiniChat.'}
+          </Text>
+        </View>
 
-          {/* 3. Social Accounts Icon Strip (Icons Only, Borderless) */}
+        {/* 3. Social Accounts Icon Strip (Icons Only, Borderless) */}
+        <View style={[styles.socialsSection, { borderTopColor: colors.border }]}>
           <View style={styles.socialsRow}>
             {profile.socialLinks.map((item, idx) => {
               const meta = getSocialPlatformMeta(item.platform, item.url);
@@ -2143,8 +2145,11 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     flexShrink: 1,
   },
-  bioBlock: {
-    marginTop: 12,
+  bioSection: {
+    marginTop: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   bioLabel: {
     fontSize: 11.5,
@@ -2156,13 +2161,17 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 21,
   },
+  socialsSection: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   socialsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
-    marginTop: 14,
-    marginBottom: 18,
   },
   socialIconBtn: {
     width: 40,
