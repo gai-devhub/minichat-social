@@ -1145,11 +1145,17 @@ export default function AppearanceScreen() {
                       <Pressable
                         onPress={() => void handleSelectLanguage(lang.id)}
                         style={({ pressed }) => [
-                          styles.fontModalItem,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingVertical: 13,
+                            paddingHorizontal: 4,
+                          },
                           pressed && { opacity: 0.7 },
                         ]}
                       >
-                        <View style={{ flex: 1 }}>
+                        <View style={{ flex: 1, gap: 2 }}>
                           <Text
                             style={[
                               styles.fontModalItemName,
@@ -1166,11 +1172,11 @@ export default function AppearanceScreen() {
                           </Text>
                         </View>
                         {isSelected && (
-                          <Ionicons name="checkmark" size={20} color={colors.primary} />
+                          <Ionicons name="checkmark" size={20} color={colors.primary} style={{ marginLeft: 12 }} />
                         )}
                       </Pressable>
                       {index < filteredLanguages.length - 1 && (
-                        <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 16 }]} />
+                        <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 4 }]} />
                       )}
                     </React.Fragment>
                   );
