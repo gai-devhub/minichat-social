@@ -20,6 +20,7 @@ import { StatusStory } from './StoryViewerModal';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { uploadMediaFile } from '@/services/uploadService';
 import { StatusMediaPreviewModal } from './StoryMediaPreviewModal';
 import { STORY_TOPICS, type StorySticker } from '@/services/storyService';
@@ -1122,11 +1123,11 @@ export function CreateStatusModal({
           }}
         />
         <View style={[styles.newStatusSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-          {/* Modal Top Header */}
-          <View style={styles.newStatusHeader}>
-            <Text style={[styles.newStatusTitle, { color: colors.foreground }]}>Create Status</Text>
-            <ModalCloseButton
-              onPress={() => {
+          <View style={{ marginHorizontal: -20, marginTop: -20 }}>
+            <ModalSheetHeader
+              eyebrow="STORIES"
+              title="Create Status"
+              onClose={() => {
                 onClose();
                 setShowColorPicker(false);
                 setShowFontDropdown(false);

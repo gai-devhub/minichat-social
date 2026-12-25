@@ -442,7 +442,12 @@ export default function ContactsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
-        <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>{t('contacts.title')}</Text>
+        <View>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>YOUR NETWORK</Text>
+          <Text style={[styles.title, compact && { fontSize: 24, marginTop: 0 }, { color: colors.foreground }]}>
+            {t('contacts.title')}
+          </Text>
+        </View>
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
           <Pressable
             style={[
@@ -727,7 +732,8 @@ export default function ContactsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  title: { fontSize: 22, fontWeight: '700' },
+  eyebrow: { fontFamily: 'Inter_700Bold', fontSize: 10, letterSpacing: 1.6 },
+  title: { fontFamily: 'Inter_700Bold', fontSize: 30, letterSpacing: -1.0, marginTop: 2 },
   headerActions: { flexDirection: 'row', gap: 8 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   savedIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
