@@ -15,9 +15,11 @@ _SEND_TIMEOUT_SEC = 2.0
 _MAX_FANOUT_CONCURRENCY = 256
 _NODE_ID = uuid.uuid4().hex
 _REDIS_CHANNEL = os.getenv("REDIS_WS_CHANNEL", "minichat:ws:fanout")
+_REDIS_USER_PREFIX = os.getenv("REDIS_WS_USER_PREFIX", "minichat:ws:u:")
 _REDIS_URL = os.getenv("REDIS_URL", "").strip()
 
 _redis_pub: Optional[object] = None
+_redis_pubsub: Optional[object] = None
 _redis_sub_task: Optional[asyncio.Task] = None
 
 
@@ -64,8 +66,38 @@ async def send_many_concurrent(
     )
 
 
+async def subscribe_redis_keys(keys: Iterable[str]) -> None:
+    """Dynamically subscribe this node to per-user Redis channels for locally connected users."""
+    if not _redis_pubsub:
+        return
+    channels = [f"{_REDIS_USER_PREFIX}{str(k).lower()}" for k in keys if k]
+    if not channels:
+        return
+    try:
+        await _redis_pubsub.subscribe(*channels)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
+async def unsubscribe_redis_keys(keys: Iterable[str]) -> None:
+    """Unsubscribe this node from per-user Redis channels when no local sockets remain."""
+    if not _redis_pubsub:
+        return
+    channels = [f"{_REDIS_USER_PREFIX}{str(k).lower()}" for k in keys if k]
+    if not channels:
+        return
+    try:
+        await _redis_pubsub.unsubscribe(*channels)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
 async def _publish_redis_fanout(user_keys: Optional[List[str]], data: dict) -> None:
-    """Publish a fan-out event to peer backend nodes via Redis Pub/Sub when REDIS_URL is configured."""
+    """
+    Publish a fan-out event to peer backend nodes via Redis Pub/Sub when REDIS_URL is configured.
+    Targeted user events publish to per-user sharded channels so peer nodes only wake up for
+    users actually connected to them (essential for 200k+ concurrent WebSockets).
+    """
     if not _redis_pub:
         return
     try:
@@ -73,7 +105,17 @@ async def _publish_redis_fanout(user_keys: Optional[List[str]], data: dict) -> N
             {"node": _NODE_ID, "user_keys": user_keys, "data": data},
             separators=(",", ":"),
         )
-        await _redis_pub.publish(_REDIS_CHANNEL, envelope)  # type: ignore[attr-defined]
+        if user_keys is None:
+            await _redis_pub.publish(_REDIS_CHANNEL, envelope)  # type: ignore[attr-defined]
+        else:
+            unique_channels = list({f"{_REDIS_USER_PREFIX}{str(k).lower()}" for k in user_keys if k})
+            if len(unique_channels) == 1:
+                await _redis_pub.publish(unique_channels[0], envelope)  # type: ignore[attr-defined]
+            elif unique_channels:
+                pipe = _redis_pub.pipeline(transaction=False)  # type: ignore[attr-defined]
+                for ch in unique_channels:
+                    pipe.publish(ch, envelope)
+                await pipe.execute()
     except Exception:
         pass
 
@@ -81,9 +123,9 @@ async def _publish_redis_fanout(user_keys: Optional[List[str]], data: dict) -> N
 async def start_redis_pubsub() -> None:
     """
     Start cross-node Redis Pub/Sub listener if REDIS_URL is configured and `redis.asyncio` is installed.
-    Enables horizontal scaling across 20+ stateless FastAPI WebSocket nodes.
+    Enables horizontal scaling across 20+ stateless FastAPI WebSocket nodes with per-user channel sharding.
     """
-    global _redis_pub, _redis_sub_task
+    global _redis_pub, _redis_pubsub, _redis_sub_task
     if not _REDIS_URL:
         return
     try:
@@ -96,7 +138,10 @@ async def start_redis_pubsub() -> None:
         _redis_pub = aioredis.from_url(_REDIS_URL, decode_responses=True)
         sub_client = aioredis.from_url(_REDIS_URL, decode_responses=True)
         pubsub = sub_client.pubsub()
+        _redis_pubsub = pubsub
         await pubsub.subscribe(_REDIS_CHANNEL)
+        if connected_clients:
+            await subscribe_redis_keys(list(connected_clients.keys()))
 
         async def _listen() -> None:
             try:
@@ -121,20 +166,21 @@ async def start_redis_pubsub() -> None:
                 pass
             finally:
                 try:
-                    await pubsub.unsubscribe(_REDIS_CHANNEL)
+                    await pubsub.unsubscribe()
                     await sub_client.aclose()
                 except Exception:
                     pass
 
         _redis_sub_task = asyncio.create_task(_listen())
-        print(f"[WS Manager] Redis Pub/Sub cross-node bridge active on '{_REDIS_CHANNEL}' (node {_NODE_ID[:8]}).")
+        print(f"[WS Manager] Redis Pub/Sub sharded cross-node bridge active (node {_NODE_ID[:8]}).")
     except Exception as err:
         print(f"[WS Manager] Redis Pub/Sub unavailable ({err}); running single-node mode.")
         _redis_pub = None
+        _redis_pubsub = None
 
 
 async def stop_redis_pubsub() -> None:
-    global _redis_pub, _redis_sub_task
+    global _redis_pub, _redis_pubsub, _redis_sub_task
     if _redis_sub_task:
         _redis_sub_task.cancel()
         try:
@@ -142,6 +188,7 @@ async def stop_redis_pubsub() -> None:
         except asyncio.CancelledError:
             pass
         _redis_sub_task = None
+    _redis_pubsub = None
     if _redis_pub:
         try:
             await _redis_pub.aclose()  # type: ignore[attr-defined]

@@ -251,10 +251,10 @@ def remove_contact(
 def discover_people(
     q: str = Query(default="", max_length=100),
     limit: int = Query(default=25, ge=1, le=50),
-    db: Session = Depends(database.get_db),
+    db: Session = Depends(database.get_read_db),
     current_user: models.UserAccount = Depends(auth.get_current_user),
 ) -> Any:
-    """Search MiniChat users by @username, display name, or phone (respecting privacy)."""
+    """Search MiniChat users by @username, display name, or indexed phone digits (respecting privacy)."""
     term = q.strip().lstrip("@")
     blocked_by_me = {
         row.blocked_user_id
@@ -290,11 +290,18 @@ def discover_people(
             digits_pattern = digits_core if len(digits_core) >= 5 else term_digits
             conditions.append(
                 and_(
-                    models.UserAccount.phone.isnot(None),
+                    models.UserAccount.phone_digits.isnot(None),
                     models.UserAccount.phone_privacy != "Nobody",
-                    func.regexp_replace(models.UserAccount.phone, "[^0-9]", "", "g").ilike(f"%{digits_pattern}%"),
+                    models.UserAccount.phone_digits.ilike(f"%{digits_pattern}%"),
                 )
             )
+            if len(term_digits) >= 9:
+                conditions.append(
+                    and_(
+                        models.UserAccount.phone_last9 == term_digits[-9:],
+                        models.UserAccount.phone_privacy != "Nobody",
+                    )
+                )
         query = query.filter(or_(*conditions))
 
     users = query.order_by(models.UserAccount.is_online.desc(), models.UserAccount.full_name.asc()).limit(limit).all()
@@ -310,14 +317,18 @@ def match_phone_contacts(
     db: Session = Depends(database.get_db),
     current_user: models.UserAccount = Depends(auth.get_current_user),
 ) -> Dict[str, Any]:
-    """Match a list of device phone numbers against MiniChat accounts (normalized digits)."""
-    normalized_inputs = [
-        digits
-        for raw in (payload.phones or [])[:500]
-        if len(digits := _normalize_phone_digits(raw)) >= 7
-    ]
-    if not normalized_inputs:
+    """Match device phone numbers against MiniChat accounts via indexed phone_digits/phone_last9 (O(1) SQL)."""
+    unique_digits = list(
+        {
+            digits
+            for raw in (payload.phones or [])[:500]
+            if len(digits := _normalize_phone_digits(raw)) >= 7
+        }
+    )
+    if not unique_digits:
         return {"matches": {}}
+
+    last9_set = list({d[-9:] for d in unique_digits if len(d) >= 9})
 
     blocked_me = {
         row.user_id
@@ -332,35 +343,44 @@ def match_phone_contacts(
         for row in db.query(models.Contact.contact_user_id).filter_by(user_id=current_user.id).all()
     }
 
-    candidates = (
-        db.query(models.UserAccount)
-        .filter(
-            models.UserAccount.id != current_user.id,
-            models.UserAccount.phone.isnot(None),
-        )
-        .all()
+    match_filters = [models.UserAccount.phone_digits.in_(unique_digits)]
+    if last9_set:
+        match_filters.append(models.UserAccount.phone_last9.in_(last9_set))
+
+    candidate_query = db.query(models.UserAccount).filter(
+        models.UserAccount.id != current_user.id,
+        or_(*match_filters),
     )
+    if blocked_me:
+        candidate_query = candidate_query.filter(~models.UserAccount.id.in_(blocked_me))
+    candidates = candidate_query.all()
+
+    by_full: Dict[str, models.UserAccount] = {}
+    by_last9: Dict[str, models.UserAccount] = {}
+    for cand in candidates:
+        if cand.phone_digits:
+            by_full[cand.phone_digits] = cand
+        if cand.phone_last9:
+            by_last9[cand.phone_last9] = cand
 
     matches: Dict[str, Any] = {}
     added_any = False
-    for digits in set(normalized_inputs):
-        for candidate in candidates:
-            if candidate.id in blocked_me:
-                continue
-            if _phones_match(candidate.phone, digits):
-                if candidate.id not in contact_ids:
-                    db.add(
-                        models.Contact(
-                            user_id=current_user.id,
-                            contact_user_id=candidate.id,
-                        )
-                    )
-                    contact_ids.add(candidate.id)
-                    added_any = True
-                matches[digits] = _serialize_public_profile(
-                    candidate, current_user.id, contact_ids, blocked_by_me
-                ).model_dump()
-                break
+    for digits in unique_digits:
+        candidate = by_full.get(digits) or (by_last9.get(digits[-9:]) if len(digits) >= 9 else None)
+        if not candidate:
+            continue
+        if candidate.id not in contact_ids:
+            db.add(
+                models.Contact(
+                    user_id=current_user.id,
+                    contact_user_id=candidate.id,
+                )
+            )
+            contact_ids.add(candidate.id)
+            added_any = True
+        matches[digits] = _serialize_public_profile(
+            candidate, current_user.id, contact_ids, blocked_by_me
+        ).model_dump()
 
     if added_any:
         current_user.people_connected_count = len(contact_ids)

@@ -46,6 +46,12 @@ const NATIVE_ICON_MAP: Record<ConcreteAppIconId, string | null> = {
   gold_noir: 'GoldNoir',
   minimal_light: 'MinimalLight',
   cyber_neon: 'CyberNeon',
+  sakura: 'Sakura',
+  midnight_violet: 'MidnightViolet',
+  crimson_carbon: 'CrimsonCarbon',
+  frosted_glass: 'FrostedGlass',
+  amber_bronze: 'AmberBronze',
+  mint_matcha: 'MintMatcha',
 };
 
 export type ThemePreference = 'light' | 'dark' | 'system';
