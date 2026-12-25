@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -670,16 +671,21 @@ export default function StatusSettingsScreen() {
       >
         <Pressable style={styles.modalOverlay} onPress={() => setActiveModal(null)}>
           <Pressable style={[styles.modalCard, { backgroundColor: colors.background }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                {activeModal === 'duration' && 'Status Lifetime'}
-                {activeModal === 'audience' && 'Who Can See My Status'}
-                {activeModal === 'mediaQuality' && 'Media Upload Quality'}
-                {activeModal === 'autoDownload' && 'Auto-Download Media'}
-                {activeModal === 'muted' && 'Muted Contacts'}
-              </Text>
-              <ModalCloseButton onPress={() => setActiveModal(null)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="STORY SETTINGS"
+              title={
+                activeModal === 'duration'
+                  ? 'Status Lifetime'
+                  : activeModal === 'audience'
+                    ? 'Who Can See My Status'
+                    : activeModal === 'mediaQuality'
+                      ? 'Media Upload Quality'
+                      : activeModal === 'autoDownload'
+                        ? 'Auto-Download Media'
+                        : 'Muted Contacts'
+              }
+              onClose={() => setActiveModal(null)}
+            />
 
             <View style={styles.modalBody}>
               {activeModal === 'muted' && (
