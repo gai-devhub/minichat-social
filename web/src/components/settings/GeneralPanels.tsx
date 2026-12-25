@@ -1,15 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { Check, Eye, EyeOff, KeyRound, RotateCcw, Send } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Check, Eye, EyeOff, KeyRound, RotateCcw, Search, Send } from 'lucide-react';
 
 import { useToast } from '../common/Toast';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/context';
+import { useTheme } from '../../lib/ThemeContext';
+import { APP_LANGUAGES } from '../../lib/i18n';
 import { SettingsGroup, SettingsRow, SettingsSaveFab, ToggleRow } from './SettingsControls';
 
 const NOTIF_KEY = '@minichat_web_notification_preferences';
 const NOTIF_DETAILS_KEY = '@minichat_web_notification_details';
-const LANG_KEY = '@minichat_web_language';
-const CONNECTED_KEY = '@minichat_web_connected_accounts';
 
 const DEFAULT_NOTIF_DETAILS = {
   privateChats: true,
@@ -23,21 +23,6 @@ const DEFAULT_NOTIF_DETAILS = {
   contactJoined: true,
   pinnedMessages: true,
 };
-
-const LANGUAGES = [
-  { code: 'en', label: 'English (US)', native: 'English' },
-  { code: 'en-gb', label: 'English (UK)', native: 'English' },
-  { code: 'es', label: 'Spanish', native: 'Español' },
-  { code: 'fr', label: 'French', native: 'Français' },
-  { code: 'de', label: 'German', native: 'Deutsch' },
-  { code: 'it', label: 'Italian', native: 'Italiano' },
-  { code: 'pt', label: 'Portuguese', native: 'Português' },
-  { code: 'ru', label: 'Russian', native: 'Русский' },
-  { code: 'ja', label: 'Japanese', native: '日本語' },
-  { code: 'ko', label: 'Korean', native: '한국어' },
-  { code: 'zh', label: 'Chinese', native: '中文' },
-  { code: 'ar', label: 'Arabic', native: 'العربية' },
-];
 
 export function NotificationsPanel() {
   const { notify, notifyError } = useToast();
@@ -59,10 +44,49 @@ export function NotificationsPanel() {
     }
   });
 
+  useEffect(() => {
+    void apiFetch<Record<string, unknown>>('/auth/notification-settings')
+      .then((data) => {
+        if (!data) return;
+        setDetails((prev: typeof DEFAULT_NOTIF_DETAILS) => {
+          const merged = {
+            ...prev,
+            privateChats: data.messages_enabled !== undefined ? Boolean(data.messages_enabled) : prev.privateChats,
+            groups: data.groups_enabled !== undefined ? Boolean(data.groups_enabled) : prev.groups,
+            channels: data.stories_enabled !== undefined ? Boolean(data.stories_enabled) : prev.channels,
+            inAppSounds: data.in_app_sounds !== undefined ? Boolean(data.in_app_sounds) : prev.inAppSounds,
+            inAppVibrate: data.in_app_vibrate !== undefined ? Boolean(data.in_app_vibrate) : prev.inAppVibrate,
+            inAppPreview: data.in_app_preview !== undefined ? Boolean(data.in_app_preview) : prev.inAppPreview,
+          };
+          localStorage.setItem(NOTIF_DETAILS_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      })
+      .catch(() => {});
+  }, []);
+
   const updateDetail = (patch: Partial<typeof DEFAULT_NOTIF_DETAILS>) => {
     const next = { ...details, ...patch };
     setDetails(next);
     localStorage.setItem(NOTIF_DETAILS_KEY, JSON.stringify(next));
+    void apiFetch('/auth/notification-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        messages_enabled: next.privateChats,
+        groups_enabled: next.groups,
+        mentions_enabled: true,
+        calls_enabled: true,
+        stories_enabled: next.channels,
+        marketing_enabled: false,
+        in_app_sounds: next.inAppSounds,
+        in_app_vibrate: next.inAppVibrate,
+        in_app_preview: next.inAppPreview,
+        show_message_preview: next.inAppPreview,
+        sound: 'Chime',
+        vibration: 'Default',
+        preview_mode: next.inAppPreview ? 'Name & Message' : 'No Preview',
+      }),
+    }).catch(() => {});
   };
 
   const setDesktopNotifications = async (nextEnabled: boolean) => {
@@ -183,32 +207,68 @@ export function NotificationsPanel() {
 
 export function LanguagePanel() {
   const { notify } = useToast();
-  const [selected, setSelected] = useState(() => localStorage.getItem(LANG_KEY) || 'en');
+  const { appLanguage, setAppLanguage } = useTheme();
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    void apiFetch<{ language?: string }>('/auth/language')
+      .then((res) => {
+        if (res?.language) setAppLanguage(res.language);
+      })
+      .catch(() => {});
+  }, [setAppLanguage]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return APP_LANGUAGES;
+    return APP_LANGUAGES.filter(
+      (l) =>
+        l.label.toLowerCase().includes(q) ||
+        l.native.toLowerCase().includes(q) ||
+        l.region.toLowerCase().includes(q),
+    );
+  }, [search]);
 
   const choose = (code: string, label: string) => {
-    setSelected(code);
-    localStorage.setItem(LANG_KEY, code);
+    setAppLanguage(code);
+    void apiFetch('/auth/language', {
+      method: 'PUT',
+      body: JSON.stringify({ language: code }),
+    }).catch(() => {});
     notify(`Language set to ${label}`);
   };
 
   return (
     <SettingsGroup
       title="Display Language"
-      description="Choose your preferred language for MiniChat."
+      description="Choose from 58 world, African, and Ghanaian languages."
     >
-      <div className="language-list">
-        {LANGUAGES.map((lang) => {
-          const active = selected === lang.code;
+      <div style={{ position: 'relative', marginBottom: 12 }}>
+        <Search
+          size={15}
+          style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', opacity: 0.55 }}
+        />
+        <input
+          className="input"
+          style={{ paddingLeft: 36 }}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search languages..."
+        />
+      </div>
+      <div className="language-list" style={{ maxHeight: 420, overflowY: 'auto' }}>
+        {filtered.map((lang) => {
+          const active = appLanguage === lang.id;
           return (
             <button
-              key={lang.code}
+              key={lang.id}
               type="button"
               className={`language-row${active ? ' is-active' : ''}`}
-              onClick={() => choose(lang.code, lang.label)}
+              onClick={() => choose(lang.id, lang.label)}
             >
               <div>
                 <strong>{lang.label}</strong>
-                <span>{lang.native}</span>
+                <span>{lang.native} · {lang.region}</span>
               </div>
               {active && <Check size={16} color="var(--primary)" />}
             </button>
@@ -221,28 +281,60 @@ export function LanguagePanel() {
 
 export function ConnectedAccountsPanel() {
   const { user } = useAuth();
-  const { notify } = useToast();
-  const [connected, setConnected] = useState<Record<string, boolean>>(() => {
+  const { notify, notifyError } = useToast();
+  const [accounts, setAccounts] = useState<Array<{ provider: string; connected: boolean; account_label: string | null }>>([
+    { provider: 'google', connected: false, account_label: null },
+    { provider: 'apple', connected: false, account_label: null },
+    { provider: 'linkedin', connected: false, account_label: null },
+    { provider: 'github', connected: false, account_label: null },
+  ]);
+
+  useEffect(() => {
+    void apiFetch<{ accounts?: Array<{ provider: string; connected: boolean; account_label: string | null }> }>(
+      '/auth/connected-accounts',
+    )
+      .then((res) => {
+        if (Array.isArray(res?.accounts)) setAccounts(res.accounts);
+      })
+      .catch(() => {});
+  }, []);
+
+  const names: Record<string, string> = {
+    google: 'Google',
+    apple: 'Apple',
+    linkedin: 'LinkedIn',
+    github: 'GitHub',
+  };
+
+  const toggle = async (provider: string, currentlyConnected: boolean) => {
+    const label = names[provider] || provider;
     try {
-      const raw = localStorage.getItem(CONNECTED_KEY);
-      return raw ? JSON.parse(raw) : { google: true, apple: false, linkedin: false, github: false };
-    } catch {
-      return { google: true, apple: false, linkedin: false, github: false };
+      if (currentlyConnected) {
+        await apiFetch(`/auth/connected-accounts/${provider}`, { method: 'DELETE' });
+        setAccounts((prev) =>
+          prev.map((a) => (a.provider === provider ? { ...a, connected: false, account_label: null } : a)),
+        );
+        notify(`${label} disconnected`);
+      } else {
+        const entered = window.prompt(
+          `Enter your ${label} email or handle:`,
+          provider === 'google' ? user?.email || '' : '',
+        );
+        if (!entered || !entered.trim()) return;
+        await apiFetch(`/auth/connected-accounts/${provider}`, {
+          method: 'POST',
+          body: JSON.stringify({ account_label: entered.trim() }),
+        });
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.provider === provider ? { ...a, connected: true, account_label: entered.trim() } : a,
+          ),
+        );
+        notify(`${label} connected`);
+      }
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : `Could not update ${label}`);
     }
-  });
-
-  const providers = [
-    { id: 'google', name: 'Google', detail: connected.google ? user?.email || 'Connected' : 'Not connected' },
-    { id: 'apple', name: 'Apple', detail: connected.apple ? 'Connected' : 'Not connected' },
-    { id: 'linkedin', name: 'LinkedIn', detail: connected.linkedin ? 'Connected' : 'Not connected' },
-    { id: 'github', name: 'GitHub', detail: connected.github ? 'Connected' : 'Not connected' },
-  ];
-
-  const toggle = (id: string, name: string) => {
-    const next = { ...connected, [id]: !connected[id] };
-    setConnected(next);
-    localStorage.setItem(CONNECTED_KEY, JSON.stringify(next));
-    notify(next[id] ? `${name} connected` : `${name} disconnected`);
   };
 
   return (
@@ -250,21 +342,21 @@ export function ConnectedAccountsPanel() {
       title="Connected Providers"
       description="Link external accounts for quicker sign-in and profile verification."
     >
-      {providers.map((provider) => {
-        const isConnected = Boolean(connected[provider.id]);
+      {accounts.map((acc) => {
+        const name = names[acc.provider] || acc.provider;
         return (
           <SettingsRow
-            key={provider.id}
+            key={acc.provider}
             icon={<KeyRound size={16} />}
-            title={provider.name}
-            hint={provider.detail}
+            title={name}
+            hint={acc.connected && acc.account_label ? acc.account_label : 'Not connected'}
             control={
               <button
                 type="button"
-                className={`btn btn-sm ${isConnected ? 'btn-secondary' : 'btn-primary'}`}
-                onClick={() => toggle(provider.id, provider.name)}
+                className={`btn btn-sm ${acc.connected ? 'btn-secondary' : 'btn-primary'}`}
+                onClick={() => void toggle(acc.provider, acc.connected)}
               >
-                {isConnected ? 'Disconnect' : 'Connect'}
+                {acc.connected ? 'Disconnect' : 'Connect'}
               </button>
             }
           />
