@@ -361,6 +361,8 @@ export default function MessagesScreen() {
             onChangeText={setSearch}
             placeholder="Search conversations"
             placeholderTextColor={colors.mutedForeground}
+            autoCapitalize="none"
+            autoCorrect={false}
             style={[styles.searchInput, { color: colors.foreground }]}
           />
           {search.length > 0 && (

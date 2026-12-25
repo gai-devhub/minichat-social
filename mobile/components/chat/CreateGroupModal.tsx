@@ -751,6 +751,8 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
                   onChangeText={setMemberSearch}
                   placeholder="Search by name or @username..."
                   placeholderTextColor={colors.mutedForeground}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   style={[s.memberSearchInput, compact && s.memberSearchInputCompact, { color: colors.foreground }]}
                 />
                 {memberSearch.length > 0 && (

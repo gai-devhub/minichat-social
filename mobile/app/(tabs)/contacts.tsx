@@ -490,6 +490,8 @@ export default function ContactsScreen() {
                 : 'Search by @username, name, or phone'
             }
             placeholderTextColor={colors.mutedForeground}
+            autoCapitalize="none"
+            autoCorrect={false}
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery('')} hitSlop={8}>

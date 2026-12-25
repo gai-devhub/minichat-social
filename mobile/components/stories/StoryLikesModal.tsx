@@ -134,6 +134,8 @@ export function StoryLikesModal({
                 onChangeText={setSearchQuery}
                 placeholder="Search reactions..."
                 placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
                 style={[
                   styles.searchInput,
                   { color: colors.foreground, fontSize: compact ? 12 : 13 },
