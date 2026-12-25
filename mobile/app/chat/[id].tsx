@@ -761,8 +761,8 @@ function Bubble({
     const isVideo = !isAudio && (message.mediaType === 'video' || (Boolean(message.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(message.mediaUrl!)));
     const isDoc = message.mediaType === 'document' || (Boolean(message.mediaUrl) && /\.(pdf|doc|docx|txt|xls|xlsx|zip)(\?.*)?$/i.test(message.mediaUrl!));
     const isContact = message.mediaType === 'contact' || Boolean(message.mediaUrl?.startsWith('contact:'));
-    const canLoadVideo = autoDownloadMedia && mediaLoadingPolicy.videos;
-    const canLoadPhoto = autoDownloadMedia && mediaLoadingPolicy.photos;
+    const canLoadVideo = mine || (autoDownloadMedia && mediaLoadingPolicy.videos);
+    const canLoadPhoto = mine || (autoDownloadMedia && mediaLoadingPolicy.photos);
     const sharedContact = isContact ? getSharedContact(message.text) : null;
     const docName = isContact
       ? sharedContact?.name || 'Shared Contact'
@@ -1008,6 +1008,7 @@ function Bubble({
                   audioWaveform={message.audioWaveform}
                   audioDuration={message.audioDuration}
                   onColoredBubble={isLightTextMediaBubble}
+                  mine={mine}
                   timestampSlot={
                     !message.text ? (
                       <>
