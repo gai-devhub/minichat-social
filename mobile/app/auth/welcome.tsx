@@ -1,9 +1,9 @@
-import { Text, useThemePreference } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -17,52 +17,57 @@ import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
-
-const LANGUAGES = [
-  { code: 'en', label: 'English', native: 'English' },
-  { code: 'fr', label: 'French', native: 'Français' },
-  { code: 'es', label: 'Spanish', native: 'Español' },
-  { code: 'pt', label: 'Portuguese', native: 'Português' },
-  { code: 'de', label: 'German', native: 'Deutsch' },
-  { code: 'ar', label: 'Arabic', native: 'العربية' },
-];
-
-const HIGHLIGHTS: Array<{
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  desc: string;
-}> = [
-  {
-    icon: 'chatbubbles-outline',
-    title: 'Private Chats & Groups',
-    desc: 'Instant messaging, voice notes, polls & channels',
-  },
-  {
-    icon: 'videocam-outline',
-    title: 'Voice & Video Calls',
-    desc: 'Clear 1-on-1 and group calls across devices',
-  },
-  {
-    icon: 'sparkles-outline',
-    title: 'Custom Status Stories',
-    desc: 'Share photos, videos & moments with your own expiry duration',
-  },
-  {
-    icon: 'cloud-done-outline',
-    title: 'Encrypted Cloud Backups',
-    desc: 'Save & restore chats via iCloud or Google Drive',
-  },
-];
+import { APP_LANGUAGES, getLanguageById, useTranslation } from '@/i18n/translations';
 
 export default function WelcomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { systemPrefs } = useThemePreference();
+  const { systemPrefs, appLanguage, setAppLanguage } = useThemePreference();
+  const { t } = useTranslation();
   const activeOccasion = useActiveOccasion();
   const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
 
-  const [selectedLang, setSelectedLang] = useState(LANGUAGES[0]);
+  const selectedLang = getLanguageById(appLanguage);
   const [langModalVisible, setLangModalVisible] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
+
+  const filteredLanguages = useMemo(() => {
+    const q = langSearch.trim().toLowerCase();
+    if (!q) return APP_LANGUAGES;
+    return APP_LANGUAGES.filter(
+      (l) =>
+        l.label.toLowerCase().includes(q) ||
+        l.native.toLowerCase().includes(q) ||
+        l.region.toLowerCase().includes(q),
+    );
+  }, [langSearch]);
+
+  const highlights: Array<{
+    icon: keyof typeof Ionicons.glyphMap;
+    title: string;
+    desc: string;
+  }> = [
+    {
+      icon: 'chatbubbles-outline',
+      title: t('welcome.feature1Title'),
+      desc: t('welcome.feature1Desc'),
+    },
+    {
+      icon: 'videocam-outline',
+      title: t('welcome.feature2Title'),
+      desc: t('welcome.feature2Desc'),
+    },
+    {
+      icon: 'sparkles-outline',
+      title: t('welcome.feature3Title'),
+      desc: t('welcome.feature3Desc'),
+    },
+    {
+      icon: 'cloud-done-outline',
+      title: t('welcome.feature4Title'),
+      desc: t('welcome.feature4Desc'),
+    },
+  ];
 
   const handleOpenTermsToAgree = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -85,6 +90,7 @@ export default function WelcomeScreen() {
         <Pressable
           onPress={() => {
             Haptics.selectionAsync();
+            setLangSearch('');
             setLangModalVisible(true);
           }}
           style={({ pressed }) => [styles.langBtn, { opacity: pressed ? 0.65 : 1 }]}
@@ -104,15 +110,15 @@ export default function WelcomeScreen() {
         </View>
 
         <Text style={[styles.title, { color: colors.foreground }]}>
-          Welcome to MiniChat
+          {t('welcome.title')}
         </Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          Fast, private messaging with friends, groups &amp; channels
+          {t('welcome.subtitle')}
         </Text>
 
         <View style={styles.highlightsWrap}>
-          {HIGHLIGHTS.map((item, idx) => (
-            <React.Fragment key={item.title}>
+          {highlights.map((item, idx) => (
+            <React.Fragment key={item.icon}>
               <View style={styles.highlightRow}>
                 <Ionicons name={item.icon} size={21} color={colors.primary} style={styles.highlightIcon} />
                 <View style={{ flex: 1 }}>
@@ -124,7 +130,7 @@ export default function WelcomeScreen() {
                   </Text>
                 </View>
               </View>
-              {idx < HIGHLIGHTS.length - 1 && (
+              {idx < highlights.length - 1 && (
                 <View style={[styles.highlightDivider, { backgroundColor: colors.border }]} />
               )}
             </React.Fragment>
@@ -144,7 +150,7 @@ export default function WelcomeScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.btnGradient}
           >
-            <Text style={styles.primaryBtnText}>Agree and continue</Text>
+            <Text style={styles.primaryBtnText}>{t('welcome.agreeContinue')}</Text>
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </LinearGradient>
         </Pressable>
@@ -157,7 +163,7 @@ export default function WelcomeScreen() {
           style={styles.altLinkBtn}
         >
           <Text style={[styles.altLinkText, { color: colors.mutedForeground }]}>
-            Sign in with password instead
+            {t('welcome.signInPassword')}
           </Text>
         </Pressable>
 
@@ -170,9 +176,9 @@ export default function WelcomeScreen() {
             }}
             style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}
           >
-            Privacy Policy
+            {t('welcome.privacyPolicy')}
           </Text>
-          . Tap &ldquo;Agree and continue&rdquo; to accept the{' '}
+          . Tap &ldquo;{t('welcome.agreeContinue')}&rdquo; to accept the{' '}
           <Text
             onPress={() => {
               Haptics.selectionAsync();
@@ -180,7 +186,7 @@ export default function WelcomeScreen() {
             }}
             style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}
           >
-            Terms of Service
+            {t('welcome.termsOfService')}
           </Text>
           .
         </Text>
@@ -203,23 +209,55 @@ export default function WelcomeScreen() {
           >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                Choose Language
+                {t('welcome.chooseLanguage')}
               </Text>
               <ModalCloseButton onPress={() => setLangModalVisible(false)} />
             </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                marginHorizontal: 16,
+                marginBottom: 10,
+                paddingHorizontal: 12,
+                height: 40,
+                borderRadius: 12,
+                borderWidth: StyleSheet.hairlineWidth,
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              <Ionicons name="search-outline" size={16} color={colors.mutedForeground} />
+              <TextInput
+                value={langSearch}
+                onChangeText={setLangSearch}
+                placeholder={t('appearance.searchLanguages')}
+                placeholderTextColor={colors.mutedForeground}
+                style={{ flex: 1, fontSize: 14, color: colors.foreground }}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {langSearch.length > 0 && (
+                <Pressable onPress={() => setLangSearch('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
+                </Pressable>
+              )}
+            </View>
             <ScrollView
-              style={{ maxHeight: 360 }}
+              style={{ maxHeight: 420 }}
               showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
             >
               <View style={[styles.optionsContainer, { borderTopColor: colors.border }]}>
-                {LANGUAGES.map((lang, idx) => {
-                  const active = lang.code === selectedLang.code;
+                {filteredLanguages.map((lang, idx) => {
+                  const active = lang.id === selectedLang.id;
                   return (
-                    <React.Fragment key={lang.code}>
+                    <React.Fragment key={lang.id}>
                       <Pressable
                         onPress={() => {
                           Haptics.selectionAsync();
-                          setSelectedLang(lang);
+                          setAppLanguage(lang.id);
                           setLangModalVisible(false);
                         }}
                         style={({ pressed }) => [
@@ -227,17 +265,22 @@ export default function WelcomeScreen() {
                           { backgroundColor: pressed ? colors.card : 'transparent' },
                         ]}
                       >
-                        <View>
-                          <Text style={[styles.langRowNative, { color: colors.foreground }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              styles.langRowNative,
+                              { color: active ? colors.primary : colors.foreground },
+                            ]}
+                          >
                             {lang.native}
                           </Text>
                           <Text style={[styles.langRowSub, { color: colors.mutedForeground }]}>
-                            {lang.label}
+                            {lang.label} · {lang.region}
                           </Text>
                         </View>
                         {active && <Ionicons name="checkmark" size={22} color={colors.primary} />}
                       </Pressable>
-                      {idx < LANGUAGES.length - 1 && (
+                      {idx < filteredLanguages.length - 1 && (
                         <View style={[styles.optionDivider, { backgroundColor: colors.border }]} />
                       )}
                     </React.Fragment>

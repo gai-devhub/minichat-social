@@ -21,8 +21,7 @@ import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } f
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { APP_LANGUAGES, getLanguageLabel } from '@/app/settings/language';
-import { useTranslation } from '@/i18n/translations';
+import { APP_LANGUAGES, getLanguageLabel, useTranslation } from '@/i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 

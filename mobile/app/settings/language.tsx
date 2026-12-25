@@ -8,26 +8,9 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { APP_LANGUAGES, getLanguageLabel } from '@/i18n/translations';
 
-export const APP_LANGUAGES = [
-  { id: 'en', label: 'English (US)', native: 'English' },
-  { id: 'en-gb', label: 'English (UK)', native: 'English (UK)' },
-  { id: 'es', label: 'Spanish', native: 'Español' },
-  { id: 'fr', label: 'French', native: 'Français' },
-  { id: 'de', label: 'German', native: 'Deutsch' },
-  { id: 'it', label: 'Italian', native: 'Italiano' },
-  { id: 'pt', label: 'Portuguese', native: 'Português' },
-  { id: 'ru', label: 'Russian', native: 'Русский' },
-  { id: 'ja', label: 'Japanese', native: '日本語' },
-  { id: 'ko', label: 'Korean', native: '한국어' },
-  { id: 'zh', label: 'Chinese', native: '中文' },
-  { id: 'ar', label: 'Arabic', native: 'العربية' },
-] as const;
-
-export function getLanguageLabel(code?: string): string {
-  const found = APP_LANGUAGES.find((l) => l.id === code);
-  return found ? found.label : 'English (US)';
-}
+export { APP_LANGUAGES, getLanguageLabel };
 
 export default function LanguageScreen() {
   const colors = useColors();
