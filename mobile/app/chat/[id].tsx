@@ -3083,9 +3083,8 @@ export default function ChatThreadScreen() {
 
             <Pressable
               style={styles.headerIdentity}
-              disabled={isChannel}
               onPress={() => {
-                if (isChannel || selectedMessageIds.length > 0) return;
+                if (selectedMessageIds.length > 0) return;
                 Haptics.selectionAsync();
                 setProfileModalVisible(true);
               }}
@@ -4122,7 +4121,7 @@ export default function ChatThreadScreen() {
                     onPress={() => {
                       Haptics.selectionAsync();
                       setMenuVisible(false);
-                      setProfileModalVisible(true);
+                      setTimeout(() => setProfileModalVisible(true), 240);
                     }}
                     style={({ pressed }) => [
                       styles.popoverItem,
@@ -4206,7 +4205,7 @@ export default function ChatThreadScreen() {
                     onPress={() => {
                       Haptics.selectionAsync();
                       setMenuVisible(false);
-                      setProfileModalVisible(true);
+                      setTimeout(() => setProfileModalVisible(true), 240);
                     }}
                     style={({ pressed }) => [
                       styles.popoverItem,
