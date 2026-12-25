@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   coverBanner: {
-    height: 124,
+    height: 180,
     width: '100%',
     position: 'relative',
   },
