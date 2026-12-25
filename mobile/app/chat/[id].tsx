@@ -1843,9 +1843,43 @@ export default function ChatThreadScreen() {
     toggleMessageReaction,
     typingConversationIds,
     sendTyping,
+    refreshChatsFromDatabase,
   } = useChat();
   const { startCall } = useCall();
   const conversation = getConversation(id ?? '');
+  const missingCheckedRef = useRef(false);
+
+  useEffect(() => {
+    if (conversation) {
+      missingCheckedRef.current = false;
+      return;
+    }
+    if (!id || missingCheckedRef.current) return;
+    missingCheckedRef.current = true;
+    let active = true;
+    (async () => {
+      try {
+        await refreshChatsFromDatabase();
+      } catch {
+        // ignore
+      }
+      if (!active) return;
+      // If the conversation still does not exist after refreshing, stay on the previous screen
+      setTimeout(() => {
+        if (!active) return;
+        if (!getConversation(id)) {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace('/(tabs)/messages' as any);
+          }
+        }
+      }, 120);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [conversation, id, getConversation, refreshChatsFromDatabase]);
   const currentTeamMember = conversation?.isTeam
     ? conversation.teamMembers?.find((member) =>
         (user?.id && member.id === user.id) ||
@@ -2916,10 +2950,7 @@ export default function ChatThreadScreen() {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <View style={[styles.missing, { backgroundColor: colors.background, paddingTop: topInset }]}>
-          <Text style={[styles.missingTitle, { color: colors.foreground }]}>Chat not found</Text>
-          <Pressable onPress={() => router.back()}>
-            <Text style={[styles.backText, { color: colors.primary }]}>Go back</Text>
-          </Pressable>
+          <ActivityIndicator size="small" color={colors.primary} />
         </View>
       </View>
     );

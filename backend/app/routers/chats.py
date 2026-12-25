@@ -434,6 +434,7 @@ def get_user_conversations(
         display_name = c.name
         display_username = c.username
         display_avatar = c.avatar_url
+        peer_member = None
         peer_user_id = None
         profile_role = None
         peer_online = False
