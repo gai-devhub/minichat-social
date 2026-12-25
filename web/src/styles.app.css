@@ -13731,7 +13731,7 @@ button.is-loading:disabled {
   flex-shrink: 0;
 }
 
-/* Link Preview Card (WhatsApp / Telegram style) */
+/* Link Preview Card */
 .link-preview-card {
   display: flex;
   flex-direction: column;

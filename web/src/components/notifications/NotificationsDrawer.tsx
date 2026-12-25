@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 
 import { Avatar } from '../common/Avatar';
-import { CurvedCardBackground } from '../common/CurvedCardBackground';
 import { LoadingBlock } from '../common/EmptyState';
 import { useToast } from '../common/Toast';
 import { messagePreviewText, relativeTime } from '../../lib/format';
@@ -315,7 +314,6 @@ export function NotificationsDrawer({
 
         <div className="notifications-drawer__body">
           <div className="profile-modal__hero notifications-drawer__hero">
-            <CurvedCardBackground borderRadius={20} />
             <div className="notifications-drawer__hero-row">
               <div className="notifications-drawer__hero-icon">
                 <Bell size={22} />

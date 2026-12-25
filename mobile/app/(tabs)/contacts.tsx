@@ -1,43 +1,171 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  LayoutAnimation,
+  Linking,
+  Platform,
   Pressable,
   SafeAreaView,
+  Share,
   StyleSheet,
   TextInput,
+  UIManager,
   View,
 } from 'react-native';
+import * as Contacts from 'expo-contacts/legacy';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '@/context/theme-context';
+import { useAuth } from '@/context/auth-context';
+import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
+import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { UserAvatar } from '@/components/UserAvatar';
+import { buildPublicProfileUrl } from '@/utils/shareProfile';
 import {
   addContact,
   createDirectChat,
   discoverPeople,
   fetchContacts,
   getOrCreateSavedMessages,
+  matchPhoneContacts,
   removeContact,
   type ContactItem,
   type PublicProfile,
 } from '@/services/socialService';
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function normalizePhoneDigits(phone?: string): string {
+  return (phone || '').replace(/\D+/g, '');
+}
+
+function getLetterKey(name: string): string {
+  const ch = (name || '').trim().charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(ch) ? ch : '#';
+}
+
+function compareLetters(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a === '#') return 1;
+  if (b === '#') return -1;
+  return a.localeCompare(b);
+}
+
+type PhoneContactItem = {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  imageUri?: string;
+  matchedUser?: PublicProfile;
+};
+
+type ContactListRow =
+  | { kind: 'self'; id: string }
+  | { kind: 'letter'; id: string; groupKey: string; letter: string; count: number; collapsed: boolean }
+  | { kind: 'contact'; id: string; item: ContactItem }
+  | { kind: 'section'; id: string; title: string }
+  | { kind: 'phone'; id: string; item: PhoneContactItem };
+
 export default function ContactsScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const { refreshChatsFromDatabase } = useChat();
   const [tab, setTab] = useState<'contacts' | 'discover'>('contacts');
   const [query, setQuery] = useState('');
   const [contacts, setContacts] = useState<ContactItem[]>([]);
+  const [phoneContacts, setPhoneContacts] = useState<PhoneContactItem[]>([]);
+  const [phonePermissionDenied, setPhonePermissionDenied] = useState(false);
   const [people, setPeople] = useState<PublicProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyPhoneId, setBusyPhoneId] = useState<string | null>(null);
+  const [collapsedLetters, setCollapsedLetters] = useState<Record<string, boolean>>({});
+
+  const toggleLetterGroup = useCallback((groupKey: string) => {
+    Haptics.selectionAsync();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsedLetters((prev) => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }));
+  }, []);
+
+  const loadPhoneContacts = useCallback(async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      const { status } = await Contacts.requestPermissionsAsync();
+      if (status !== 'granted') {
+        setPhonePermissionDenied(true);
+        return;
+      }
+      setPhonePermissionDenied(false);
+      const { data } = await Contacts.getContactsAsync({
+        fields: [
+          Contacts.Fields.Name,
+          Contacts.Fields.PhoneNumbers,
+          Contacts.Fields.Emails,
+          Contacts.Fields.Image,
+        ],
+        sort: Contacts.SortTypes.FirstName,
+      });
+      const seen = new Set<string>();
+      const normalized: PhoneContactItem[] = [];
+      for (const c of data || []) {
+        const displayName = (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
+        const primaryPhone = c.phoneNumbers?.find((p) => p.number?.trim())?.number?.trim();
+        const primaryEmail = c.emails?.find((e) => e.email?.trim())?.email?.trim();
+        if (!displayName && !primaryPhone && !primaryEmail) continue;
+        const dedupeKey = `${displayName.toLowerCase()}|${(primaryPhone || '').replace(/\s+/g, '')}|${(primaryEmail || '').toLowerCase()}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        normalized.push({
+          id: String(c.id || dedupeKey),
+          name: displayName || primaryPhone || primaryEmail || 'Contact',
+          phone: primaryPhone,
+          email: primaryEmail,
+          imageUri: c.imageAvailable && c.image?.uri ? c.image.uri : undefined,
+        });
+      }
+
+      const phoneNumbers = normalized
+        .map((item) => item.phone)
+        .filter((p): p is string => Boolean(p));
+      let matchedByDigits: Record<string, PublicProfile> = {};
+      if (phoneNumbers.length > 0) {
+        try {
+          matchedByDigits = await matchPhoneContacts(phoneNumbers);
+        } catch {
+          // ignore matching failure; still show device contacts
+        }
+      }
+
+      const enriched = normalized.map((item) => {
+        const digits = normalizePhoneDigits(item.phone);
+        const matchedUser = digits ? matchedByDigits[digits] : undefined;
+        return matchedUser ? { ...item, matchedUser } : item;
+      });
+
+      setPhoneContacts(enriched);
+    } catch {
+      // ignore device contacts errors
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       if (tab === 'contacts') {
-        setContacts(await fetchContacts());
+        const [appContacts] = await Promise.all([
+          fetchContacts().catch(() => [] as ContactItem[]),
+          loadPhoneContacts(),
+        ]);
+        setContacts(appContacts);
       } else {
         setPeople(await discoverPeople(query, 30));
       }
@@ -46,7 +174,7 @@ export default function ContactsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [tab, query]);
+  }, [tab, query, loadPhoneContacts]);
 
   useEffect(() => {
     void load();
@@ -55,6 +183,7 @@ export default function ContactsScreen() {
   const openChat = async (person: PublicProfile) => {
     try {
       const conv = await createDirectChat(person);
+      await refreshChatsFromDatabase();
       router.push(`/chat/${conv.id}` as any);
     } catch (err: any) {
       Alert.alert('Could not open chat', err?.message || 'Please try again.');
@@ -64,6 +193,7 @@ export default function ContactsScreen() {
   const openSaved = async () => {
     try {
       const conv = await getOrCreateSavedMessages();
+      await refreshChatsFromDatabase();
       router.push(`/chat/${conv.id}` as any);
     } catch (err: any) {
       Alert.alert('Could not open Saved Messages', err?.message || 'Please try again.');
@@ -88,68 +218,299 @@ export default function ContactsScreen() {
     }
   };
 
+  const handleOpenPhoneContact = async (item: PhoneContactItem) => {
+    setBusyPhoneId(item.id);
+    try {
+      if (item.matchedUser) {
+        try {
+          if (!item.matchedUser.is_contact) {
+            await addContact({ user_id: item.matchedUser.id });
+          }
+        } catch {
+          // ignore if already added
+        }
+        await openChat(item.matchedUser);
+        return;
+      }
+
+      if (item.phone) {
+        try {
+          const added = await addContact({ phone: item.phone });
+          await load();
+          await openChat(added.user);
+          return;
+        } catch {
+          // Not registered on MiniChat with this phone number yet -> invite
+        }
+      }
+
+      const cleanHandle = (user?.username || '').trim().replace(/^@/, '');
+      const handleText = cleanHandle ? ` (@${cleanHandle})` : '';
+      const inviteUrl = cleanHandle
+        ? buildPublicProfileUrl(cleanHandle)
+        : (process.env.EXPO_PUBLIC_WEB_URL || 'minichat://');
+      const inviteMessage = `Hey ${item.name}! Join me on MiniChat${handleText} so we can message and call: ${inviteUrl}`;
+
+      if (item.phone) {
+        const cleanRecipient = item.phone.replace(/[^\d+]/g, '');
+        const separator = Platform.OS === 'ios' ? '&' : '?';
+        const smsUrl = `sms:${cleanRecipient}${separator}body=${encodeURIComponent(inviteMessage)}`;
+        try {
+          const canOpenSms = await Linking.canOpenURL(smsUrl);
+          if (canOpenSms) {
+            await Linking.openURL(smsUrl);
+            return;
+          }
+        } catch {
+          // fall through to Share sheet
+        }
+      } else if (item.email) {
+        const mailtoUrl = `mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent('Join me on MiniChat')}&body=${encodeURIComponent(inviteMessage)}`;
+        try {
+          const canOpenMail = await Linking.canOpenURL(mailtoUrl);
+          if (canOpenMail) {
+            await Linking.openURL(mailtoUrl);
+            return;
+          }
+        } catch {
+          // fall through to Share sheet
+        }
+      }
+
+      await Share.share({
+        title: 'Invite to MiniChat',
+        message: inviteMessage,
+        url: inviteUrl,
+      });
+    } catch {
+      // ignore cancelled share/sms
+    } finally {
+      setBusyPhoneId(null);
+    }
+  };
+
+  const matchesSelfQuery = useCallback(
+    (rawQuery: string) => {
+      const q = rawQuery.trim().toLowerCase().replace(/^@/, '');
+      if (!q) return true;
+      const keywords = [
+        'me',
+        'you',
+        'self',
+        'saved',
+        'saved messages',
+        'notes',
+        user?.fullName || '',
+        (user?.username || '').replace(/^@/, ''),
+      ];
+      return keywords.some((word) => word && word.toLowerCase().includes(q));
+    },
+    [user?.fullName, user?.username],
+  );
+
+  const contactRows = useMemo<ContactListRow[]>(() => {
+    const q = query.trim().toLowerCase();
+    const rows: ContactListRow[] = [];
+
+    if (matchesSelfQuery(query)) {
+      rows.push({ kind: 'self', id: '__saved_messages__' });
+    }
+
+    const filteredContacts = (q
+      ? contacts.filter(
+          (c) =>
+            (c.nickname || '').toLowerCase().includes(q) ||
+            c.user.full_name.toLowerCase().includes(q) ||
+            c.user.username.toLowerCase().includes(q),
+        )
+      : [...contacts]
+    ).sort((a, b) =>
+      (a.nickname || a.user.full_name).localeCompare(b.nickname || b.user.full_name, undefined, {
+        sensitivity: 'base',
+      }),
+    );
+
+    if (filteredContacts.length > 0) {
+      const groupedContacts = new Map<string, ContactItem[]>();
+      for (const item of filteredContacts) {
+        const letter = getLetterKey(item.nickname || item.user.full_name);
+        const list = groupedContacts.get(letter);
+        if (list) list.push(item);
+        else groupedContacts.set(letter, [item]);
+      }
+      const sortedLetters = Array.from(groupedContacts.keys()).sort(compareLetters);
+      for (const letter of sortedLetters) {
+        const items = groupedContacts.get(letter)!;
+        const groupKey = `app_${letter}`;
+        const collapsed = !q && Boolean(collapsedLetters[groupKey]);
+        rows.push({
+          kind: 'letter',
+          id: `__letter_${groupKey}__`,
+          groupKey,
+          letter,
+          count: items.length,
+          collapsed,
+        });
+        if (!collapsed) {
+          for (const item of items) {
+            rows.push({ kind: 'contact', id: item.id, item });
+          }
+        }
+      }
+    }
+
+    const filteredPhone = (q
+      ? phoneContacts.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.phone || '').toLowerCase().includes(q) ||
+            (p.email || '').toLowerCase().includes(q),
+        )
+      : [...phoneContacts]
+    ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
+    if (filteredPhone.length > 0) {
+      rows.push({ kind: 'section', id: '__phone_contacts_header__', title: `PHONE CONTACTS (${filteredPhone.length})` });
+      const groupedPhone = new Map<string, PhoneContactItem[]>();
+      for (const item of filteredPhone) {
+        const letter = getLetterKey(item.name);
+        const list = groupedPhone.get(letter);
+        if (list) list.push(item);
+        else groupedPhone.set(letter, [item]);
+      }
+      const sortedLetters = Array.from(groupedPhone.keys()).sort(compareLetters);
+      for (const letter of sortedLetters) {
+        const items = groupedPhone.get(letter)!;
+        const groupKey = `phone_${letter}`;
+        const collapsed = !q && Boolean(collapsedLetters[groupKey]);
+        rows.push({
+          kind: 'letter',
+          id: `__letter_${groupKey}__`,
+          groupKey,
+          letter,
+          count: items.length,
+          collapsed,
+        });
+        if (!collapsed) {
+          for (const item of items) {
+            rows.push({ kind: 'phone', id: `phone_${item.id}`, item });
+          }
+        }
+      }
+    }
+
+    return rows;
+  }, [contacts, phoneContacts, matchesSelfQuery, query, collapsedLetters]);
+
+  const showSelfInDiscover = useMemo(
+    () => Boolean(query.trim()) && matchesSelfQuery(query),
+    [matchesSelfQuery, query],
+  );
+
+  const compact = colors.compactUi;
+  const renderSavedMessagesRow = () => (
+    <Pressable
+      style={({ pressed }) => [
+        styles.listRow,
+        compact && { paddingHorizontal: 12, gap: 10 },
+        { backgroundColor: pressed ? colors.card : 'transparent' },
+      ]}
+      onPress={() => void openSaved()}
+    >
+      <View
+        style={[
+          styles.savedIcon,
+          compact && { width: 36, height: 36, borderRadius: 18 },
+          { backgroundColor: colors.primary + '22' },
+        ]}
+      >
+        <Ionicons name="bookmark" size={compact ? 17 : 20} color={colors.primary} />
+      </View>
+      <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]}>
+            Me (Saved Messages)
+          </Text>
+          <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
+            Message yourself · Notes &amp; files
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={compact ? 16 : 18} color={colors.mutedForeground} />
+      </View>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Contacts</Text>
-        <View style={styles.headerActions}>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/calls' as any)}>
-            <Ionicons name="call-outline" size={20} color={colors.primary} />
+      <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
+        <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Contacts</Text>
+        <View style={[styles.headerActions, compact && { gap: 6 }]}>
+          <Pressable
+            style={[
+              styles.iconBtn,
+              compact && { width: 34, height: 34, borderRadius: 17 },
+              { backgroundColor: colors.card },
+            ]}
+            onPress={() => router.push('/calls' as any)}
+          >
+            <Ionicons name="call-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/account/profile' as any)}>
-            <Ionicons name="person-outline" size={20} color={colors.primary} />
-          </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card }]} onPress={() => router.push('/account/settings' as any)}>
-            <Ionicons name="settings-outline" size={20} color={colors.primary} />
+          <Pressable
+            style={[
+              styles.iconBtn,
+              compact && { width: 34, height: 34, borderRadius: 17 },
+              { backgroundColor: colors.card },
+            ]}
+            onPress={() => router.push('/account/settings' as any)}
+          >
+            <Ionicons name="settings-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
         </View>
       </View>
 
-      <Pressable
-        style={[styles.savedRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={() => void openSaved()}
-      >
-        <View style={[styles.savedIcon, { backgroundColor: colors.primary + '22' }]}>
-          <Ionicons name="bookmark" size={20} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, { color: colors.foreground }]}>Saved Messages</Text>
-          <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>Private cloud notes &amp; forwarded messages</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
-      </Pressable>
-
-      <View style={styles.tabRow}>
-        <Pressable
-          style={[styles.chip, { backgroundColor: tab === 'contacts' ? colors.primary : colors.card }]}
-          onPress={() => setTab('contacts')}
+      <View style={[styles.searchFilterRow, compact && { paddingHorizontal: 12, marginTop: 4, marginBottom: 8, gap: 8 }]}>
+        <View
+          style={[
+            styles.searchBox,
+            compact && { height: 36, borderRadius: 10, paddingHorizontal: 10, gap: 6 },
+            { backgroundColor: colors.card },
+          ]}
         >
-          <Text style={{ color: tab === 'contacts' ? '#fff' : colors.foreground, fontWeight: '600', fontSize: 13 }}>
-            My Contacts ({contacts.length})
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.chip, { backgroundColor: tab === 'discover' ? colors.primary : colors.card }]}
-          onPress={() => setTab('discover')}
-        >
-          <Text style={{ color: tab === 'discover' ? '#fff' : colors.foreground, fontWeight: '600', fontSize: 13 }}>
-            Find People
-          </Text>
-        </Pressable>
-      </View>
-
-      {tab === 'discover' && (
-        <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Ionicons name="search-outline" size={18} color={colors.mutedForeground} />
+          <Ionicons name="search-outline" size={compact ? 16 : 18} color={colors.mutedForeground} />
           <TextInput
-            style={[styles.searchInput, { color: colors.foreground }]}
+            style={[styles.searchInput, compact && { fontSize: 13 }, { color: colors.foreground }]}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search by @username, name, or phone"
+            placeholder={
+              tab === 'contacts'
+                ? 'Search your contacts'
+                : 'Search by @username, name, or phone'
+            }
             placeholderTextColor={colors.mutedForeground}
           />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
+            </Pressable>
+          )}
         </View>
-      )}
+        <SegmentedFilter<'contacts' | 'discover' | 'refresh'>
+          value={tab}
+          onChange={(next) => {
+            if (next === 'refresh') {
+              void load();
+            } else {
+              setTab(next);
+            }
+          }}
+          options={[
+            { key: 'contacts', label: 'My Contacts', badge: contacts.length + phoneContacts.length + 1 },
+            { key: 'discover', label: 'Find People' },
+            { key: 'refresh', label: 'Refresh List', icon: 'refresh-outline', isAction: true },
+          ]}
+          accessibilityLabel="Filter contacts view"
+        />
+      </View>
 
       {loading ? (
         <View style={styles.center}>
@@ -157,62 +518,207 @@ export default function ContactsScreen() {
         </View>
       ) : tab === 'contacts' ? (
         <FlatList
-          data={contacts}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 10 }}
+          data={contactRows}
+          keyExtractor={(row) => row.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={{ color: colors.mutedForeground, textAlign: 'center' }}>
-                No contacts yet. Switch to Find People to add friends by @username.
+            <View style={styles.emptyState}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
+                <Ionicons name="search" size={28} color={colors.primary} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+                No Matching Contacts
+              </Text>
+              <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
+                Try another name or @username
               </Text>
             </View>
           }
-          renderItem={({ item }) => (
-            <Pressable
-              style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => void openChat(item.user)}
-            >
-              <UserAvatar name={item.nickname || item.user.full_name} url={item.user.avatar_url} size={42} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: colors.foreground }]}>{item.nickname || item.user.full_name}</Text>
-                <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>@{item.user.username}</Text>
+          ListFooterComponent={
+            contacts.length === 0 && phoneContacts.length === 0 && !query.trim() ? (
+              <View style={styles.emptyStateFooter}>
+                <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
+                  <Ionicons name="people" size={30} color={colors.primary} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+                  No Contacts Yet
+                </Text>
+                <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
+                  {phonePermissionDenied
+                    ? 'Allow Contacts access in Settings to see your phone contacts, or switch to Find People.'
+                    : 'Switch to Find People to add friends by @username'}
+                </Text>
               </View>
-              <Pressable onPress={() => void handleRemove(item.contact_user_id)} style={styles.smallBtn}>
-                <Ionicons name="person-remove-outline" size={18} color={colors.mutedForeground} />
+            ) : null
+          }
+          renderItem={({ item: row }) => {
+            if (row.kind === 'self') {
+              return renderSavedMessagesRow();
+            }
+            if (row.kind === 'section') {
+              return (
+                <Text
+                  style={[
+                    styles.sectionLabel,
+                    compact && { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4, fontSize: 10.5 },
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  {row.title}
+                </Text>
+              );
+            }
+            if (row.kind === 'letter') {
+              return (
+                <Pressable
+                  onPress={() => toggleLetterGroup(row.groupKey)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.letter} contacts, ${row.count} items, ${row.collapsed ? 'collapsed' : 'expanded'}`}
+                  style={({ pressed }) => [
+                    styles.letterHeader,
+                    compact && { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
+                    { opacity: pressed ? 0.65 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.letterText, compact && { fontSize: 12 }, { color: colors.primary }]}>
+                    {row.letter}
+                  </Text>
+                  <View style={[styles.letterRule, { backgroundColor: colors.border }]} />
+                  <View style={styles.letterRight}>
+                    <Text style={[styles.letterCount, compact && { fontSize: 10.5 }, { color: colors.mutedForeground }]}>
+                      {row.count}
+                    </Text>
+                    <Ionicons
+                      name={row.collapsed ? 'chevron-forward' : 'chevron-down'}
+                      size={compact ? 12 : 14}
+                      color={colors.mutedForeground}
+                    />
+                  </View>
+                </Pressable>
+              );
+            }
+            if (row.kind === 'phone') {
+              const p = row.item;
+              const isOnMiniChat = Boolean(p.matchedUser);
+              return (
+                <Pressable
+                  disabled={busyPhoneId === p.id}
+                  style={({ pressed }) => [
+                    styles.listRow,
+                    compact && { paddingHorizontal: 12, gap: 10 },
+                    { backgroundColor: pressed ? colors.card : 'transparent' },
+                  ]}
+                  onPress={() => void handleOpenPhoneContact(p)}
+                >
+                  <UserAvatar
+                    name={p.name}
+                    url={p.matchedUser?.avatar_url || p.imageUri}
+                    size={compact ? 36 : 44}
+                    showStatusDot={isOnMiniChat}
+                    isOnline={Boolean(p.matchedUser?.is_online)}
+                  />
+                  <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                      <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        {p.matchedUser
+                          ? `@${p.matchedUser.username}${p.phone ? ` · ${p.phone}` : ''}`
+                          : (p.phone || p.email || 'Phone contact')}
+                      </Text>
+                    </View>
+                    <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.primary }]}>
+                      {busyPhoneId === p.id ? 'Opening…' : isOnMiniChat ? 'Chat' : 'Invite'}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            }
+            const item = row.item;
+            return (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.listRow,
+                  compact && { paddingHorizontal: 12, gap: 10 },
+                  { backgroundColor: pressed ? colors.card : 'transparent' },
+                ]}
+                onPress={() => void openChat(item.user)}
+              >
+                <UserAvatar name={item.nickname || item.user.full_name} url={item.user.avatar_url} size={compact ? 36 : 44} />
+                <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
+                      {item.nickname || item.user.full_name}
+                    </Text>
+                    <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
+                      @{item.user.username}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => void handleRemove(item.contact_user_id)} style={styles.smallBtn} hitSlop={6}>
+                    <Ionicons name="person-remove-outline" size={compact ? 16 : 18} color={colors.mutedForeground} />
+                  </Pressable>
+                </View>
               </Pressable>
-            </Pressable>
-          )}
+            );
+          }}
         />
       ) : (
         <FlatList
           data={people}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 10 }}
-          ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={{ color: colors.mutedForeground, textAlign: 'center' }}>
-                No people found. Try another @username or name.
-              </Text>
-            </View>
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+          ListHeaderComponent={
+            showSelfInDiscover ? renderSavedMessagesRow() : null
           }
-          renderItem={({ item }) => (
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <UserAvatar name={item.full_name} url={item.avatar_url} size={42} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: colors.foreground }]}>{item.full_name}</Text>
-                <Text style={[styles.rowMeta, { color: colors.mutedForeground }]} numberOfLines={1}>
-                  @{item.username}{item.bio ? ` · ${item.bio}` : ''}
+          ListEmptyComponent={
+            showSelfInDiscover ? null : (
+              <View style={styles.emptyState}>
+                <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
+                  <Ionicons name="search" size={28} color={colors.primary} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+                  No People Found
+                </Text>
+                <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
+                  Try searching with another @username or name
                 </Text>
               </View>
-              {!item.is_contact && (
-                <Pressable onPress={() => void handleAdd(item)} style={styles.smallBtn}>
-                  <Ionicons name="person-add-outline" size={18} color={colors.primary} />
-                </Pressable>
-              )}
-              <Pressable onPress={() => void openChat(item)} style={styles.smallBtn}>
-                <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
-              </Pressable>
-            </View>
+            )
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [
+                styles.listRow,
+                compact && { paddingHorizontal: 12, gap: 10 },
+                { backgroundColor: pressed ? colors.card : 'transparent' },
+              ]}
+              onPress={() => void openChat(item)}
+            >
+              <UserAvatar name={item.full_name} url={item.avatar_url} size={compact ? 36 : 44} />
+              <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
+                    {item.full_name}
+                  </Text>
+                  <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
+                    @{item.username}{item.bio ? ` · ${item.bio}` : ''}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  {!item.is_contact && (
+                    <Pressable onPress={() => void handleAdd(item)} style={styles.smallBtn} hitSlop={6}>
+                      <Ionicons name="person-add-outline" size={compact ? 16 : 18} color={colors.primary} />
+                    </Pressable>
+                  )}
+                  <Pressable onPress={() => void openChat(item)} style={styles.smallBtn} hitSlop={6}>
+                    <Ionicons name="chatbubble-outline" size={compact ? 16 : 18} color={colors.primary} />
+                  </Pressable>
+                </View>
+              </View>
+            </Pressable>
           )}
         />
       )}
@@ -226,15 +732,114 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '700' },
   headerActions: { flexDirection: 'row', gap: 8 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginVertical: 8, padding: 12, borderRadius: 14, borderWidth: 1 },
-  savedIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tabRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginVertical: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 12, height: 42, borderRadius: 12, borderWidth: 1, gap: 8 },
+  savedIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  searchFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    gap: 8,
+  },
   searchInput: { flex: 1, fontSize: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingBottom: 48,
+  },
+  emptyStateFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingTop: 56,
+    paddingBottom: 24,
+  },
+  emptyIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 18,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  emptySubtitle: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13.5,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  listRowBody: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sectionLabel: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 11,
+    letterSpacing: 1,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 6,
+  },
+  letterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 6,
+    gap: 10,
+  },
+  letterText: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 13,
+    minWidth: 16,
+  },
+  letterRule: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  letterRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  letterCount: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 11.5,
+  },
+  inviteLabel: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 13,
+    paddingHorizontal: 6,
+  },
   rowTitle: { fontSize: 15, fontWeight: '600' },
-  rowMeta: { fontSize: 12, marginTop: 2 },
+  rowMeta: { fontSize: 12.5, marginTop: 2 },
   smallBtn: { padding: 6 },
 });

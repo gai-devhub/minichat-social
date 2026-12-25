@@ -6,8 +6,6 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Modal,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,33 +54,6 @@ const HIGHLIGHTS: Array<{
   },
 ];
 
-const TERMS_SECTIONS: Array<{ title: string; body: string }> = [
-  {
-    title: '1. Account & Verification',
-    body: 'MiniChat verifies your identity using a 6-digit one-time code sent to your phone number or email address. You are responsible for keeping your verification codes, two-step PIN, and device access secure.',
-  },
-  {
-    title: '2. Messaging & Encryption',
-    body: 'Your direct messages, group chats, voice notes, and media are encrypted at rest. MiniChat does not sell your private conversations or personal contact list to third-party advertisers.',
-  },
-  {
-    title: '3. Personal Cloud Backups',
-    body: 'You control where your chat backups are stored—including iCloud Drive, Google Drive, OneDrive, or your device. When you enable End-to-End Encrypted Backup with a 6-digit passcode or password, MiniChat cannot read or recover your backup password.',
-  },
-  {
-    title: '4. Status Stories & Media',
-    body: 'Status stories expire automatically based on the duration you choose in Status Settings. Media you delete or allow to expire is removed from active storage.',
-  },
-  {
-    title: '5. Acceptable Use',
-    body: 'You agree not to use MiniChat for spam, harassment, impersonation, illegal activity, or distributing harmful software. Accounts violating these terms may be suspended.',
-  },
-  {
-    title: '6. Data Control & Account Deletion',
-    body: 'You can export your data, manage privacy visibility, configure automatic inactivity deletion, or permanently delete your account at any time from Settings.',
-  },
-];
-
 export default function WelcomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -92,29 +63,10 @@ export default function WelcomeScreen() {
 
   const [selectedLang, setSelectedLang] = useState(LANGUAGES[0]);
   const [langModalVisible, setLangModalVisible] = useState(false);
-  const [policyModal, setPolicyModal] = useState<'privacy' | 'terms' | null>(null);
-  const [hasReachedBottom, setHasReachedBottom] = useState(false);
 
-  const openTermsModal = (mode: 'privacy' | 'terms' = 'terms') => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setHasReachedBottom(false);
-    setPolicyModal(mode);
-  };
-
-  const handleTermsScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (hasReachedBottom) return;
-    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 24) {
-      setHasReachedBottom(true);
-      Haptics.selectionAsync();
-    }
-  };
-
-  const handleConfirmAgree = () => {
-    if (!hasReachedBottom) return;
+  const handleOpenTermsToAgree = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setPolicyModal(null);
-    router.push('/auth/phone-verify' as any);
+    router.push({ pathname: '/auth/terms' as any, params: { agree: '1' } });
   };
 
   return (
@@ -183,7 +135,7 @@ export default function WelcomeScreen() {
       {/* Bottom Action Area */}
       <View style={styles.bottomWrap}>
         <Pressable
-          onPress={() => openTermsModal('terms')}
+          onPress={handleOpenTermsToAgree}
           style={({ pressed }) => [styles.primaryBtn, { opacity: pressed ? 0.86 : 1 }]}
         >
           <LinearGradient
@@ -212,14 +164,20 @@ export default function WelcomeScreen() {
         <Text style={[styles.legalText, { color: colors.mutedForeground }]}>
           Read our{' '}
           <Text
-            onPress={() => openTermsModal('privacy')}
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/auth/privacy' as any);
+            }}
             style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}
           >
             Privacy Policy
           </Text>
           . Tap &ldquo;Agree and continue&rdquo; to accept the{' '}
           <Text
-            onPress={() => openTermsModal('terms')}
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/auth/terms' as any);
+            }}
             style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}
           >
             Terms of Service
@@ -287,89 +245,6 @@ export default function WelcomeScreen() {
                 })}
               </View>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Terms & Privacy Bottom Drawer (Must Scroll to Last Section to Agree) */}
-      <Modal
-        visible={policyModal !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setPolicyModal(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPolicyModal(null)} />
-          <View
-            style={[
-              styles.modalContent,
-              {
-                backgroundColor: colors.background,
-                paddingBottom: Math.max(insets.bottom, 16) + 12,
-                maxHeight: '82%',
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {policyModal === 'privacy'
-                  ? 'Privacy Policy & Terms'
-                  : 'Terms of Service & Privacy'}
-              </Text>
-              <ModalCloseButton onPress={() => setPolicyModal(null)} />
-            </View>
-
-            <ScrollView
-              style={[styles.termsScroll, { borderTopColor: colors.border, borderBottomColor: colors.border }]}
-              contentContainerStyle={styles.termsScrollContent}
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled
-              scrollEventThrottle={16}
-              onScroll={handleTermsScroll}
-            >
-              {TERMS_SECTIONS.map((sec, idx) => (
-                <React.Fragment key={sec.title}>
-                  <View style={styles.termBlock}>
-                    <Text style={[styles.termTitle, { color: colors.foreground }]}>
-                      {sec.title}
-                    </Text>
-                    <Text style={[styles.policyBody, { color: colors.mutedForeground }]}>
-                      {sec.body}
-                    </Text>
-                  </View>
-                  {idx < TERMS_SECTIONS.length - 1 && (
-                    <View style={[styles.termDivider, { backgroundColor: colors.border }]} />
-                  )}
-                </React.Fragment>
-              ))}
-            </ScrollView>
-
-            <View style={styles.termsFooter}>
-              <Pressable
-                onPress={handleConfirmAgree}
-                disabled={!hasReachedBottom}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  { opacity: !hasReachedBottom ? 0.45 : pressed ? 0.86 : 1 },
-                ]}
-              >
-                <LinearGradient
-                  colors={[colors.primary, '#f05a47']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.btnGradient}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {hasReachedBottom ? 'Agree and continue' : 'Scroll to bottom to agree'}
-                  </Text>
-                  <Ionicons
-                    name={hasReachedBottom ? 'arrow-forward' : 'arrow-down'}
-                    size={17}
-                    color="#FFFFFF"
-                  />
-                </LinearGradient>
-              </Pressable>
-            </View>
           </View>
         </View>
       </Modal>
@@ -534,34 +409,5 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
-  },
-  termsScroll: {
-    maxHeight: 380,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  termsScrollContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  termBlock: {
-    paddingVertical: 14,
-    gap: 6,
-  },
-  termTitle: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 14.5,
-  },
-  termDivider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  termsFooter: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-  },
-  policyBody: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13.5,
-    lineHeight: 20,
   },
 });

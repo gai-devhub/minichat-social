@@ -5,7 +5,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Modal, Platform, Pressable, ScrollView, StyleSheet, View, Alert, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
 import { Conversation, useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
@@ -180,7 +179,6 @@ export function GroupProfileModal({
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <CurvedCardBackground borderRadius={compact ? 18 : 24} />
               <View style={styles.heroRow}>
                 {conversation && (
                   <View style={{ marginRight: compact ? 12 : 16 }}>

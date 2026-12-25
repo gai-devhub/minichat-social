@@ -1,14 +1,97 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { useSegments } from 'expo-router';
+import React, { useMemo, useSyncExternalStore } from 'react';
+import { Dimensions, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors } from '@/hooks/useColors';
 
+let _bottomClipDisabled = false;
+const _bottomClipListeners = new Set<() => void>();
+
+export function setBottomOverlayClipDisabled(disabled: boolean) {
+  if (_bottomClipDisabled === disabled) return;
+  _bottomClipDisabled = disabled;
+  _bottomClipListeners.forEach((fn) => fn());
+}
+
+function subscribeBottomClip(listener: () => void) {
+  _bottomClipListeners.add(listener);
+  return () => {
+    _bottomClipListeners.delete(listener);
+  };
+}
+
+function getBottomClipDisabled() {
+  return _bottomClipDisabled;
+}
+
+/**
+ * Returns the clip style that keeps global background effects (doodles &
+ * occasional animations) strictly inside the curved page area, never
+ * drawing over solid bottom navigation bars or chat composer trays.
+ */
+export function useBottomOverlayClip(): ViewStyle | null {
+  const colors = useColors();
+  const segments = useSegments();
+  const insets = useSafeAreaInsets();
+  const bottomClipDisabled = useSyncExternalStore(
+    subscribeBottomClip,
+    getBottomClipDisabled,
+    getBottomClipDisabled,
+  );
+  const root = segments[0];
+
+  if (root === '(tabs)') {
+    return {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: colors.compactUi ? 74 : 82,
+      borderBottomLeftRadius: 24,
+      borderBottomRightRadius: 24,
+      overflow: 'hidden',
+    };
+  }
+
+  if (root === 'chat' || root === 'ai-chat') {
+    if (bottomClipDisabled) return null;
+    return {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: Math.max(insets.bottom, 14) + 68,
+      borderBottomLeftRadius: 24,
+      borderBottomRightRadius: 24,
+      overflow: 'hidden',
+    };
+  }
+
+  return null;
+}
+
 export const DOODLE_PRESET_DEFAULT = 'preset:doodle';
 export const DOODLE_PRESET_ACCENT = 'preset:doodle-accent';
+export const DOODLE_PRESET_SUNSET = 'preset:doodle-sunset';
+export const DOODLE_PRESET_OCEAN = 'preset:doodle-ocean';
+export const DOODLE_PRESET_FOREST = 'preset:doodle-forest';
+
+export const WALLPAPER_TINTS: Record<string, { lightBg: string; darkBg: string; glyph: string }> = {
+  [DOODLE_PRESET_SUNSET]: { lightBg: '#FDF3EE', darkBg: '#1C1210', glyph: '#E07A5F' },
+  [DOODLE_PRESET_OCEAN]: { lightBg: '#EEF5FB', darkBg: '#0E1722', glyph: '#3B82F6' },
+  [DOODLE_PRESET_FOREST]: { lightBg: '#EEF6F1', darkBg: '#0F1A14', glyph: '#10B981' },
+};
 
 export function isDoodlePreset(value?: string | null): boolean {
-  return value === DOODLE_PRESET_DEFAULT || value === DOODLE_PRESET_ACCENT;
+  return (
+    value === DOODLE_PRESET_DEFAULT ||
+    value === DOODLE_PRESET_ACCENT ||
+    value === DOODLE_PRESET_SUNSET ||
+    value === DOODLE_PRESET_OCEAN ||
+    value === DOODLE_PRESET_FOREST
+  );
 }
 
 type DoodleGlyphName = keyof typeof Ionicons.glyphMap;
@@ -55,7 +138,7 @@ interface ChatDoodleBackgroundProps {
 }
 
 /**
- * Pure-code Telegram / WhatsApp-style dense doodle wallpaper (zero raster images).
+ * Pure-code dense doodle wallpaper (zero raster images).
  * Uses the exact same flat absolute-positioned View pattern as SeasonalAmbientOverlay
  * so it renders reliably on iOS Fabric, Android, and Web.
  */
@@ -86,10 +169,11 @@ export function ChatDoodleBackground({
         : 0.11);
 
   const items = useMemo(() => {
+    const screenH = Dimensions.get('screen').height;
     const w = Math.max(width, 390);
-    const h = Math.max(height, 844);
+    const h = Math.max(height, screenH, 960);
     const cols = Math.ceil(w / CELL_W) + 1;
-    const rows = Math.ceil(h / CELL_H) + 1;
+    const rows = Math.ceil(h / CELL_H) + 2;
     const result: Array<{
       key: string;
       icon: DoodleGlyphName;
@@ -189,6 +273,8 @@ export function ChatDoodleBackground({
  */
 export function GlobalDoodleBackground() {
   const colors = useColors();
+  const segments = useSegments();
+  const clipStyle = useBottomOverlayClip();
   const bg = colors.chatBackground;
 
   // Hide only if the user explicitly removed it ('none') or picked a custom photo URL
@@ -197,10 +283,61 @@ export function GlobalDoodleBackground() {
     return null;
   }
 
+  const root = segments[0];
+  const sub = segments[1];
+  if (
+    root === 'reels' ||
+    (root === 'settings' && (sub === 'chat-style' || sub === 'app-icon'))
+  ) {
+    return null;
+  }
+
+  const isDark = colors.scheme === 'dark';
+  const isAccent = bg === DOODLE_PRESET_ACCENT;
+
+  // Keep doodles crisp on auth & chat screens, and extra subtle/dim on main tabs, settings & profile
+  const isContentHeavyPage =
+    root === '(tabs)' ||
+    root === 'settings' ||
+    root === 'account' ||
+    root === 'calls' ||
+    root === 'notifications' ||
+    root === 'following' ||
+    root === 'followers';
+
+  const pageOpacity = isContentHeavyPage
+    ? isAccent
+      ? isDark
+        ? 0.055
+        : 0.05
+      : isDark
+        ? 0.048
+        : 0.042
+    : isAccent
+      ? isDark
+        ? 0.11
+        : 0.09
+      : isDark
+        ? 0.095
+        : 0.08;
+
+  if (clipStyle) {
+    return (
+      <View pointerEvents="none" style={clipStyle}>
+        <ChatDoodleBackground
+          transparent
+          opacity={pageOpacity}
+          variant={isAccent ? 'accent' : 'default'}
+        />
+      </View>
+    );
+  }
+
   return (
     <ChatDoodleBackground
       transparent
-      variant={bg === DOODLE_PRESET_ACCENT ? 'accent' : 'default'}
+      opacity={pageOpacity}
+      variant={isAccent ? 'accent' : 'default'}
     />
   );
 }

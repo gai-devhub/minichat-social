@@ -184,7 +184,7 @@ export default function OtpVerifyScreen() {
             </Text>
           </Text>
 
-          {/* WhatsApp-style 3 + 3 OTP Boxes */}
+          {/* 3 + 3 OTP Boxes */}
           <View style={styles.otpGroupRow}>
             <View style={styles.otpHalf}>
               {[0, 1, 2].map((idx) => (

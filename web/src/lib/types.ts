@@ -9,6 +9,7 @@ export interface User {
   timezone?: string | null;
   bio?: string | null;
   website?: string | null;
+  interests?: string[] | null;
   is_online?: boolean;
   availability_status?: string | null;
   last_seen_at?: string | null;
@@ -36,7 +37,9 @@ export interface PublicProfile {
   location?: string | null;
   bio?: string | null;
   website?: string | null;
+  interests?: string[] | null;
   is_online: boolean;
+  availability_status?: string | null;
   last_seen_at?: string | null;
   people_connected_count?: number;
   qr_code?: string | null;

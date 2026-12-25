@@ -121,7 +121,7 @@ export const AppVideo = forwardRef<any, AppVideoProps>(function AppVideo(
     },
     generateThumbnailAsync: async (time = 0.1) => {
       if (!player?.generateThumbnailsAsync) return null;
-      const thumbnails = await player.generateThumbnailsAsync(time);
+      const thumbnails = await player.generateThumbnailsAsync([time]);
       return thumbnails?.[0] ?? null;
     },
     setIsMutedAsync: async (m: boolean) => {

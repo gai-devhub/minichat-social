@@ -22,7 +22,7 @@ export default function SocialTabLayout() {
   }
 
   if (!isAuthenticated) {
-    return <Redirect href="/auth/login" />;
+    return <Redirect href="/auth/welcome" />;
   }
 
   const totalUnread = conversations.reduce(
@@ -85,7 +85,7 @@ export default function SocialTabLayout() {
           }}
         />
         <Tabs.Screen
-          name="status"
+          name="stories"
           options={{
             title: 'Stories',
             tabBarIcon: ({ color, size, focused }) => (

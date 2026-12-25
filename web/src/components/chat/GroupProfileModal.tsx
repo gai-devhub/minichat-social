@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, Loader2, Plus, Trash2, Users } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
-import { CurvedCardBackground } from '../common/CurvedCardBackground';
 import { useToast } from '../common/Toast';
 import { useAuth } from '../../lib/context';
 import type { Conversation, DirectoryEmployee } from '../../lib/types';
@@ -98,7 +97,6 @@ export function GroupProfileModal({
       <aside className="profile-drawer">
         <div className="profile-drawer__body">
           <div className="profile-modal__hero">
-            <CurvedCardBackground borderRadius={18} />
             <div className="profile-modal__hero-inner">
               <Avatar name={conversation.name} src={conversation.avatar_url} size="xl" />
               <div className="profile-modal__hero-text">

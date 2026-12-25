@@ -1,12 +1,34 @@
-from typing import Any, List, Optional
+import re
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, database, models, schemas
 
 router = APIRouter(prefix="/api/contacts", tags=["Contacts & Social Graph"])
+
+
+def _normalize_phone_digits(value: Optional[str]) -> str:
+    return re.sub(r"\D+", "", value or "")
+
+
+def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
+    da = _normalize_phone_digits(a)
+    db_digits = _normalize_phone_digits(b)
+    if len(da) < 7 or len(db_digits) < 7:
+        return False
+    if da == db_digits:
+        return True
+    if len(da) >= 9 and len(db_digits) >= 9 and da[-9:] == db_digits[-9:]:
+        return True
+    return False
+
+
+class PhoneMatchRequest(BaseModel):
+    phones: List[str] = []
 
 
 def _serialize_public_profile(
@@ -40,10 +62,15 @@ def _serialize_public_profile(
         username=target.username,
         full_name=target.full_name,
         avatar_url=target.avatar_url if show_avatar else None,
+        cover_url=target.cover_url if show_avatar else None,
         location=target.location,
         bio=target.bio if show_bio else None,
         website=target.website if show_bio else None,
+        education=target.education if show_bio else [],
+        social_links=target.social_links if show_bio else [],
+        interests=target.interests if show_bio else [],
         is_online=bool(target.is_online) if show_last_seen else False,
+        availability_status=target.availability_status if show_last_seen else None,
         last_seen_at=target.last_seen_at if show_last_seen else None,
         people_connected_count=target.people_connected_count or 0,
         qr_code=target.qr_code,
@@ -108,6 +135,16 @@ def add_contact(
     elif payload.phone:
         clean_phone = payload.phone.strip()
         target = db.query(models.UserAccount).filter(models.UserAccount.phone == clean_phone).first()
+        if not target and len(_normalize_phone_digits(clean_phone)) >= 7:
+            candidates = (
+                db.query(models.UserAccount)
+                .filter(models.UserAccount.phone.isnot(None))
+                .all()
+            )
+            for candidate in candidates:
+                if _phones_match(candidate.phone, clean_phone):
+                    target = candidate
+                    break
     elif payload.qr_code:
         target = db.query(models.UserAccount).filter(models.UserAccount.qr_code == payload.qr_code.strip()).first()
     else:
@@ -251,6 +288,57 @@ def discover_people(
         _serialize_public_profile(u, current_user.id, contact_ids, blocked_by_me)
         for u in users
     ]
+
+
+@router.post("/match-phones")
+def match_phone_contacts(
+    payload: PhoneMatchRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+) -> Dict[str, Any]:
+    """Match a list of device phone numbers against MiniChat accounts (normalized digits)."""
+    normalized_inputs = [
+        digits
+        for raw in (payload.phones or [])[:500]
+        if len(digits := _normalize_phone_digits(raw)) >= 7
+    ]
+    if not normalized_inputs:
+        return {"matches": {}}
+
+    blocked_me = {
+        row.user_id
+        for row in db.query(models.BlockedUser.user_id).filter_by(blocked_user_id=current_user.id).all()
+    }
+    blocked_by_me = {
+        row.blocked_user_id
+        for row in db.query(models.BlockedUser.blocked_user_id).filter_by(user_id=current_user.id).all()
+    }
+    contact_ids = {
+        row.contact_user_id
+        for row in db.query(models.Contact.contact_user_id).filter_by(user_id=current_user.id).all()
+    }
+
+    candidates = (
+        db.query(models.UserAccount)
+        .filter(
+            models.UserAccount.id != current_user.id,
+            models.UserAccount.phone.isnot(None),
+        )
+        .all()
+    )
+
+    matches: Dict[str, Any] = {}
+    for digits in set(normalized_inputs):
+        for candidate in candidates:
+            if candidate.id in blocked_me:
+                continue
+            if _phones_match(candidate.phone, digits):
+                matches[digits] = _serialize_public_profile(
+                    candidate, current_user.id, contact_ids, blocked_by_me
+                ).model_dump()
+                break
+
+    return {"matches": matches}
 
 
 @router.get("/blocked", response_model=List[schemas.PublicProfileOut])

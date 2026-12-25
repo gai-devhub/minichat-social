@@ -351,8 +351,8 @@ export default function ChatBackupScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Top Last Backup Summary Card (WhatsApp style) */}
-      <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {/* Flat Top Last Backup Summary (No Card) */}
+      <View style={[styles.summaryCard, { borderBottomColor: colors.border }]}>
         <View style={styles.summaryTopRow}>
           <View style={[styles.cloudCircle, { backgroundColor: colors.primary + '16' }]}>
             <Ionicons name="cloud-done-outline" size={28} color={colors.primary} />
@@ -433,14 +433,14 @@ export default function ChatBackupScreen() {
         <Pressable
           onPress={handleRestoreFromCloud}
           disabled={restoring}
-          style={[styles.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+          style={({ pressed }) => [styles.secondaryBtn, { opacity: pressed || restoring ? 0.65 : 1 }]}
         >
           {restoring ? (
             <ActivityIndicator color={colors.primary} size="small" />
           ) : (
             <Ionicons name="cloud-download-outline" size={18} color={colors.primary} />
           )}
-          <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>
+          <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
             {restoring ? 'Restoring backup...' : 'Restore from iCloud / Google Drive'}
           </Text>
         </Pressable>
@@ -449,7 +449,7 @@ export default function ChatBackupScreen() {
       {/* End-to-End Encrypted Backup Section */}
       <View style={styles.sectionWrap}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>END-TO-END ENCRYPTION</Text>
-        <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <Pressable onPress={openE2eSettings} style={[styles.row, { borderBottomWidth: 0 }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 10 }]}>
               <Ionicons
@@ -481,7 +481,7 @@ export default function ChatBackupScreen() {
       {/* Cloud Storage Settings */}
       <View style={styles.sectionWrap}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>CLOUD STORAGE</Text>
-        <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <Pressable
             onPress={() => setProviderModalOpen(true)}
             style={[styles.row, { borderBottomColor: colors.border }]}
@@ -535,7 +535,7 @@ export default function ChatBackupScreen() {
       {/* Media Toggles */}
       <View style={styles.sectionWrap}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>BACKUP MEDIA</Text>
-        <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <View style={[styles.row, { borderBottomColor: colors.border }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
               <Ionicons name="images-outline" size={20} color={colors.primary} />
@@ -1040,11 +1040,12 @@ export default function ChatBackupScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 16, gap: 20 },
+  content: { paddingTop: 6, gap: 22 },
   summaryCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 14,
   },
   summaryTopRow: {
@@ -1118,13 +1119,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   secondaryBtn: {
-    height: 46,
-    borderRadius: 999,
-    borderWidth: 1,
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
   },
   secondaryBtnText: {
     fontFamily: 'Inter_600SemiBold',
@@ -1135,18 +1134,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     fontSize: 11.5,
     letterSpacing: 1,
-    paddingHorizontal: 6,
+    paddingHorizontal: 20,
   },
   listCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -1265,10 +1263,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dialogInput: {
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 44,
+    borderBottomWidth: 1.5,
+    paddingHorizontal: 2,
+    backgroundColor: 'transparent',
     fontFamily: 'Inter_400Regular',
     fontSize: 14.5,
   },

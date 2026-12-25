@@ -39,17 +39,17 @@ export default function SettingsLayout() {
       }}
     >
       <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
+      <Stack.Screen name="chat-style" options={{ title: 'Chat Style' }} />
+      <Stack.Screen name="app-icon" options={{ title: 'App Icon' }} />
       <Stack.Screen name="language" options={{ title: 'Language' }} />
       <Stack.Screen name="linked-devices" options={{ title: 'Linked Devices' }} />
       <Stack.Screen name="scan-qr" options={{ title: 'Link New Device' }} />
       <Stack.Screen name="change-password" options={{ title: 'Change Password' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-      <Stack.Screen name="phone-number" options={{ title: 'Phone Number' }} />
-      <Stack.Screen name="availability" options={{ title: 'Availability' }} />
       <Stack.Screen name="privacy-settings" options={{ title: 'Privacy Settings' }} />
       <Stack.Screen name="data-settings" options={{ title: 'Data and Storage' }} />
       <Stack.Screen name="chat-backup" options={{ title: 'Chat Backup' }} />
-      <Stack.Screen name="status-settings" options={{ title: 'Status Settings' }} />
+      <Stack.Screen name="story-settings" options={{ title: 'Story Settings' }} />
       <Stack.Screen name="connected-accounts" options={{ title: 'Connected Accounts' }} />
       <Stack.Screen name="active-sessions" options={{ title: 'Active Sessions' }} />
       <Stack.Screen name="two-factor" options={{ title: 'Two-Factor Authentication' }} />

@@ -111,9 +111,24 @@ export function StoryCommentsModal({
             },
           ]}
         >
-          <View style={[styles.commentsHeader, { marginBottom: compact ? 10 : 16 }]}>
+          {/* Drag Handle Pill */}
+          <View style={{ alignItems: 'center', paddingBottom: compact ? 6 : 10 }}>
+            <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+          </View>
+
+          <View
+            style={[
+              styles.commentsHeader,
+              {
+                marginBottom: compact ? 10 : 14,
+                paddingBottom: compact ? 8 : 12,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.border,
+              },
+            ]}
+          >
             <Text style={[styles.commentsTitle, { color: colors.foreground, fontSize: compact ? 14.5 : 16 }]}>
-              Comments ({comments?.length || 0})
+              Comments · {comments?.length || 0}
             </Text>
             <ModalCloseButton
               onPress={() => {
@@ -255,7 +270,18 @@ export function StoryCommentsModal({
           )}
 
           {/* Add Comment Input Bar - Disabled Notice or Active Input */}
-          <View style={[styles.commentInputContainer, { gap: compact ? 8 : 10, marginTop: compact ? 8 : 10 }]}>
+          <View
+            style={[
+              styles.commentInputContainer,
+              {
+                gap: compact ? 8 : 10,
+                marginTop: compact ? 6 : 8,
+                paddingTop: compact ? 10 : 12,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.border,
+              },
+            ]}
+          >
             {disabled ? (
               <View
                 style={[
@@ -265,14 +291,14 @@ export function StoryCommentsModal({
                     borderColor: colors.border,
                     justifyContent: 'center',
                     alignItems: 'center',
-                    height: compact ? 36 : 44,
-                    borderRadius: compact ? 18 : 22,
-                    paddingVertical: compact ? 6 : 12,
+                    height: compact ? 42 : 50,
+                    borderRadius: compact ? 21 : 25,
+                    paddingVertical: compact ? 8 : 12,
                   },
                 ]}
               >
-                <Text style={{ color: colors.mutedForeground, fontSize: compact ? 12 : 13, fontStyle: 'italic' }}>
-                  Comments are disabled for this status story
+                <Text style={{ color: colors.mutedForeground, fontSize: compact ? 12.5 : 13.5, fontStyle: 'italic' }}>
+                  Comments are disabled for this story
                 </Text>
               </View>
             ) : (
@@ -283,10 +309,10 @@ export function StoryCommentsModal({
                     {
                       backgroundColor: colors.card,
                       borderColor: colors.border,
-                      height: compact ? 36 : 44,
-                      borderRadius: compact ? 18 : 22,
-                      paddingLeft: compact ? 12 : 16,
-                      paddingRight: compact ? 6 : 8,
+                      height: compact ? 42 : 50,
+                      borderRadius: compact ? 21 : 25,
+                      paddingLeft: compact ? 14 : 18,
+                      paddingRight: compact ? 8 : 10,
                     },
                   ]}
                 >
@@ -303,8 +329,8 @@ export function StoryCommentsModal({
                       styles.commentTextInput,
                       {
                         color: colors.foreground,
-                        fontSize: compact ? 12.5 : 13.5,
-                        lineHeight: compact ? 16 : 18,
+                        fontSize: compact ? 13 : 14.5,
+                        lineHeight: compact ? 18 : 20,
                       },
                       Platform.OS === 'web' && ({ outlineStyle: 'none', outlineWidth: 0 } as any),
                     ]}
@@ -325,16 +351,16 @@ export function StoryCommentsModal({
                     }}
                     style={({ pressed }) => [
                       styles.emojiInsideBtn,
-                      { height: compact ? 28 : 32, opacity: pressed ? 0.6 : 1 },
+                      { height: compact ? 32 : 36, opacity: pressed ? 0.6 : 1 },
                     ]}
                     hitSlop={6}
                   >
                     {commentEmojiVisible ? (
-                      <KeyboardGlyphIcon size={compact ? 17 : 19} color={colors.primary} />
+                      <KeyboardGlyphIcon size={compact ? 18 : 20} color={colors.primary} />
                     ) : (
                       <Ionicons
                         name="happy-outline"
-                        size={compact ? 17 : 19}
+                        size={compact ? 18 : 20}
                         color={colors.mutedForeground}
                       />
                     )}
@@ -347,9 +373,9 @@ export function StoryCommentsModal({
                   style={({ pressed }) => [
                     styles.outsideSendBtn,
                     {
-                      width: compact ? 36 : 44,
-                      height: compact ? 36 : 44,
-                      borderRadius: compact ? 18 : 22,
+                      width: compact ? 42 : 50,
+                      height: compact ? 42 : 50,
+                      borderRadius: compact ? 21 : 25,
                       opacity: !newCommentInput.trim() ? 0.45 : pressed ? 0.7 : 1,
                     },
                   ]}
@@ -358,7 +384,7 @@ export function StoryCommentsModal({
                 >
                   <Ionicons
                     name={newCommentInput.trim() ? 'send' : 'paper-plane-outline'}
-                    size={compact ? 18 : 21}
+                    size={compact ? 19 : 22}
                     color={newCommentInput.trim() ? colors.primary : colors.mutedForeground}
                   />
                 </Pressable>

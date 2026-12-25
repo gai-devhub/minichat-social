@@ -59,6 +59,43 @@ const COMPACT_BUBBLES_STORAGE_KEY = '@mini-chat/compact-bubbles';
 const COMPACT_UI_STORAGE_KEY = '@mini-chat/compact-ui';
 const SYSTEM_PREFS_STORAGE_KEY = '@mini-chat/system-prefs';
 
+export type ChatTickStyle =
+  | 'classic'
+  | 'accent_double'
+  | 'circle_check'
+  | 'dots'
+  | 'eye'
+  | 'text'
+  | 'emerald'
+  | 'gold'
+  | 'violet'
+  | 'double_circle'
+  | 'square_check'
+  | 'shield'
+  | 'heart'
+  | 'star'
+  | 'sparkle'
+  | 'bolt'
+  | 'flame'
+  | 'paper_plane'
+  | 'lock'
+  | 'ribbon'
+  | 'bars'
+  | 'pill'
+  | 'seen_text'
+  | 'minimal_dot';
+
+export type ChatBubbleStyle =
+  | 'line'
+  | 'bubble'
+  | 'outlined'
+  | 'gradient'
+  | 'glass'
+  | 'minimal'
+  | 'leaf'
+  | 'neo'
+  | 'elevated';
+
 export interface MobileSystemPrefs {
   reduceMotion: boolean;
   autoPlayMedia: boolean;
@@ -73,6 +110,11 @@ export interface MobileSystemPrefs {
   streakReminders: boolean;
   keepChatsArchived: boolean;
   defaultViewLimit: 0 | 1 | 2;
+  chatTickStyle: ChatTickStyle;
+  chatBubbleStyle: ChatBubbleStyle;
+  chatBubbleRadius: number;
+  chatFontSize: number;
+  wallpaperDim: boolean;
 }
 
 const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
@@ -89,6 +131,11 @@ const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   streakReminders: true,
   keepChatsArchived: false,
   defaultViewLimit: 0,
+  chatTickStyle: 'classic',
+  chatBubbleStyle: 'line',
+  chatBubbleRadius: 16,
+  chatFontSize: 15,
+  wallpaperDim: false,
 };
 
 type FontOverride = { preserveFont?: boolean };

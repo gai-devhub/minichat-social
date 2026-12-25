@@ -230,6 +230,8 @@ export default function PrivacySettingsScreen() {
               </>
             )}
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+            <Row label="Change Password" colors={colors} icon="key-outline" onPress={() => router.push('/settings/change-password' as any)} />
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <Row label="Two-Step Verification" value={twoStepEnabled ? 'On' : 'Off'} colors={colors} icon="shield-checkmark-outline" hideChevron onPress={() => router.push('/settings/two-factor' as any)} />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <Row

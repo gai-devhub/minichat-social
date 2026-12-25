@@ -12,9 +12,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } from '@/context/chat-context';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
 import { BackButton } from '@/components/BackButton';
-import { isDoodlePreset } from '@/components/ChatDoodleBackground';
+import { isDoodlePreset, setBottomOverlayClipDisabled } from '@/components/ChatDoodleBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
@@ -27,10 +26,17 @@ import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment } from '
 import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
 import { LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
 import { ViewOnceBubble } from '@/components/chat/ViewOnceBubble';
+import { MessageTick } from '@/components/chat/MessageTick';
 import { encodeEphemeralText, parseEphemeralText, type EphemeralViewLimit } from '@/utils/chatEnhancements';
 import { ChatMediaTile, getMediaMosaicRows } from '@/components/chat/ChatMediaTile';
+import {
+  getMediaTailCorner,
+  PointyMediaTail,
+  StyledBubbleFrame,
+  StyledMessageBubble,
+} from '@/components/chat/StyledMessageBubble';
 import { styles } from '@/components/chat/chat-thread-styles';
-import { StoryViewerModal, StatusStory } from '@/components/status';
+import { StoryViewerModal, StatusStory } from '@/components/stories';
 import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
 import { useCall } from '@/context/call-context';
 import { useAuth } from '@/context/auth-context';
@@ -39,6 +45,8 @@ import { useChatTyping } from '@/hooks/chat/useChatTyping';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { isImagePreloaded, markImageLoaded, preloadImages, preloadVideo } from '@/services/mediaPreload';
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
 import {
   DEFAULT_MEDIA_BEHAVIOR_SETTINGS,
   fetchMediaBehaviorSettings,
@@ -230,18 +238,8 @@ function QuotedReplyPreview({
   mediaLoadingPolicy: MediaLoadingPolicy;
 }) {
   const colors = useColors();
-  const { user } = useAuth();
   const rawName = replyTo.senderName?.trim() || '';
-  const myName = user?.fullName?.trim() || '';
-  const myHandle = user?.username ? user.username.replace(/^@/, '').toLowerCase() : '';
-
-  const isMine =
-    (myName && rawName.toLowerCase() === myName.toLowerCase()) ||
-    (myHandle && rawName.replace(/^@/, '').toLowerCase() === myHandle) ||
-    rawName === 'You' ||
-    replyTo.sender === 'me';
-
-  const displaySender = isMine ? 'You' : (rawName || 'Contact');
+  const displaySender = rawName || 'Contact';
   const labelText = getReplyPreviewLabel(replyTo);
   const isAudio = replyTo.mediaType === 'audio' || /\.(mp3|m4a|wav|aac|ogg)(\?.*)?$/i.test(replyTo.mediaUrl || '');
   const isVideo = !isAudio && (replyTo.mediaType === 'video' || (Boolean(replyTo.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(replyTo.mediaUrl!)));
@@ -335,6 +333,33 @@ type MediaLoadingPolicy = {
   autoplayGifs: boolean;
 };
 
+function getMediaCornerRadii(bubbleStyle: string, mine: boolean) {
+  const r = bubbleStyle === 'neo' ? 10 : bubbleStyle === 'elevated' ? 12 : 16;
+  if (bubbleStyle === 'line') {
+    return {
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
+      borderBottomLeftRadius: 16,
+      borderBottomRightRadius: 16,
+    };
+  }
+  const tailCornerR = Math.min(r, 12);
+  if (bubbleStyle === 'leaf') {
+    return {
+      borderTopLeftRadius: mine ? r : tailCornerR,
+      borderTopRightRadius: mine ? tailCornerR : r,
+      borderBottomLeftRadius: r,
+      borderBottomRightRadius: r,
+    };
+  }
+  return {
+    borderTopLeftRadius: r,
+    borderTopRightRadius: r,
+    borderBottomLeftRadius: mine ? r : tailCornerR,
+    borderBottomRightRadius: mine ? tailCornerR : r,
+  };
+}
+
 function MediaGridBubble({
   messages,
   mine,
@@ -355,9 +380,14 @@ function MediaGridBubble({
   onPressMedia?: (message: Message, resolvedUri: string, groupMessages?: Message[], itemIndex?: number) => void;
 }) {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const chatBubbleStyle = systemPrefs.chatBubbleStyle ?? 'line';
+  const chatTickStyle = systemPrefs.chatTickStyle ?? 'classic';
+  const isLightTextBubble =
+    mine && (chatBubbleStyle === 'bubble' || chatBubbleStyle === 'gradient' || chatBubbleStyle === 'leaf' || chatBubbleStyle === 'neo');
   const count = messages.length;
   const GRID_WIDTH = 264;
-  const GAP = 3;
+  const GAP = 2;
   const rowSizes = getMediaMosaicRows(count);
   const visibleCount = Math.min(count, 9);
   const extraCount = count > 9 ? count - 9 : 0;
@@ -380,74 +410,183 @@ function MediaGridBubble({
     return 104;
   };
 
-  return (
-    <View style={[styles.textMessageContainer, mine ? styles.textMessageContainerMine : styles.textMessageContainerThem]}>
-      {!mine && <View style={[styles.indicatorLine, { backgroundColor: colors.foreground }]} />}
-      <View style={[styles.mediaContainer, mine && { alignItems: 'flex-end' }]}>
-        {/* Mosaic Grid Collage */}
-        <View
-          style={{
-            width: GRID_WIDTH,
-            borderRadius: 16,
-            overflow: 'hidden',
-            gap: GAP,
-            backgroundColor: 'transparent',
-          }}
-        >
-          {rows.map((row, rowIdx) => {
-            const tileWidth = (GRID_WIDTH - GAP * (row.length - 1)) / row.length;
-            const tileHeight = getRowHeight(row.length, rows.length);
-            return (
-              <View key={`row_${rowIdx}`} style={{ flexDirection: 'row', gap: GAP }}>
-                {row.map(({ msg, index }) => {
-                  const rawMediaUri = msg.mediaUrl || '';
-                  const resolvedUri = normalizeServerMediaUrl(rawMediaUri) || (
-                    msg.sender === 'me' && /^(file|content|ph|blob):/i.test(rawMediaUri)
-                      ? rawMediaUri
-                      : undefined
-                  );
-                  const isVideo =
-                    msg.mediaType !== 'audio' &&
-                    (msg.mediaType === 'video' ||
-                      (Boolean(msg.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(msg.mediaUrl!)));
-                  const canAutoDownload =
-                    autoDownloadMedia && (isVideo ? mediaLoadingPolicy.videos : mediaLoadingPolicy.photos);
-                  const isLastVisible = index === visibleCount - 1;
+  const renderTile = (msg: Message, index: number, width: number, height: number, compact = false) => {
+    const rawMediaUri = msg.mediaUrl || '';
+    const resolvedUri = normalizeServerMediaUrl(rawMediaUri) || (
+      msg.sender === 'me' && /^(file|content|ph|blob):/i.test(rawMediaUri)
+        ? rawMediaUri
+        : undefined
+    );
+    const isVideo =
+      msg.mediaType !== 'audio' &&
+      (msg.mediaType === 'video' ||
+        (Boolean(msg.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(msg.mediaUrl!)));
+    const canAutoDownload =
+      autoDownloadMedia && (isVideo ? mediaLoadingPolicy.videos : mediaLoadingPolicy.photos);
+    const isLastVisible = index === visibleCount - 1;
 
-                  return (
-                    <ChatMediaTile
-                      key={msg.id}
-                      uri={resolvedUri}
-                      isVideo={isVideo}
-                      autoDownload={canAutoDownload}
-                      autoplayGifs={mediaLoadingPolicy.autoplayGifs}
-                      width={tileWidth}
-                      height={tileHeight}
-                      compact={row.length >= 3}
-                      moreCount={isLastVisible && extraCount > 0 ? extraCount : undefined}
-                      timestampOverlay={
-                        isLastVisible && !hasCaption
-                          ? {
-                              text: formatMessageTime(createdAt),
-                              mine,
-                              status,
-                            }
-                          : undefined
-                      }
-                      style={{ borderRadius: 6 }}
-                      onOpen={() => resolvedUri && onPressMedia?.(msg, resolvedUri, messages, index)}
-                    />
-                  );
-                })}
-              </View>
-            );
-          })}
+    return (
+      <ChatMediaTile
+        key={msg.id}
+        uri={resolvedUri}
+        isVideo={isVideo}
+        autoDownload={canAutoDownload}
+        autoplayGifs={mediaLoadingPolicy.autoplayGifs}
+        width={width}
+        height={height}
+        compact={compact}
+        moreCount={isLastVisible && extraCount > 0 ? extraCount : undefined}
+        timestampOverlay={
+          isLastVisible && !hasCaption
+            ? {
+                text: formatMessageTime(createdAt),
+                mine,
+                status,
+              }
+            : undefined
+        }
+        style={{ borderRadius: 0 }}
+        onOpen={() => resolvedUri && onPressMedia?.(msg, resolvedUri, messages, index)}
+      />
+    );
+  };
+
+  const mediaCorners = getMediaCornerRadii(chatBubbleStyle, mine);
+
+  const mosaicNode = (
+    <View
+      style={[
+        {
+          width: GRID_WIDTH,
+          overflow: 'hidden',
+          gap: GAP,
+          backgroundColor: 'transparent',
+        },
+        hasCaption && chatBubbleStyle !== 'line'
+          ? { borderRadius: 13 }
+          : mediaCorners,
+      ]}
+    >
+      {count === 3 ? (
+        <View style={{ flexDirection: 'row', gap: GAP }}>
+          {renderTile(messages[0], 0, Math.round((GRID_WIDTH - GAP) * 0.62), 268)}
+          <View style={{ gap: GAP }}>
+            {renderTile(messages[1], 1, GRID_WIDTH - GAP - Math.round((GRID_WIDTH - GAP) * 0.62), 133)}
+            {renderTile(messages[2], 2, GRID_WIDTH - GAP - Math.round((GRID_WIDTH - GAP) * 0.62), 133)}
+          </View>
         </View>
+      ) : (
+        rows.map((row, rowIdx) => {
+          const tileWidth = (GRID_WIDTH - GAP * (row.length - 1)) / row.length;
+          const tileHeight = getRowHeight(row.length, rows.length);
+          return (
+            <View key={`row_${rowIdx}`} style={{ flexDirection: 'row', gap: GAP }}>
+              {row.map(({ msg, index }) => renderTile(msg, index, tileWidth, tileHeight, row.length >= 3))}
+            </View>
+          );
+        })
+      )}
+    </View>
+  );
+
+  // No card behind pure image/video albums — the corner image itself draws the pointy tail
+  if (!hasCaption && chatBubbleStyle !== 'line') {
+    const tailCorner = getMediaTailCorner(chatBubbleStyle, mine);
+    const isRightTail = tailCorner === 'bottom-right' || tailCorner === 'top-right';
+    const isBottomTail = tailCorner === 'bottom-right' || tailCorner === 'bottom-left';
+
+    // Pick the tile that sits at the tail corner so its exact photo pixels fill the pointy tail
+    let cornerTileMsg: Message | undefined;
+    let cornerTileW = GRID_WIDTH;
+    let cornerTileH = 168;
+    if (count === 3) {
+      if (isRightTail) {
+        cornerTileMsg = isBottomTail ? messages[2] : messages[1];
+        cornerTileW = GRID_WIDTH - GAP - Math.round((GRID_WIDTH - GAP) * 0.62);
+        cornerTileH = 133;
+      } else {
+        cornerTileMsg = messages[0];
+        cornerTileW = Math.round((GRID_WIDTH - GAP) * 0.62);
+        cornerTileH = 268;
+      }
+    } else if (rows.length > 0) {
+      const targetRow = isBottomTail ? rows[rows.length - 1] : rows[0];
+      const targetEntry = isRightTail ? targetRow[targetRow.length - 1] : targetRow[0];
+      cornerTileMsg = targetEntry?.msg;
+      cornerTileW = (GRID_WIDTH - GAP * (targetRow.length - 1)) / targetRow.length;
+      cornerTileH = getRowHeight(targetRow.length, rows.length);
+    }
+
+    const cornerIsVideo =
+      cornerTileMsg &&
+      cornerTileMsg.mediaType !== 'audio' &&
+      (cornerTileMsg.mediaType === 'video' ||
+        (Boolean(cornerTileMsg.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(cornerTileMsg.mediaUrl!)));
+    const cornerRawUri = cornerTileMsg?.mediaUrl || '';
+    const cornerImageUri = !cornerIsVideo
+      ? (normalizeServerMediaUrl(cornerRawUri) ||
+          (cornerTileMsg?.sender === 'me' && /^(file|content|ph|blob):/i.test(cornerRawUri) ? cornerRawUri : undefined))
+      : undefined;
+
+    const videoTailFallback = mine ? activeColor : (colors.scheme === 'dark' ? '#232A34' : '#FFFFFF');
+
+    return (
+      <View
+        style={{
+          paddingRight: isRightTail ? 7 : 0,
+          paddingLeft: !isRightTail && tailCorner ? 7 : 0,
+        }}
+      >
+        <View style={{ position: 'relative' }}>
+          <PointyMediaTail
+            corner={tailCorner}
+            tileWidth={cornerTileW}
+            tileHeight={cornerTileH}
+            imageUri={cornerImageUri}
+            fallbackColor={videoTailFallback}
+            radius={chatBubbleStyle === 'neo' ? 10 : chatBubbleStyle === 'elevated' ? 12 : 16}
+          />
+          {mosaicNode}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <StyledBubbleFrame
+      bubbleStyle={chatBubbleStyle}
+      mine={mine}
+      accentColor={activeColor}
+      padding={chatBubbleStyle === 'line' ? 0 : 3}
+    >
+      <View style={{ width: GRID_WIDTH }}>
+        {mosaicNode}
 
         {/* Combined Captions if any */}
         {hasCaption && (
-          <View style={[styles.textContentWrap, mine && { alignItems: 'flex-end' }, { marginTop: 4 }]}>
-            <Text {...({ preserveFont: true } as any)} style={[styles.bubbleTextClean, { color: colors.foreground, textAlign: mine ? 'right' : 'left', fontFamily: colors.chatFontFamily }]}>
+          <View
+            style={[
+              styles.textContentWrap,
+              mine && chatBubbleStyle === 'line' && { alignItems: 'flex-end' },
+              {
+                marginTop: 5,
+                paddingHorizontal: chatBubbleStyle === 'line' ? 0 : 8,
+                paddingBottom: chatBubbleStyle === 'line' ? 0 : 2,
+                width: GRID_WIDTH,
+              },
+            ]}
+          >
+            <Text
+              {...({ preserveFont: true } as any)}
+              style={[
+                styles.bubbleTextClean,
+                {
+                  color: isLightTextBubble ? '#FFFFFF' : colors.foreground,
+                  textAlign: chatBubbleStyle === 'line' && mine ? 'right' : 'left',
+                  fontFamily: colors.chatFontFamily,
+                },
+              ]}
+            >
               {combinedCaptions}
             </Text>
           </View>
@@ -455,22 +594,34 @@ function MediaGridBubble({
 
         {/* Timestamp and Read Status below when caption is present */}
         {hasCaption && (
-          <View style={[styles.bubbleMetaClean, mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
-            <Text style={[styles.bubbleTimeClean, { color: colors.mutedForeground }]}>
+          <View
+            style={[
+              styles.bubbleMetaClean,
+              mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' },
+              chatBubbleStyle !== 'line' && { paddingHorizontal: 8, paddingBottom: 4 },
+            ]}
+          >
+            <Text
+              style={[
+                styles.bubbleTimeClean,
+                { color: isLightTextBubble ? 'rgba(255,255,255,0.82)' : colors.mutedForeground },
+              ]}
+            >
               {formatMessageTime(createdAt)}
             </Text>
             {mine && (
-              <Ionicons
-                name={status === 'blocked' ? 'ban' : status === 'read' ? 'checkmark-done' : 'checkmark'}
+              <MessageTick
+                status={status}
+                tickStyle={chatTickStyle}
+                accentColor={isLightTextBubble ? '#FFFFFF' : activeColor}
+                mutedColor={isLightTextBubble ? 'rgba(255,255,255,0.82)' : colors.mutedForeground}
                 size={13}
-                color={activeColor}
               />
             )}
           </View>
         )}
       </View>
-      {mine && <View style={[styles.indicatorLine, { backgroundColor: activeColor }]} />}
-    </View>
+    </StyledBubbleFrame>
   );
 }
 
@@ -485,6 +636,7 @@ function Bubble({
   onPressQuotedReply,
   onPressMedia,
   onPressContact,
+  onQuickReply,
   autoDownloadMedia,
   mediaLoadingPolicy,
   compactActionLayout,
@@ -496,12 +648,17 @@ function Bubble({
   onPressQuotedReply?: (replyTo: NonNullable<Message['replyTo']>) => void;
   onPressMedia?: (message: Message, resolvedUri: string, groupMessages?: Message[], itemIndex?: number) => void;
   onPressContact?: (contact: SharedContact) => void;
+  onQuickReply?: (message: Message, replyText: string) => void | Promise<void>;
   autoDownloadMedia: boolean;
   mediaLoadingPolicy: MediaLoadingPolicy;
   compactActionLayout?: boolean;
   conversationIsTeam?: boolean;
 }) {
   const colors = useColors();
+  const { systemPrefs } = useThemePreference();
+  const chatBubbleStyle = systemPrefs.chatBubbleStyle ?? 'line';
+  const chatFontSize = systemPrefs.chatFontSize ?? 15;
+  const chatTickStyle = systemPrefs.chatTickStyle ?? 'classic';
   const activeColor = accentColor || colors.primary;
 
   if (item.type === 'media_group') {
@@ -589,22 +746,145 @@ function Bubble({
   }
 
   if (hasMedia) {
+    const parsedMediaEph = parseEphemeralText(message.text);
     const isAudio = message.mediaType === 'audio' || (Boolean(message.mediaUrl) && /\.(mp3|m4a|wav|aac|ogg)(\?.*)?$/i.test(message.mediaUrl!));
     const isVideo = !isAudio && (message.mediaType === 'video' || (Boolean(message.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(message.mediaUrl!)));
     const isDoc = message.mediaType === 'document' || (Boolean(message.mediaUrl) && /\.(pdf|doc|docx|txt|xls|xlsx|zip)(\?.*)?$/i.test(message.mediaUrl!));
     const isContact = message.mediaType === 'contact' || Boolean(message.mediaUrl?.startsWith('contact:'));
-  const canLoadVideo = autoDownloadMedia && mediaLoadingPolicy.videos;
-  const canLoadPhoto = autoDownloadMedia && mediaLoadingPolicy.photos;
+    const canLoadVideo = autoDownloadMedia && mediaLoadingPolicy.videos;
+    const canLoadPhoto = autoDownloadMedia && mediaLoadingPolicy.photos;
     const sharedContact = isContact ? getSharedContact(message.text) : null;
     const docName = isContact
       ? sharedContact?.name || 'Shared Contact'
-      : message.text || message.mediaUrl?.split('/').pop() || 'Document';
+      : parsedMediaEph.cleanText || message.mediaUrl?.split('/').pop() || 'Document';
     const rawMediaUri = message.mediaUrl || '';
     const resolvedUri = normalizeServerMediaUrl(rawMediaUri) || (
       message.sender === 'me' && /^(file|content|ph|blob):/i.test(rawMediaUri)
         ? rawMediaUri
         : undefined
     );
+
+    const isLightTextMediaBubble =
+      mine && (chatBubbleStyle === 'bubble' || chatBubbleStyle === 'gradient' || chatBubbleStyle === 'leaf' || chatBubbleStyle === 'neo');
+    const mediaTimeLabel = `${formatMessageTime(message.createdAt)}${message.isEdited && !message.isDeleted ? ' · edited' : ''}`;
+    const mediaCorners = getMediaCornerRadii(chatBubbleStyle, mine);
+    const mediaTailCorner = getMediaTailCorner(chatBubbleStyle, mine);
+    const hasVisualMediaOnly = !isDoc && !isContact && !isAudio && !message.text && !message.replyTo && !conversationIsTeam;
+
+    if (parsedMediaEph.maxViews && !message.isDeleted) {
+      return (
+        <View
+          style={[
+            styles.bubbleRow,
+            compactActionLayout && styles.compactBubbleRow,
+            mine ? styles.bubbleRowMine : styles.bubbleRowThem,
+            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
+          ]}
+        >
+          <StyledBubbleFrame
+            bubbleStyle={chatBubbleStyle}
+            mine={mine}
+            accentColor={activeColor}
+            padding={chatBubbleStyle === 'line' ? 0 : 4}
+            maxWidth={compactActionLayout ? '100%' : '84%'}
+          >
+            <View>
+              {conversationIsTeam && (mine || Boolean(message.senderUsername)) && (
+                <Text
+                  style={[
+                    styles.teamSenderUsername,
+                    {
+                      color: isLightTextMediaBubble ? 'rgba(255,255,255,0.85)' : colors.mutedForeground,
+                      paddingHorizontal: chatBubbleStyle === 'line' ? 0 : 8,
+                      paddingTop: chatBubbleStyle === 'line' ? 0 : 4,
+                    },
+                  ]}
+                >
+                  {mine ? '@you' : message.senderUsername}
+                </Text>
+              )}
+              {Boolean(message.replyTo) && !message.isDeleted && (
+                <QuotedReplyPreview
+                  replyTo={message.replyTo!}
+                  accentColor={isLightTextMediaBubble ? '#FFFFFF' : bubbleIndicatorColor}
+                  onPress={onPressQuotedReply}
+                  autoDownloadMedia={autoDownloadMedia}
+                  mediaLoadingPolicy={mediaLoadingPolicy}
+                />
+              )}
+              <ViewOnceBubble
+                messageId={message.id}
+                maxViews={parsedMediaEph.maxViews}
+                cleanText={parsedMediaEph.cleanText}
+                mediaUrl={resolvedUri}
+                mediaType={isVideo ? 'video' : isDoc ? 'document' : 'image'}
+                mine={mine}
+                lightText={isLightTextMediaBubble}
+                accentColor={activeColor}
+                onReplySubmit={onQuickReply ? (text) => onQuickReply(message, text) : undefined}
+                timestampOverlay={{
+                  text: mediaTimeLabel,
+                  mine,
+                  status: message.status,
+                  tickStyle: chatTickStyle,
+                }}
+              />
+            </View>
+          </StyledBubbleFrame>
+        </View>
+      );
+    }
+
+    // Pure photo or video with no caption — image/video itself draws the pointy tail, no card behind it
+    if (hasVisualMediaOnly && chatBubbleStyle !== 'line') {
+      const isRightTail = mediaTailCorner === 'bottom-right' || mediaTailCorner === 'top-right';
+      const videoTailFallback = mine ? activeColor : (colors.scheme === 'dark' ? '#232A34' : '#FFFFFF');
+      return (
+        <View
+          style={[
+            styles.bubbleRow,
+            compactActionLayout && styles.compactBubbleRow,
+            mine ? styles.bubbleRowMine : styles.bubbleRowThem,
+            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
+          ]}
+        >
+          <View
+            style={{
+              paddingRight: isRightTail ? 7 : 0,
+              paddingLeft: !isRightTail && mediaTailCorner ? 7 : 0,
+            }}
+          >
+            <View style={{ position: 'relative' }}>
+              <PointyMediaTail
+                corner={mediaTailCorner}
+                tileWidth={256}
+                tileHeight={296}
+                imageUri={!isVideo ? resolvedUri : undefined}
+                fallbackColor={videoTailFallback}
+                radius={chatBubbleStyle === 'neo' ? 10 : chatBubbleStyle === 'elevated' ? 12 : 16}
+              />
+              <ChatMediaTile
+                uri={resolvedUri}
+                isVideo={isVideo}
+                autoDownload={isVideo ? canLoadVideo : canLoadPhoto}
+                autoplayGifs={mediaLoadingPolicy.autoplayGifs}
+                width={256}
+                height={296}
+                timestampOverlay={{
+                  text: mediaTimeLabel,
+                  mine,
+                  status: message.status,
+                }}
+                style={mediaCorners}
+                onOpen={() => resolvedUri && onPressMedia?.(message, resolvedUri)}
+              />
+            </View>
+          </View>
+        </View>
+      );
+    }
+
+    const mediaInnerRadius = chatBubbleStyle === 'line' ? 16 : 13;
 
     return (
       <View
@@ -615,18 +895,32 @@ function Bubble({
           isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
-        <View style={[styles.textMessageContainer, compactActionLayout && { maxWidth: '100%' }, mine ? styles.textMessageContainerMine : styles.textMessageContainerThem]}>
-          {!mine && <View style={[styles.indicatorLine, { backgroundColor: colors.foreground }]} />}
-          <View style={[styles.mediaContainer, mine && { alignItems: 'flex-end' }]}>
+        <StyledBubbleFrame
+          bubbleStyle={chatBubbleStyle}
+          mine={mine}
+          accentColor={activeColor}
+          padding={chatBubbleStyle === 'line' ? 0 : (isDoc || isContact || isAudio ? 6 : 3)}
+          maxWidth={compactActionLayout ? '100%' : '84%'}
+        >
+          <View style={chatBubbleStyle === 'line' ? [styles.mediaContainer, mine && { alignItems: 'flex-end' }] : { width: isDoc || isContact || isAudio ? undefined : 256 }}>
             {conversationIsTeam && (mine || Boolean(message.senderUsername)) && (
-              <Text style={[styles.teamSenderUsername, { color: colors.mutedForeground }]}>
+              <Text
+                style={[
+                  styles.teamSenderUsername,
+                  {
+                    color: isLightTextMediaBubble ? 'rgba(255,255,255,0.85)' : colors.mutedForeground,
+                    paddingHorizontal: chatBubbleStyle === 'line' ? 0 : 8,
+                    paddingTop: chatBubbleStyle === 'line' ? 0 : 4,
+                  },
+                ]}
+              >
                 {mine ? '@you' : message.senderUsername}
               </Text>
             )}
             {Boolean(message.replyTo) && !message.isDeleted && (
               <QuotedReplyPreview
                 replyTo={message.replyTo!}
-                accentColor={bubbleIndicatorColor}
+                accentColor={isLightTextMediaBubble ? '#FFFFFF' : bubbleIndicatorColor}
                 onPress={onPressQuotedReply}
                 autoDownloadMedia={autoDownloadMedia}
                 mediaLoadingPolicy={mediaLoadingPolicy}
@@ -643,15 +937,15 @@ function Bubble({
                 timestampOverlay={
                   !message.text
                     ? {
-                        text: `${formatMessageTime(message.createdAt)}${message.isEdited && !message.isDeleted ? ' · edited' : ''}`,
+                        text: mediaTimeLabel,
                         mine,
                         status: message.status,
                       }
                     : undefined
                 }
                 style={{
-                  borderRadius: 16,
-                  borderWidth: StyleSheet.hairlineWidth,
+                  borderRadius: mediaInnerRadius,
+                  borderWidth: chatBubbleStyle === 'line' ? StyleSheet.hairlineWidth : 0,
                   borderColor: colors.border,
                 }}
                 onOpen={() => resolvedUri && onPressMedia?.(message, resolvedUri)}
@@ -726,44 +1020,76 @@ function Bubble({
                 timestampOverlay={
                   !message.text
                     ? {
-                        text: `${formatMessageTime(message.createdAt)}${message.isEdited && !message.isDeleted ? ' · edited' : ''}`,
+                        text: mediaTimeLabel,
                         mine,
                         status: message.status,
                       }
                     : undefined
                 }
                 style={{
-                  borderRadius: 16,
-                  borderWidth: StyleSheet.hairlineWidth,
+                  borderRadius: mediaInnerRadius,
+                  borderWidth: chatBubbleStyle === 'line' ? StyleSheet.hairlineWidth : 0,
                   borderColor: colors.border,
                 }}
                 onOpen={() => resolvedUri && onPressMedia?.(message, resolvedUri)}
               />
             )}
             {Boolean(message.text && !isDoc && !isContact) && (
-              <View style={[styles.textContentWrap, mine && { alignItems: 'flex-end' }, { marginTop: 4 }]}>
-                <Text {...({ preserveFont: true } as any)} style={[styles.bubbleTextClean, { color: colors.foreground, textAlign: mine ? 'right' : 'left', fontFamily: colors.chatFontFamily }]}>
+              <View
+                style={[
+                  styles.textContentWrap,
+                  mine && chatBubbleStyle === 'line' && { alignItems: 'flex-end' },
+                  {
+                    marginTop: 5,
+                    paddingHorizontal: chatBubbleStyle === 'line' ? 0 : 8,
+                    paddingBottom: chatBubbleStyle === 'line' ? 0 : 2,
+                  },
+                ]}
+              >
+                <Text
+                  {...({ preserveFont: true } as any)}
+                  style={[
+                    styles.bubbleTextClean,
+                    {
+                      color: isLightTextMediaBubble ? '#FFFFFF' : colors.foreground,
+                      textAlign: chatBubbleStyle === 'line' && mine ? 'right' : 'left',
+                      fontFamily: colors.chatFontFamily,
+                    },
+                  ]}
+                >
                   {message.text}
                 </Text>
               </View>
             )}
             {Boolean(message.text || isDoc || isContact || isAudio) && (
-              <View style={[styles.bubbleMetaClean, mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
-                <Text style={[styles.bubbleTimeClean, { color: colors.mutedForeground }]}>
-                  {formatMessageTime(message.createdAt)}{message.isEdited && !message.isDeleted ? ' · edited' : ''}
+              <View
+                style={[
+                  styles.bubbleMetaClean,
+                  mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' },
+                  chatBubbleStyle !== 'line' && { paddingHorizontal: 8, paddingBottom: 4 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.bubbleTimeClean,
+                    { color: isLightTextMediaBubble ? 'rgba(255,255,255,0.82)' : colors.mutedForeground },
+                  ]}
+                >
+                  {mediaTimeLabel}
                 </Text>
                 {mine && (
-                  <Ionicons
-                    name={message.status === 'blocked' ? 'ban' : message.status === 'read' ? 'checkmark-done' : 'checkmark'}
+                  <MessageTick
+                    status={message.status}
+                    tickStyle={chatTickStyle}
+                    accentColor={isLightTextMediaBubble ? '#FFFFFF' : activeColor}
+                    mutedColor={isLightTextMediaBubble ? 'rgba(255,255,255,0.82)' : colors.mutedForeground}
                     size={13}
-                    color={activeColor}
                   />
                 )}
               </View>
             )}
           </View>
-          {mine && <View style={[styles.indicatorLine, { backgroundColor: activeColor }]} />}
-        </View>
+        </StyledBubbleFrame>
       </View>
     );
   }
@@ -799,14 +1125,112 @@ function Bubble({
               {formatMessageTime(message.createdAt)}{message.isEdited && !message.isDeleted ? ' · edited' : ''}
             </Text>
             {mine && (
-              <Ionicons
-                name={message.status === 'blocked' ? 'ban' : message.status === 'read' ? 'checkmark-done' : 'checkmark'}
+              <MessageTick
+                status={message.status}
+                accentColor={activeColor}
+                mutedColor={colors.mutedForeground}
                 size={13}
-                color={activeColor}
               />
             )}
           </View>
         </View>
+      </View>
+    );
+  }
+
+  if (chatBubbleStyle !== 'line') {
+    const parsedEph = parseEphemeralText(message.text);
+    const isLightTextBubble =
+      mine && (chatBubbleStyle === 'bubble' || chatBubbleStyle === 'gradient' || chatBubbleStyle === 'leaf' || chatBubbleStyle === 'neo');
+    const firstUrl = !message.isDeleted && !parsedEph.maxViews ? extractFirstUrl(parsedEph.cleanText) : null;
+    const effectiveFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(13, chatFontSize - 1) : chatFontSize;
+    const headerNode = (
+      <>
+        {conversationIsTeam && (mine || Boolean(message.senderUsername)) && (
+          <Text
+            style={[
+              styles.teamSenderUsername,
+              { color: isLightTextBubble ? 'rgba(255,255,255,0.85)' : activeColor, marginBottom: 2 },
+            ]}
+          >
+            {mine ? '@you' : message.senderUsername}
+          </Text>
+        )}
+        {Boolean(message.replyTo) && !message.isDeleted && (
+          <QuotedReplyPreview
+            replyTo={message.replyTo!}
+            accentColor={isLightTextBubble ? '#FFFFFF' : bubbleIndicatorColor}
+            onPress={onPressQuotedReply}
+            autoDownloadMedia={autoDownloadMedia}
+            mediaLoadingPolicy={mediaLoadingPolicy}
+          />
+        )}
+      </>
+    );
+
+    if (parsedEph.maxViews && !message.isDeleted) {
+      return (
+        <View
+          style={[
+            styles.bubbleRow,
+            compactActionLayout && styles.compactBubbleRow,
+            mine ? styles.bubbleRowMine : styles.bubbleRowThem,
+            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
+          ]}
+        >
+          <StyledBubbleFrame
+            bubbleStyle={chatBubbleStyle}
+            mine={mine}
+            accentColor={activeColor}
+            padding={4}
+            maxWidth={compactActionLayout ? '100%' : '84%'}
+          >
+            <ViewOnceBubble
+              messageId={message.id}
+              maxViews={parsedEph.maxViews}
+              cleanText={parsedEph.cleanText}
+              mediaUrl={message.mediaUrl}
+              mediaType={message.mediaType}
+              mine={mine}
+              lightText={isLightTextBubble}
+              accentColor={activeColor}
+              onReplySubmit={onQuickReply ? (text) => onQuickReply(message, text) : undefined}
+              timestampOverlay={{
+                text: `${formatMessageTime(message.createdAt)}${message.isEdited && !message.isDeleted ? ' · edited' : ''}`,
+                mine,
+                status: message.status,
+                tickStyle: chatTickStyle,
+              }}
+            />
+          </StyledBubbleFrame>
+        </View>
+      );
+    }
+
+    return (
+      <View
+        style={[
+          styles.bubbleRow,
+          compactActionLayout && styles.compactBubbleRow,
+          mine ? styles.bubbleRowMine : styles.bubbleRowThem,
+          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
+        ]}
+      >
+        <StyledMessageBubble
+          bubbleStyle={chatBubbleStyle}
+          mine={mine}
+          text={parsedEph.cleanText}
+          time={`${formatMessageTime(message.createdAt)}${message.isEdited && !message.isDeleted ? ' · edited' : ''}`}
+          accentColor={activeColor}
+          fontFamily={colors.chatFontFamily}
+          fontSize={effectiveFontSize}
+          tickStyle={chatTickStyle}
+          status={message.status}
+          isDeleted={message.isDeleted}
+          headerSlot={headerNode}
+          footerSlot={firstUrl ? <LinkPreviewCard url={firstUrl} mine={mine} /> : undefined}
+          maxWidth={compactActionLayout ? '100%' : '84%'}
+        />
       </View>
     );
   }
@@ -848,6 +1272,7 @@ function Bubble({
                   mediaUrl={message.mediaUrl}
                   mediaType={message.mediaType}
                   mine={mine}
+                  onReplySubmit={onQuickReply ? (text) => onQuickReply(message, text) : undefined}
                 />
               );
             }
@@ -866,10 +1291,11 @@ function Bubble({
               {formatMessageTime(message.createdAt)}{message.isEdited && !message.isDeleted ? ' · edited' : ''}
             </Text>
             {mine && (
-              <Ionicons
-                name={message.status === 'blocked' ? 'ban' : message.status === 'read' ? 'checkmark-done' : 'checkmark'}
+              <MessageTick
+                status={message.status}
+                accentColor={activeColor}
+                mutedColor={colors.mutedForeground}
                 size={13}
-                color={activeColor}
               />
             )}
           </View>
@@ -941,7 +1367,7 @@ function FlyingDeleteBubble({ ghost, accentColor }: { ghost: FlyingDeleteGhost; 
         paddingVertical: 9,
         borderRadius: 16,
         backgroundColor: ghost.mine ? `${accentColor}26` : colors.card,
-        
+
         borderColor: ghost.mine ? `${accentColor}66` : colors.border,
         justifyContent: 'center',
         alignItems: ghost.mine ? 'flex-end' : 'flex-start',
@@ -986,6 +1412,7 @@ function SwipeableBubble({
   accentColor,
   isHighlighted,
   onReply,
+  onQuickReply,
   onPressQuotedReply,
   onPressMedia,
   onPressContact,
@@ -1009,6 +1436,7 @@ function SwipeableBubble({
   accentColor?: string;
   isHighlighted?: boolean;
   onReply: (message: Message) => void;
+  onQuickReply?: (message: Message, replyText: string) => void | Promise<void>;
   onPressQuotedReply?: (replyTo: NonNullable<Message['replyTo']>) => void;
   onPressMedia?: (message: Message, resolvedUri: string, groupMessages?: Message[], itemIndex?: number) => void;
   onPressContact?: (contact: SharedContact) => void;
@@ -1269,6 +1697,7 @@ function SwipeableBubble({
             onPressQuotedReply={onPressQuotedReply}
             onPressMedia={onPressMedia}
             onPressContact={onPressContact}
+            onQuickReply={onQuickReply}
             autoDownloadMedia={autoDownloadMedia}
             mediaLoadingPolicy={mediaLoadingPolicy}
             compactActionLayout={effectiveShowActions}
@@ -1341,6 +1770,8 @@ export default function ChatThreadScreen() {
     editMessage: saveMessageEdit,
     pinMessage,
     deleteMessage,
+    leaveConversation,
+    clearConversationMessages,
     toggleMessageReaction,
     typingConversationIds,
     sendTyping,
@@ -1356,6 +1787,26 @@ export default function ChatThreadScreen() {
   const canSendTeamMessages = !conversation?.isBlocked && (!conversation?.isTeam ||
     Boolean(conversation.teamPolicies?.membersCanMessage ?? true) || currentTeamMember?.role === 'admin');
   const canShareTeamMedia = !conversation?.isTeam || Boolean(conversation.teamPolicies?.mediaSharing ?? true);
+  const activeOccasion = useActiveOccasion();
+  const isChannel = conversation?.conversationType === 'channel';
+  const hideComposer = Boolean(isChannel && !canSendTeamMessages && !conversation?.isBlocked);
+  const disableBottomOverlayClip = !conversation || hideComposer;
+
+  useEffect(() => {
+    setBottomOverlayClipDisabled(disableBottomOverlayClip);
+    return () => setBottomOverlayClipDisabled(false);
+  }, [disableBottomOverlayClip]);
+  const isOfficialMiniChatChannel = Boolean(
+    isChannel &&
+    (conversation?.username?.replace(/^@/, '').toLowerCase() === 'minichat' ||
+      conversation?.name?.trim().toLowerCase() === 'minichat updates'),
+  );
+  const channelSubtitle = (() => {
+    if (!isChannel) return '';
+    if (isOfficialMiniChatChannel) return 'Official Channel';
+    const count = conversation?.teamMembers?.length ?? 0;
+    return count > 0 ? `${count} ${count === 1 ? 'subscriber' : 'subscribers'}` : 'Broadcast Channel';
+  })();
   const teamMembersSubtitle = conversation?.isTeam
     ? (() => {
         const currentUsername = user?.username?.replace(/^@/, '').toLowerCase();
@@ -1387,11 +1838,6 @@ export default function ChatThreadScreen() {
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const { systemPrefs } = useThemePreference();
   const [draft, setDraft] = useState('');
-  const [viewLimit, setViewLimit] = useState<EphemeralViewLimit | null>(() =>
-    systemPrefs.defaultViewLimit === 1 || systemPrefs.defaultViewLimit === 2
-      ? systemPrefs.defaultViewLimit
-      : null,
-  );
   const updateTypingState = useChatTyping(conversation?.id, sendTyping);
   const [inputHeight, setInputHeight] = useState(44);
   const inputContentBaseHeightRef = useRef<number | null>(null);
@@ -1569,22 +2015,50 @@ export default function ChatThreadScreen() {
     return `@${trimmed.replace(/^@/, '')}`;
   };
 
-  const handleReply = (msg: Message) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  const buildSafeReplyTarget = (msg: Message): ReplyTarget => {
     const senderName = msg.sender === 'me'
-      ? (formatHandle(user?.username) || user?.fullName || 'You')
+      ? (formatHandle(msg.senderUsername) || formatHandle(user?.username) || user?.fullName || 'You')
       : conversation?.isTeam
         ? (formatHandle(msg.senderUsername) || 'Team member')
-        : (formatHandle(conversation?.username) || conversation?.name || 'Contact');
-    setReplyingTo({
+        : (formatHandle(msg.senderUsername) || formatHandle(conversation?.username) || conversation?.name || 'Contact');
+    const parsedEph = parseEphemeralText(msg.text);
+    if (parsedEph.maxViews) {
+      const modeLabel = parsedEph.maxViews === 1 ? 'View once' : 'View twice';
+      const kind = msg.mediaType === 'video' ? 'video' : msg.mediaType === 'document' ? 'file' : msg.mediaUrl ? 'photo' : 'message';
+      return {
+        id: msg.id,
+        text: `${modeLabel} ${kind}`,
+        sender: msg.sender,
+        senderName,
+      };
+    }
+    return {
       id: msg.id,
       text: msg.text || getReplyPreviewLabel(msg),
       sender: msg.sender,
       senderName,
       mediaUrl: msg.mediaUrl,
       mediaType: msg.mediaType,
-    });
+    };
+  };
+
+  const handleReply = (msg: Message) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setReplyingTo(buildSafeReplyTarget(msg));
     inputRef.current?.focus();
+  };
+
+  const handleQuickReply = async (msg: Message, replyText: string) => {
+    if (!conversation) return;
+    const clean = replyText.trim();
+    if (!clean) return;
+    await sendMessage(
+      conversation.id,
+      clean,
+      undefined,
+      undefined,
+      buildSafeReplyTarget(msg),
+    );
   };
 
   const reportMessageActionError = (error: unknown) => {
@@ -2040,30 +2514,64 @@ export default function ChatThreadScreen() {
   };
 
   const chatFeedItems = useMemo<ChatFeedItem[]>(() => {
-    const allMessages = (conversation?.messages ?? []).filter((message) => !message.isDeleted);
-    const messageById = new Map(allMessages.map((message) => [message.id, message]));
+    const conversationMessages = conversation?.messages ?? [];
+    const messageById = new Map(conversationMessages.map((message) => [message.id, message]));
+    const allMessages = conversationMessages.filter((message) => !message.isDeleted);
+    const myHandleLower = user?.username ? user.username.replace(/^@/, '').toLowerCase() : '';
+    const myNameLower = user?.fullName?.trim().toLowerCase() || '';
     const peerHandle = conversation?.username ? `@${conversation.username.replace(/^@/, '')}` : '';
-    const myName = user?.fullName?.trim().toLowerCase() || '';
-    const myHandle = user?.username ? user.username.replace(/^@/, '').toLowerCase() : '';
+    const peerName = conversation?.name?.trim() || '';
+    const peerNameLower = peerName.toLowerCase();
 
     const raw = allMessages.map((message) => {
       if (!message.replyTo) return message;
       const targetMsg = message.replyTo.id ? messageById.get(message.replyTo.id) : undefined;
       const rawSender = message.replyTo.senderName?.trim() || '';
-      const isMine =
-        targetMsg?.sender === 'me' ||
-        message.replyTo.sender === 'me' ||
-        rawSender.toLowerCase() === 'you' ||
-        (Boolean(myName) && rawSender.toLowerCase() === myName) ||
-        (Boolean(myHandle) && rawSender.replace(/^@/, '').toLowerCase() === myHandle);
+      const rawSenderLower = rawSender.toLowerCase();
+      const rawHandleLower = rawSender.replace(/^@/, '').toLowerCase();
+      const rawIsGenericYou = rawSenderLower === 'you' || rawSenderLower === '@you';
 
-      const resolvedSenderName = isMine
-        ? 'You'
-        : conversation?.isTeam
-          ? (targetMsg?.senderUsername
-              ? `@${targetMsg.senderUsername.replace(/^@/, '')}`
-              : rawSender)
-          : (peerHandle || rawSender);
+      let resolvedSenderName = '';
+
+      if (targetMsg) {
+        if (targetMsg.sender === 'me') {
+          resolvedSenderName = '@you';
+        } else if (targetMsg.senderUsername) {
+          resolvedSenderName = `@${targetMsg.senderUsername.replace(/^@/, '')}`;
+        } else if (!conversation?.isTeam) {
+          resolvedSenderName = peerHandle || peerName || (rawIsGenericYou ? '' : rawSender);
+        } else {
+          resolvedSenderName = rawIsGenericYou ? 'Team member' : (rawSender || 'Team member');
+        }
+      } else if (rawSender && !rawIsGenericYou) {
+        const matchesMe =
+          (Boolean(myHandleLower) && rawHandleLower === myHandleLower) ||
+          (Boolean(myNameLower) && rawSenderLower === myNameLower);
+
+        if (matchesMe) {
+          resolvedSenderName = '@you';
+        } else if (rawSender.startsWith('@')) {
+          resolvedSenderName = rawSender;
+        } else if (!conversation?.isTeam && peerNameLower && rawSenderLower === peerNameLower && peerHandle) {
+          resolvedSenderName = peerHandle;
+        } else {
+          resolvedSenderName = rawSender;
+        }
+      } else {
+        // Legacy snapshot where senderName was saved as 'You' or empty:
+        // replyTo.sender was recorded from the perspective of the message's sender.
+        if (message.sender === 'me') {
+          resolvedSenderName = message.replyTo.sender === 'me'
+            ? '@you'
+            : (!conversation?.isTeam ? (peerHandle || peerName) : '');
+        } else if (message.replyTo.sender === 'me') {
+          resolvedSenderName = message.senderUsername
+            ? `@${message.senderUsername.replace(/^@/, '')}`
+            : (!conversation?.isTeam ? (peerHandle || peerName) : '');
+        } else if (!conversation?.isTeam) {
+          resolvedSenderName = '@you';
+        }
+      }
 
       if (!resolvedSenderName || message.replyTo.senderName === resolvedSenderName) return message;
       return {
@@ -2079,6 +2587,7 @@ export default function ChatThreadScreen() {
       const isMedia =
         !msg.isDeleted &&
         Boolean(msg.mediaUrl) &&
+        !parseEphemeralText(msg.text).maxViews &&
         (msg.mediaType === 'image' ||
           msg.mediaType === 'video' ||
           (!msg.mediaType && /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)(\?.*)?$/i.test(msg.mediaUrl || '')));
@@ -2091,6 +2600,7 @@ export default function ChatThreadScreen() {
           const isNextMedia =
             !nextMsg.isDeleted &&
             Boolean(nextMsg.mediaUrl) &&
+            !parseEphemeralText(nextMsg.text).maxViews &&
             (nextMsg.mediaType === 'image' ||
               nextMsg.mediaType === 'video' ||
               (!nextMsg.mediaType && /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)(\?.*)?$/i.test(nextMsg.mediaUrl || '')));
@@ -2206,12 +2716,9 @@ export default function ChatThreadScreen() {
     setSelectedMediaName(null);
     setReplyingTo(null);
 
-    const outgoingText = viewLimit ? encodeEphemeralText(cleanText, viewLimit) : cleanText;
-    if (viewLimit && !systemPrefs.defaultViewLimit) setViewLimit(null);
-
     void sendMessage(
       conversation.id,
-      outgoingText,
+      cleanText,
       selectedMedia || undefined,
       selectedMediaType || (selectedMedia ? 'image' : undefined),
       replyingTo || undefined,
@@ -2301,17 +2808,18 @@ export default function ChatThreadScreen() {
   const composerAreaHeight = composerBaseHeight + (emojiModalVisible ? 296 : 0);
 
   return (
-    <View ref={rootScreenRef} collapsable={false} style={[styles.rootWrapper, { backgroundColor: canvasBackground }]}>
+    <View ref={rootScreenRef} collapsable={false} style={[styles.rootWrapper, { backgroundColor: hideComposer ? colors.background : canvasBackground }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior="padding"
         keyboardVerticalOffset={0}
       >
-        {/* 1. Curved Chat Screen Card */}
+        {/* 1. Chat Screen Container */}
         <View
           style={[
             styles.curvedSceneContainer,
             { backgroundColor: colors.background },
+            hideComposer && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
           ]}
         >
           {Boolean(colors.chatBackground) && !isDoodlePreset(colors.chatBackground) && (
@@ -2341,14 +2849,35 @@ export default function ChatThreadScreen() {
 
             <Pressable
               style={styles.headerIdentity}
+              disabled={isChannel}
               onPress={() => {
-                if (selectedMessageIds.length > 0) return;
+                if (isChannel || selectedMessageIds.length > 0) return;
                 Haptics.selectionAsync();
                 setProfileModalVisible(true);
               }}
             >
               <View style={styles.threadAvatarWrapper}>
-                <Avatar conversation={conversation} size={36} />
+                {isOfficialMiniChatChannel ? (
+                  <MiniChatAppIcon
+                    iconId={resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null)}
+                    size={36}
+                  />
+                ) : isChannel && !conversation.avatarUrl ? (
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      backgroundColor: colors.primary + '22',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="megaphone" size={18} color={colors.primary} />
+                  </View>
+                ) : (
+                  <Avatar conversation={conversation} size={36} />
+                )}
               </View>
               <View style={styles.headerTitles}>
                 <Text style={[styles.threadName, { color: colors.foreground }]} numberOfLines={1}>
@@ -2364,7 +2893,11 @@ export default function ChatThreadScreen() {
                     ]}
                     numberOfLines={1}
                   >
-                    {conversation.isTeam ? teamMembersSubtitle : conversation.profileRole || ''}
+                    {isChannel
+                      ? channelSubtitle
+                      : conversation.isTeam
+                        ? teamMembersSubtitle
+                        : conversation.profileRole || ''}
                   </Text>
                 )}
               </View>
@@ -2428,6 +2961,8 @@ export default function ChatThreadScreen() {
                 </>
               ) : (
                 <>
+              {!isChannel && (
+                <>
               <Pressable
                 testID="audio-call-button"
                 accessibilityLabel="Audio Call"
@@ -2477,6 +3012,8 @@ export default function ChatThreadScreen() {
               >
                 <Ionicons name="videocam-outline" size={20} color={colors.foreground} />
               </Pressable>
+                </>
+              )}
 
               <Pressable
                 testID="chat-menu-button"
@@ -2535,6 +3072,7 @@ export default function ChatThreadScreen() {
                         : item.messages.some((m) => m.id === highlightedMessageId)
                     }
                     onReply={handleReply}
+                    onQuickReply={handleQuickReply}
                     onLongPressMessage={openMessageActions}
                     showActions={item.type === 'single' && messageActionTarget?.id === item.message.id}
                     conversationIsTeam={Boolean(conversation.isTeam)}
@@ -2603,7 +3141,6 @@ export default function ChatThreadScreen() {
               chatFeedItems.length > 0 ? (
                 <View style={styles.chatStartContainer}>
                   <View style={[styles.chatStartAvatarCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <CurvedCardBackground borderRadius={22} />
                     <View style={{ marginBottom: 4 }}>
                       <Avatar conversation={conversation} size={60} showStatusDot={false} />
                     </View>
@@ -2630,14 +3167,33 @@ export default function ChatThreadScreen() {
             }
             ListEmptyComponent={
               <View style={styles.emptyThread}>
-                <View style={[styles.emptyThreadIcon, { backgroundColor: colors.accent }]}>
-                  <Ionicons name="sparkles-outline" size={24} color={colors.foreground} />
-                </View>
-                <Text style={[styles.emptyThreadTitle, { color: colors.foreground }]}>
-                  Say hello to {conversation.name.split(' ')[0]}
+                {isOfficialMiniChatChannel ? (
+                  <MiniChatAppIcon
+                    iconId={resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null)}
+                    size={56}
+                  />
+                ) : (
+                  <View style={[styles.emptyThreadIcon, { backgroundColor: colors.accent }]}>
+                    <Ionicons
+                      name={isChannel ? 'megaphone-outline' : 'sparkles-outline'}
+                      size={24}
+                      color={colors.foreground}
+                    />
+                  </View>
+                )}
+                <Text style={[styles.emptyThreadTitle, { color: colors.foreground, marginTop: isOfficialMiniChatChannel ? 10 : 0 }]}>
+                  {isOfficialMiniChatChannel
+                    ? 'MiniChat Updates'
+                    : isChannel
+                      ? conversation.name
+                      : `Say hello to ${conversation.name.split(' ')[0]}`}
                 </Text>
                 <Text style={[styles.emptyThreadCopy, { color: colors.mutedForeground }]}>
-                  Start the conversation with a quick message below.
+                  {isOfficialMiniChatChannel
+                    ? 'Official announcements, release notes, and new features will appear here.'
+                    : isChannel
+                      ? 'Broadcast updates from this channel will appear here.'
+                      : 'Start the conversation with a quick message below.'}
                 </Text>
               </View>
             }
@@ -2650,7 +3206,7 @@ export default function ChatThreadScreen() {
               <Ionicons name="arrow-undo" size={14} color={activeAccent} style={{ marginLeft: 6, marginRight: 2 }} />
               <View style={styles.replyPreviewInfo}>
                 <Text style={[styles.replyPreviewTitle, { color: activeAccent }]} numberOfLines={1}>
-                  Replying to {replyingTo?.sender === 'me' ? 'You' : replyingTo?.senderName}
+                  Replying to {replyingTo?.sender === 'me' ? '@you' : (replyingTo?.senderName || 'Contact')}
                 </Text>
                 <Text style={[styles.replyPreviewText, { color: colors.mutedForeground }]} numberOfLines={1}>
                   {replyingTo?.text || getReplyPreviewLabel(replyingTo!)}
@@ -2737,9 +3293,34 @@ export default function ChatThreadScreen() {
               </Pressable>
             </View>
           )}
+
+          {hideComposer && (
+            <View
+              pointerEvents="none"
+              style={{
+                paddingTop: 4,
+                paddingBottom: Math.max(insets.bottom - 16, 10),
+                paddingHorizontal: 20,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: colors.mutedForeground,
+                  opacity: 0.72,
+                  textAlign: 'center',
+                }}
+              >
+                Only channel admins can post in this channel
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* 2. Bottom Composer Area sitting on the Canvas Background */}
+        {!hideComposer && (
         <View
           style={[
             styles.composerArea,
@@ -2755,7 +3336,9 @@ export default function ChatThreadScreen() {
               <Text style={[styles.restrictedComposerText, { color: colors.mutedForeground }]}>
                 {conversation?.isBlocked
                   ? 'You blocked this contact. Unblock them to send messages.'
-                  : 'Only team admins can send messages'}
+                  : isChannel
+                    ? 'Only channel admins can post updates'
+                    : 'Only team admins can send messages'}
               </Text>
             </View>
           ) : (
@@ -2795,6 +3378,7 @@ export default function ChatThreadScreen() {
                 name={editingMessage ? 'close-outline' : 'attach-outline'}
                 size={20}
                 color={selectedMedia ? '#FFFFFF' : colors.foreground}
+                style={!editingMessage ? { transform: [{ rotate: '40deg' }] } : undefined}
               />
             </Pressable>
 
@@ -2857,7 +3441,7 @@ export default function ChatThreadScreen() {
                   isRecordingVoice
                     ? 'Recording voice message…'
                     : !canSendTeamMessages
-                    ? 'Only team admins can send messages'
+                    ? (isChannel ? 'Only channel admins can post updates' : 'Only team admins can send messages')
                     : editingMessage
                       ? 'Edit message...'
                       : selectedMedia
@@ -2886,50 +3470,6 @@ export default function ChatThreadScreen() {
                   }
                 }}
               />}
-
-              {!isRecordingVoice && <Pressable
-                accessibilityLabel="Toggle View Once or View Twice"
-                accessibilityRole="button"
-                onPress={() => {
-                  if (!canSendTeamMessages) return;
-                  Haptics.selectionAsync();
-                  setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null));
-                }}
-                style={({ pressed }) => [
-                  styles.emojiInsideBtn,
-                  {
-                    right: 34,
-                    opacity: !canSendTeamMessages ? 0.35 : pressed ? 0.6 : 1,
-                    backgroundColor: viewLimit ? colors.primary + '22' : 'transparent',
-                    borderRadius: 12,
-                  },
-                ]}
-                disabled={!canSendTeamMessages}
-                hitSlop={6}
-              >
-                <View
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 11,
-                    borderWidth: 1.5,
-                    borderStyle: 'dashed',
-                    borderColor: viewLimit ? colors.primary : colors.mutedForeground,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      fontWeight: '800',
-                      color: viewLimit ? colors.primary : colors.mutedForeground,
-                    }}
-                  >
-                    {viewLimit ? `${viewLimit}×` : '1×'}
-                  </Text>
-                </View>
-              </Pressable>}
 
               {!isRecordingVoice && <Pressable
                 accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
@@ -3021,6 +3561,7 @@ export default function ChatThreadScreen() {
             </>
           )}
         </View>
+        )}
 
         {/* 5. Modular Attach Media & Content Modal */}
         <AttachMediaModal
@@ -3075,13 +3616,18 @@ export default function ChatThreadScreen() {
           }}
           recipientName={conversation.name}
           activeAccent={activeAccent}
+          defaultViewLimit={
+            systemPrefs.defaultViewLimit === 1 || systemPrefs.defaultViewLimit === 2
+              ? systemPrefs.defaultViewLimit
+              : null
+          }
           onSend={async (finalItems) => {
             if (!conversation || finalItems.length === 0 || !canSendTeamMessages || !canShareTeamMedia) return;
             setMediaPreviewVisible(false);
             setPreviewBatch([]);
 
             await Promise.all(finalItems.map((item) => {
-              const text = item.type === 'contact'
+              const rawText = item.type === 'contact'
                 ? [
                     item.contact?.name || item.name || 'Shared Contact',
                     item.contact?.phone,
@@ -3089,6 +3635,9 @@ export default function ChatThreadScreen() {
                     item.caption || item.contact?.note,
                   ].filter(Boolean).join(' • ')
                 : item.caption || '';
+              const text = item.viewLimit
+                ? encodeEphemeralText(rawText, item.viewLimit)
+                : rawText;
               return sendMessage(
                 conversation.id,
                 text,
@@ -3257,57 +3806,126 @@ export default function ChatThreadScreen() {
               onPress={(e) => e.stopPropagation()}
             >
               {/* Menu options */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setMenuVisible(false);
-                  setProfileModalVisible(true);
-                }}
-                style={({ pressed }) => [
-                  styles.popoverItem,
-                  { backgroundColor: pressed ? colors.muted : 'transparent' },
-                ]}
-              >
-                <Ionicons name="person-outline" size={16} color={colors.foreground} />
-                <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
-                  View Profile
-                </Text>
-              </Pressable>
+              {isChannel ? (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      Alert.alert(
+                        'Leave Channel',
+                        `Leave "${conversation.name}"? You can subscribe again anytime from Channels.`,
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Leave',
+                            style: 'destructive',
+                            onPress: async () => {
+                              await leaveConversation(conversation.id);
+                              router.back();
+                            },
+                          },
+                        ],
+                      );
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="exit-outline" size={16} color={colors.foreground} />
+                    <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
+                      Leave Channel
+                    </Text>
+                  </Pressable>
 
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setMenuVisible(false);
-                  setSharedMediaModalVisible(true);
-                }}
-                style={({ pressed }) => [
-                  styles.popoverItem,
-                  { backgroundColor: pressed ? colors.muted : 'transparent' },
-                ]}
-              >
-                <Ionicons name="images-outline" size={16} color={colors.foreground} />
-                <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
-                  Shared Media
-                </Text>
-              </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      Alert.alert(
+                        'Delete Channel',
+                        `Delete "${conversation.name}" and clear its messages on your end?`,
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Delete',
+                            style: 'destructive',
+                            onPress: async () => {
+                              await clearConversationMessages(conversation.id);
+                              await leaveConversation(conversation.id);
+                              router.back();
+                            },
+                          },
+                        ],
+                      );
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                    <Text style={[styles.popoverItemText, { color: '#EF4444' }]}>
+                      Delete
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      setProfileModalVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="person-outline" size={16} color={colors.foreground} />
+                    <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
+                      View Profile
+                    </Text>
+                  </Pressable>
 
-              {/* Settings Menu Option */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setMenuVisible(false);
-                  setSettingsVisible(true);
-                }}
-                style={({ pressed }) => [
-                  styles.popoverItem,
-                  { backgroundColor: pressed ? colors.muted : 'transparent' },
-                ]}
-              >
-                <Ionicons name="settings-outline" size={16} color={colors.foreground} />
-                <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
-                  Chat Settings
-                </Text>
-              </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      setSharedMediaModalVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="images-outline" size={16} color={colors.foreground} />
+                    <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
+                      Shared Media
+                    </Text>
+                  </Pressable>
+
+                  {/* Settings Menu Option */}
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      setSettingsVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="settings-outline" size={16} color={colors.foreground} />
+                    <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
+                      Chat Settings
+                    </Text>
+                  </Pressable>
+                </>
+              )}
             </Pressable>
           </Pressable>
         </Modal>
@@ -3335,7 +3953,6 @@ export default function ChatThreadScreen() {
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.settingsScrollContent}>
                 {/* User Identity Card */}
                 <View style={[styles.settingsUserCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <CurvedCardBackground borderRadius={16} />
                   <View style={styles.settingsUserAvatarWrap}>
                     <UserAvatar
                       conversation={conversation}
@@ -3665,7 +4282,7 @@ export default function ChatThreadScreen() {
         </Modal>
 
 
-        {profileModalVisible && (conversation.isTeam ? (
+        {profileModalVisible && !isChannel && (conversation.isTeam ? (
           <GroupProfileModal
             visible={profileModalVisible}
             onClose={() => setProfileModalVisible(false)}

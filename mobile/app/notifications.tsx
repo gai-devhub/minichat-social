@@ -9,7 +9,6 @@ import {
   FlatList, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -448,7 +447,6 @@ export default function NotificationsScreen() {
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <CurvedCardBackground borderRadius={20} />
               <View style={styles.heroRow}>
                 <View style={[styles.heroIconWrap, { backgroundColor: colors.muted }]}>
                   <Ionicons name="notifications" size={24} color={colors.primary} />

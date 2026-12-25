@@ -314,11 +314,9 @@ export function VoiceCallModal({
   }, [visible, callStatus, externalDuration]);
 
   const [ringingDots, setRingingDots] = useState('.');
-  const ringPulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible || callStatus === 'connected') {
-      ringPulse.setValue(0);
       return;
     }
 
@@ -326,21 +324,10 @@ export function VoiceCallModal({
       setRingingDots((prev) => (prev === '.' ? '..' : prev === '..' ? '...' : '.'));
     }, 450);
 
-    const pulseLoop = Animated.loop(
-      Animated.timing(ringPulse, {
-        toValue: 1,
-        duration: 1600,
-        useNativeDriver: true,
-      })
-    );
-    pulseLoop.start();
-
     return () => {
       clearInterval(dotInterval);
-      pulseLoop.stop();
-      ringPulse.setValue(0);
     };
-  }, [visible, callStatus, ringPulse]);
+  }, [visible, callStatus]);
 
   const formatTimer = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -465,30 +452,6 @@ export function VoiceCallModal({
           {/* Main Caller Profile & Sound Pulse */}
           <View style={[styles.callerCenterWrap, compact && styles.callerCenterWrapCompact]}>
             <View style={[styles.avatarGlowWrap, compact && styles.avatarGlowWrapCompact]}>
-              {callStatus !== 'connected' && (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.ringPulseHalo,
-                    compact && styles.ringPulseHaloCompact,
-                    {
-                      borderColor: colors.primary,
-                      opacity: ringPulse.interpolate({
-                        inputRange: [0, 0.7, 1],
-                        outputRange: [0.65, 0.2, 0],
-                      }),
-                      transform: [
-                        {
-                          scale: ringPulse.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [1, 1.48],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              )}
               <UserAvatar
                 url={callerAvatarUrl}
                 name={callerName}
@@ -726,13 +689,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  ringPulseHalo: {
-    position: 'absolute',
-    width: 110,
-    height: 110,
-    borderRadius: 30,
-    borderWidth: 2,
-  },
   callerAvatar: {
     width: '100%',
     height: '100%',
@@ -903,11 +859,6 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     marginBottom: 16,
-  },
-  ringPulseHaloCompact: {
-    width: 88,
-    height: 88,
-    borderRadius: 24,
   },
   callerNameCompact: {
     fontSize: 22,

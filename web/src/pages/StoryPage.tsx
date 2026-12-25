@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Camera, ChevronRight, Mic, Plus, Type } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
-import { CurvedCardBackground } from '../components/common/CurvedCardBackground';
 import { EmptyState, LoadingBlock } from '../components/common/EmptyState';
 import { useToast } from '../components/common/Toast';
 import { CreateStatusModal } from '../components/status/CreateStatusModal';
@@ -139,7 +138,6 @@ export default function StoryPage() {
           }
         }}
       >
-        <CurvedCardBackground borderRadius={20} />
         <div className="my-status-banner__inner">
           <div
             className="my-status-banner__avatar"

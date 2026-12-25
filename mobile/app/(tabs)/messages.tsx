@@ -17,8 +17,8 @@ import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { TypingIndicator } from '@/components/chat/chat-helpers';
-import { SeasonalLogoAccessory, useActiveOccasion } from '@/components/SeasonalDecor';
-import { computeChatStreak } from '@/utils/chatEnhancements';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { computeChatStreak, parseEphemeralText } from '@/utils/chatEnhancements';
 import { useThemePreference } from '@/context/theme-context';
 
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
@@ -28,10 +28,26 @@ function formatLastMessagePreview(msg?: any, isBlocked?: boolean): string {
   if (isBlocked) return 'Blocked contact';
   if (!msg) return 'No messages yet';
   if ((msg.mediaType || msg.media_type) === 'coffee_match') return '☕ Coffee break pairing';
-  if (msg.text && msg.text.trim()) return msg.text;
 
   const url = msg.mediaUrl || msg.media_url || '';
   const type = msg.mediaType || msg.media_type || '';
+  const parsedEph = parseEphemeralText(msg.text);
+
+  if (parsedEph.maxViews) {
+    const modeLabel = parsedEph.maxViews === 1 ? 'View once' : 'View twice';
+    if (type === 'video' || /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url)) {
+      return `🎬 ${modeLabel} video`;
+    }
+    if (type === 'document') {
+      return `📄 ${modeLabel} file`;
+    }
+    if (type === 'image' || url) {
+      return `📷 ${modeLabel} photo`;
+    }
+    return `🔒 ${modeLabel} message`;
+  }
+
+  if (parsedEph.cleanText && parsedEph.cleanText.trim()) return parsedEph.cleanText;
 
   if (type === 'audio' || /\.(mp3|m4a|wav|aac|ogg)(\?.*)?$/i.test(url)) {
     const duration = Number(msg.audioDuration ?? msg.audio_duration);
@@ -46,11 +62,14 @@ function formatLastMessagePreview(msg?: any, isBlocked?: boolean): string {
   if (url.endsWith('.gif') || url.includes('giphy') || url.includes('tenor')) {
     return '👾 GIF';
   }
-  if (type === 'image' || url) {
-    return '📷 Photo';
-  }
   if (type === 'document') {
     return '📄 Document';
+  }
+  if (type === 'video') {
+    return '🎬 Video';
+  }
+  if (type === 'image' || url) {
+    return '📷 Photo';
   }
   if (type === 'voice_call') {
     return '📞 Voice call';
@@ -113,7 +132,11 @@ export default function MessagesScreen() {
   };
 
   const filteredConversations = useMemo(() => {
-    let list = conversations;
+    let list = conversations.filter(
+      (c) =>
+        c.conversationType !== 'channel' &&
+        (c.conversationType !== 'saved' || c.messages.length > 0),
+    );
 
     if (filter === 'unread') {
       list = list.filter((c) =>
@@ -131,6 +154,7 @@ export default function MessagesScreen() {
       return (
         c.name.toLowerCase().includes(query) ||
         (c.username && c.username.toLowerCase().includes(query)) ||
+        (c.conversationType === 'saved' && 'me saved messages'.includes(query)) ||
         previewText.toLowerCase().includes(query)
       );
     });
@@ -254,7 +278,22 @@ export default function MessagesScreen() {
           onLongPress={() => handleRowLongPress(item)}
           hitSlop={8}
         >
-          <Avatar conversation={item} size={colors.compactUi ? 40 : 48} />
+          {item.conversationType === 'saved' ? (
+            <View
+              style={{
+                width: colors.compactUi ? 40 : 48,
+                height: colors.compactUi ? 40 : 48,
+                borderRadius: (colors.compactUi ? 40 : 48) / 2,
+                backgroundColor: colors.primary + '22',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="bookmark" size={colors.compactUi ? 18 : 22} color={colors.primary} />
+            </View>
+          ) : (
+            <Avatar conversation={item} size={colors.compactUi ? 40 : 48} />
+          )}
         </Pressable>
 
         <View
@@ -358,12 +397,9 @@ export default function MessagesScreen() {
           <Text style={[styles.eyebrow, { color: colors.primary }]}>
             {activeOccasion ? activeOccasion.greeting.toUpperCase() : 'YOUR SPACE'}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
-              Messages
-            </Text>
-            {activeOccasion && <SeasonalLogoAccessory size={26} style={{ marginTop: -4 }} />}
-          </View>
+          <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
+            Messages
+          </Text>
         </View>
 
         <View style={styles.headerRight}>
@@ -377,14 +413,14 @@ export default function MessagesScreen() {
               accessibilityLabel="Call history"
               style={({ pressed }) => [
                 styles.callBtn,
-                colors.compactUi && { width: 36, height: 36, borderRadius: 13 },
+                colors.compactUi && { width: 36, height: 36, borderRadius: 18 },
                 {
                   backgroundColor: colors.card,
                   opacity: pressed ? 0.75 : 1,
                 },
               ]}
             >
-              <Ionicons name="call-outline" size={colors.compactUi ? 17 : 20} color={colors.foreground} />
+              <Ionicons name="call-outline" size={colors.compactUi ? 17 : 20} color={colors.primary} />
             </Pressable>
           </MinimizedCallPill>
         </View>
@@ -467,20 +503,6 @@ export default function MessagesScreen() {
       />
 
       <View style={styles.floatingActions}>
-        <Pressable
-          ref={addBtnRef}
-          onPress={handleAddPress}
-          accessibilityRole="button"
-          accessibilityLabel="New chat or team"
-          style={({ pressed }) => [
-            styles.addBtn,
-            colors.compactUi && { width: 38, height: 38 },
-            { opacity: pressed ? 0.65 : 1 },
-          ]}
-        >
-          <Ionicons name="person-add" size={colors.compactUi ? 22 : 26} color={colors.foreground} />
-        </Pressable>
-
         <Pressable
           onPress={() => {
             Haptics.selectionAsync();
@@ -778,7 +800,7 @@ const styles = StyleSheet.create({
   callBtn: {
     width: 44,
     height: 44,
-    borderRadius: 16,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -812,7 +834,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 44,
     borderRadius: 14,
-    
+
     paddingHorizontal: 12,
     gap: 8,
   },

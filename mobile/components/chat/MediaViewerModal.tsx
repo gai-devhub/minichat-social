@@ -1,4 +1,4 @@
-import { Text } from '@/context/theme-context';
+import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -7,10 +7,12 @@ import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 type AVPlaybackStatus = any;
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Alert, Dimensions, Easing, LayoutChangeEvent, Modal, Platform, Pressable, Share, StatusBar, StyleSheet, View } from 'react-native';
+  ActivityIndicator, Animated, Alert, Dimensions, Easing, Keyboard, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, Pressable, Share, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { usePreventScreenCapture } from '@/utils/screenProtection';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -49,6 +51,12 @@ export interface MediaViewerItem {
   caption?: string;
 }
 
+export interface EphemeralViewerConfig {
+  badgeText: string;
+  activeAccent?: string;
+  onReplySubmit?: (text: string) => Promise<void> | void;
+}
+
 export interface MediaViewerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -60,6 +68,7 @@ export interface MediaViewerModalProps {
   items?: MediaViewerItem[];
   initialIndex?: number;
   autoPlayGifs?: boolean;
+  ephemeral?: EphemeralViewerConfig;
 }
 
 function formatMillis(millis: number): string {
@@ -81,6 +90,7 @@ export function MediaViewerModal({
   items,
   initialIndex = 0,
   autoPlayGifs = true,
+  ephemeral,
 }: MediaViewerModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
@@ -92,13 +102,20 @@ export function MediaViewerModal({
   const [positionMillis, setPositionMillis] = useState(0);
   const [durationMillis, setDurationMillis] = useState(0);
   const [aspectRatio, setAspectRatio] = useState<number | undefined>(undefined);
+  const [videoThumbnail, setVideoThumbnail] = useState<any>(null);
   const [progressWidth, setProgressWidth] = useState(SCREEN_WIDTH - 140);
   const [showToast, setShowToast] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [emojiDrawerVisible, setEmojiDrawerVisible] = useState(false);
 
   const videoRef = useRef<any>(null);
+  const replyInputRef = useRef<any>(null);
   const progressAnimation = useRef(new Animated.Value(0)).current;
   const userPausedVideoRef = useRef(false);
   const autoplayStartedUriRef = useRef<string | null>(null);
+
+  usePreventScreenCapture(Boolean(visible && ephemeral), { tag: 'minichat-view-once' });
 
   const mediaItems: MediaViewerItem[] = useMemo(() => {
     if (items && items.length > 0) return items;
@@ -146,6 +163,7 @@ export function MediaViewerModal({
     );
     setIsLoading(!(isActiveImage && isImagePreloaded(activeUri)));
     setAspectRatio(undefined);
+    setVideoThumbnail(null);
   }, [currentIndex, mediaItems]);
 
   useEffect(() => {
@@ -209,7 +227,31 @@ export function MediaViewerModal({
     void videoRef.current?.playAsync();
   };
 
-  const curveRadius = compact ? 26 : 36;
+  const hasReplyBar = Boolean(ephemeral?.onReplySubmit);
+  const curveRadius = hasReplyBar ? (compact ? 26 : 34) : 0;
+  const replyAccent = ephemeral?.activeAccent || colors.primary;
+
+  const handleClose = () => {
+    setEmojiDrawerVisible(false);
+    setReplyDraft('');
+    onClose();
+  };
+
+  const handleSendReply = async () => {
+    const trimmed = replyDraft.trim();
+    if (!trimmed || !ephemeral?.onReplySubmit || sendingReply) return;
+    setSendingReply(true);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await ephemeral.onReplySubmit(trimmed);
+      setReplyDraft('');
+      setEmojiDrawerVisible(false);
+      Keyboard.dismiss();
+      onClose();
+    } finally {
+      setSendingReply(false);
+    }
+  };
   const topInset = Math.max(insets.top, Platform.OS === 'ios' ? 54 : (StatusBar.currentHeight || 44)) + (compact ? 6 : 10);
   const bottomInset = Math.max(insets.bottom, compact ? 12 : 18);
   const canvasBackground = colors.scheme === 'light' ? '#E6E1D7' : '#0D161C';
@@ -363,20 +405,23 @@ export function MediaViewerModal({
 
   return (
     <>
-    <AutoSaveMediaOnView enabled visible={visible} uri={activeMediaUrl} isVideo={isVideo} />
+    <AutoSaveMediaOnView enabled={!ephemeral} visible={visible} uri={activeMediaUrl} isVideo={isVideo} />
     <Modal
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       statusBarTranslucent
     >
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor="transparent"
       />
-      <View style={[styles.outerRoot, { backgroundColor: canvasBackground }]}>
-        {/* Main Curved Media Scene (Curves at bottom over the footer) */}
+      <KeyboardAvoidingView
+        style={[styles.outerRoot, { backgroundColor: canvasBackground }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Main Curved Media Scene */}
         <View
           style={[
             styles.curvedMediaScene,
@@ -387,8 +432,8 @@ export function MediaViewerModal({
             },
           ]}
         >
-          {/* Render pure full-bleed blurred backdrop for both video and photo to eliminate black gaps */}
-          {Boolean(activeMediaUrl) && (
+          {/* Ambient blurred backdrop for both photos and videos */}
+          {Boolean(isVideo ? videoThumbnail : activeMediaUrl) && (
             <View
               style={[
                 StyleSheet.absoluteFill,
@@ -401,7 +446,7 @@ export function MediaViewerModal({
               pointerEvents="none"
             >
               <Image
-                source={{ uri: activeMediaUrl }}
+                source={isVideo ? videoThumbnail : { uri: activeMediaUrl }}
                 style={[
                   StyleSheet.absoluteFill,
                   {
@@ -414,7 +459,7 @@ export function MediaViewerModal({
                 ]}
                 contentFit="cover"
                 cachePolicy="memory-disk"
-                blurRadius={Platform.OS === 'ios' ? 32 : 20}
+                blurRadius={Platform.OS === 'ios' ? 36 : 22}
                 autoplay={autoPlayGifs}
               />
               <BlurView
@@ -481,13 +526,20 @@ export function MediaViewerModal({
                   shouldPlay={isPlaying}
                   isLooping
                   isMuted={isMuted}
-                  onLoadStart={() => setIsLoading(true)}
+                  onLoadStart={() => {
+                    if (positionMillis === 0) setIsLoading(true);
+                  }}
                   onLoad={(status: AVPlaybackStatus) => {
                     setIsLoading(false);
                     if (status.isLoaded && status.durationMillis) {
                       setDurationMillis(status.durationMillis);
                     }
                     startVideoAutoplay();
+                    void videoRef.current?.generateThumbnailAsync?.(0.1)
+                      .then((thumb: any) => {
+                        if (thumb) setVideoThumbnail(thumb);
+                      })
+                      .catch(() => {});
                   }}
                   onReadyForDisplay={(event) => {
                     setIsLoading(false);
@@ -495,9 +547,17 @@ export function MediaViewerModal({
                       setAspectRatio(event.naturalSize.width / event.naturalSize.height);
                     }
                     startVideoAutoplay();
+                    if (!videoThumbnail) {
+                      void videoRef.current?.generateThumbnailAsync?.(0.1)
+                        .then((thumb: any) => {
+                          if (thumb) setVideoThumbnail(thumb);
+                        })
+                        .catch(() => {});
+                    }
                   }}
                   onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
                     if (status.isLoaded) {
+                      setIsLoading(false);
                       const nextPositionMillis = status.positionMillis || 0;
                       setPositionMillis(nextPositionMillis);
                       if (status.durationMillis) {
@@ -582,15 +642,57 @@ export function MediaViewerModal({
             )}
           </Pressable>
 
-          {/* Top Header Overlay */}
+          {/* Top Header Overlay: Ephemeral badge on left, Close (+ Share & Save stacked underneath) on right */}
           <View
+            pointerEvents="box-none"
             style={[
               styles.headerOverlay,
               compact && styles.headerOverlayCompact,
-              { paddingTop: topInset },
+              {
+                paddingTop: topInset,
+                justifyContent: ephemeral ? 'space-between' : 'flex-end',
+                alignItems: 'flex-start',
+              },
             ]}
           >
-            <ModalCloseButton onPress={onClose} />
+            {ephemeral && (
+              <View style={styles.ephemeralBadge}>
+                <Ionicons name="flame" size={14} color={replyAccent} />
+                <Text style={styles.ephemeralBadgeText}>{ephemeral.badgeText}</Text>
+              </View>
+            )}
+
+            <View style={styles.headerRightStack}>
+              <ModalCloseButton onPress={handleClose} />
+              {!ephemeral && (
+                <>
+                  <Pressable
+                    onPress={handleShare}
+                    style={({ pressed }) => [
+                      styles.topHoverBtn,
+                      compact && styles.topHoverBtnCompact,
+                      { opacity: pressed ? 0.72 : 1 },
+                    ]}
+                    hitSlop={6}
+                    accessibilityLabel="Share media"
+                  >
+                    <Ionicons name="share-social-outline" size={compact ? 17 : 19} color="#FFFFFF" />
+                  </Pressable>
+                  <Pressable
+                    onPress={handleSaveMedia}
+                    style={({ pressed }) => [
+                      styles.topHoverBtn,
+                      compact && styles.topHoverBtnCompact,
+                      { opacity: pressed ? 0.72 : 1 },
+                    ]}
+                    hitSlop={6}
+                    accessibilityLabel="Save media"
+                  >
+                    <Ionicons name="download-outline" size={compact ? 17 : 19} color="#FFFFFF" />
+                  </Pressable>
+                </>
+              )}
+            </View>
           </View>
 
           {/* Toast Notification */}
@@ -624,7 +726,14 @@ export function MediaViewerModal({
 
           {/* Bottom Inside-Canvas Controls (Caption & Video Progress Bar) */}
           {(isVideo || Boolean(activeCaption)) && (
-            <View style={[styles.canvasBottomOverlay, compact && styles.canvasBottomOverlayCompact]} pointerEvents="box-none">
+            <View
+              style={[
+                styles.canvasBottomOverlay,
+                compact && styles.canvasBottomOverlayCompact,
+                { paddingBottom: bottomInset + (compact ? 10 : 14) },
+              ]}
+              pointerEvents="box-none"
+            >
               {/* Optional Caption */}
               {Boolean(activeCaption) && (
                 <View style={[styles.captionContainer, compact && styles.captionContainerCompact]}>
@@ -699,64 +808,92 @@ export function MediaViewerModal({
           )}
         </View>
 
-        {/* Bottom Media Actions Footer Bar (Underneath the curved scene) */}
-        <View
-          style={[
-            styles.bottomFooterBar,
-            compact && styles.bottomFooterBarCompact,
-            {
-              backgroundColor: canvasBackground,
-              paddingBottom: bottomInset,
-            },
-          ]}
-        >
-          <Pressable
-            onPress={handleShare}
-            style={({ pressed }) => [
-              styles.footerActionBtn,
-              compact && styles.footerActionBtnCompact,
-              { opacity: pressed ? 0.7 : 1 },
+        {/* Optional Ephemeral Reply Bar (for View Once / View Twice) */}
+        {hasReplyBar && (
+          <View
+            style={[
+              styles.ephemeralReplyFooter,
+              {
+                paddingBottom: emojiDrawerVisible ? 8 : bottomInset,
+              },
             ]}
           >
-            <Ionicons name="share-social-outline" size={compact ? 20 : 23} color={colors.mutedForeground} />
-            <Text
+            <View
               style={[
-                styles.footerActionLabel,
-                compact && styles.footerActionLabelCompact,
+                styles.ephemeralReplyPill,
                 {
-                  color: colors.mutedForeground,
-                  fontFamily: colors.systemFontFamilyBold,
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
                 },
               ]}
             >
-              Share
-            </Text>
-          </Pressable>
+              <TextInput
+                ref={replyInputRef}
+                style={[styles.ephemeralReplyInput, { color: colors.foreground }]}
+                value={replyDraft}
+                onChangeText={setReplyDraft}
+                onFocus={() => setEmojiDrawerVisible(false)}
+                placeholder={isVideo ? 'Reply to this video...' : 'Reply to this photo...'}
+                placeholderTextColor={colors.mutedForeground}
+                returnKeyType="send"
+                onSubmitEditing={() => void handleSendReply()}
+                editable={!sendingReply}
+              />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  if (emojiDrawerVisible) {
+                    setEmojiDrawerVisible(false);
+                    replyInputRef.current?.focus();
+                  } else {
+                    Keyboard.dismiss();
+                    setEmojiDrawerVisible(true);
+                  }
+                }}
+                style={({ pressed }) => [styles.ephemeralEmojiBtn, { opacity: pressed ? 0.65 : 1 }]}
+                hitSlop={6}
+              >
+                {emojiDrawerVisible ? (
+                  <KeyboardGlyphIcon size={19} color={colors.primary} />
+                ) : (
+                  <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                )}
+              </Pressable>
+            </View>
 
-          <Pressable
-            onPress={handleSaveMedia}
-            style={({ pressed }) => [
-              styles.footerActionBtn,
-              compact && styles.footerActionBtnCompact,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <Ionicons name="download-outline" size={compact ? 20 : 23} color={colors.mutedForeground} />
-            <Text
-              style={[
-                styles.footerActionLabel,
-                compact && styles.footerActionLabelCompact,
+            <Pressable
+              onPress={() => void handleSendReply()}
+              disabled={!replyDraft.trim() || sendingReply}
+              style={({ pressed }) => [
+                styles.ephemeralSendCircle,
                 {
-                  color: colors.mutedForeground,
-                  fontFamily: colors.systemFontFamilyBold,
+                  backgroundColor: replyDraft.trim() ? replyAccent : colors.card,
+                  opacity: !replyDraft.trim() ? 0.55 : pressed ? 0.8 : 1,
                 },
               ]}
+              hitSlop={8}
             >
-              Save
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+              <Ionicons
+                name="send"
+                size={19}
+                color={replyDraft.trim() ? '#FFFFFF' : colors.mutedForeground}
+                style={{ marginLeft: 2 }}
+              />
+            </Pressable>
+          </View>
+        )}
+
+        {hasReplyBar && emojiDrawerVisible && (
+          <View style={{ paddingHorizontal: 10, paddingBottom: Math.max(insets.bottom, 12) }}>
+            <EmojiKeyboardDrawer
+              visible={emojiDrawerVisible}
+              activeAccent={replyAccent}
+              onInsertEmoji={(emoji: string) => setReplyDraft((prev) => `${prev}${emoji}`)}
+              onBackspace={() => setReplyDraft((prev) => Array.from(prev).slice(0, -1).join(''))}
+            />
+          </View>
+        )}
+      </KeyboardAvoidingView>
     </Modal>
     </>
   );
@@ -808,11 +945,83 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingBottom: 0,
     backgroundColor: 'transparent',
     zIndex: 10,
+  },
+  headerRightStack: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 10,
+  },
+  topHoverBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topHoverBtnCompact: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  ephemeralBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  ephemeralBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  ephemeralReplyFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+  },
+  ephemeralReplyPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 46,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingLeft: 16,
+    paddingRight: 8,
+    gap: 6,
+  },
+  ephemeralReplyInput: {
+    flex: 1,
+    fontSize: 14.5,
+    paddingVertical: 6,
+  },
+  ephemeralEmojiBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ephemeralSendCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerMeta: {
     flex: 1,
@@ -933,17 +1142,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    paddingTop: 14,
     paddingHorizontal: 40,
-    height: 76,
   },
   footerActionBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 2,
-    transform: [{ translateY: 6 }],
+    paddingVertical: 4,
   },
   footerActionLabel: {
     fontSize: 10.5,
@@ -1012,14 +1219,13 @@ const styles = StyleSheet.create({
     minWidth: 60,
   },
   bottomFooterBarCompact: {
-    paddingTop: 4,
+    paddingTop: 12,
     paddingHorizontal: 32,
-    height: 60,
   },
   footerActionBtnCompact: {
-    gap: 2,
+    gap: 3,
     paddingHorizontal: 10,
-    transform: [{ translateY: 3 }],
+    paddingVertical: 4,
   },
   footerActionLabelCompact: {
     fontSize: 10,

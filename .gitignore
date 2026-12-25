@@ -55,5 +55,6 @@ website/out/
 website/.env*
 website/next-env.d.ts
 
-# Web / Electron build output
+# Web / Electron / Tauri build output
 web/release/
+web/src-tauri/target/

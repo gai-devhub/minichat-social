@@ -9,9 +9,11 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/context/auth-context';
+import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 
@@ -22,10 +24,17 @@ const getApiBaseUrl = () => {
 
 export default function HubSettingsPage() {
   const colors = useColors();
-  const { theme } = useThemePreference();
+  const { theme, systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
+  const resolvedAppIcon = resolveAppIconId(
+    systemPrefs.appIcon ?? 'auto',
+    activeOccasion?.id ?? null,
+  );
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, 48);
   const { user, signOut } = useAuth();
+  const coverUri = user?.coverUrl ? (normalizeServerMediaUrl(user.coverUrl) || user.coverUrl) : '';
+  const isDark = colors.scheme === 'dark';
 
   // Settings states
   const [menuVisible, setMenuVisible] = useState(false);
@@ -106,86 +115,107 @@ export default function HubSettingsPage() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: topInset }]}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Settings</Text>
-        <Pressable
-          onPress={() => {
-            Haptics.selectionAsync();
-            setMenuVisible(true);
-          }}
-          style={({ pressed }) => [
-            styles.headerBtn,
-            { backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
-          ]}
-          hitSlop={10}
-        >
-          <Ionicons name="ellipsis-vertical" size={20} color={colors.foreground} />
-        </Pressable>
-      </View>
-
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          colors.compactUi && { paddingTop: 8, gap: 10 },
-          { paddingBottom: insets.bottom + 40 },
+          colors.compactUi && { gap: 10 },
+          { paddingTop: 0, paddingBottom: insets.bottom + 40 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* User Hero Banner Card */}
-        <View style={styles.heroPadding}>
-          <Pressable
-            onPress={() => {
-              Haptics.selectionAsync();
-              router.push('/account/profile' as any);
-            }}
-            style={({ pressed }) => [
-              styles.heroCard,
-              { borderColor: colors.border, backgroundColor: colors.card, opacity: pressed ? 0.92 : 1 },
-            ]}
-          >
+        {/* Full-Bleed Cover Image + Floating Top Header */}
+        <View style={[styles.settingsCover, { height: topInset + 132 }]}>
+          {coverUri ? (
+            <Image
+              source={{ uri: coverUri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+            />
+          ) : (
             <LinearGradient
-              colors={[colors.card, colors.secondary]}
+              colors={
+                isDark
+                  ? ['#1E293B', '#334155', '#0F172A']
+                  : ['#1F2937', '#374151', '#111827']
+              }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={styles.heroGradient}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          <LinearGradient
+            colors={['rgba(0,0,0,0.42)', 'rgba(0,0,0,0.08)', 'rgba(0,0,0,0.48)']}
+            locations={[0, 0.5, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+
+          <View style={[styles.header, { paddingTop: topInset }]}>
+            <BackButton backgroundColor="rgba(15, 23, 42, 0.45)" />
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                setMenuVisible(true);
+              }}
+              style={({ pressed }) => [
+                styles.headerBtn,
+                { backgroundColor: 'rgba(15, 23, 42, 0.45)', opacity: pressed ? 0.7 : 1 },
+              ]}
+              hitSlop={10}
             >
-              <CurvedCardBackground borderRadius={20} />
-
-              <View style={styles.heroTopRow}>
-                <UserAvatar
-                  url={user?.avatarUrl}
-                  name={user?.fullName}
-                  size={52}
-                  shape="squircle"
-                  showStatusDot={false}
-                />
-
-                <View style={styles.heroDetails}>
-                  <Text style={[styles.heroName, { color: colors.foreground }]}>
-                    {user?.fullName || 'User'}
-                  </Text>
-                  <Text style={[styles.heroHandle, { color: colors.primary }]}>
-                    @{user?.username || 'user'}
-                  </Text>
-                  <Text style={[styles.heroSubtitle, { color: colors.mutedForeground }]}>
-                    {user?.role && user?.department
-                      ? `${user.role} · ${user.department}`
-                      : 'Manage your account and preferences'}
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </Pressable>
+              <Ionicons name="ellipsis-vertical" size={20} color={colors.primary} />
+            </Pressable>
+          </View>
         </View>
+
+        {/* Overlapping Centered Squircle Profile Header */}
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync();
+            router.push('/account/profile' as any);
+          }}
+          style={({ pressed }) => [
+            styles.heroPadding,
+            { alignItems: 'center', marginTop: -50, paddingBottom: 10, opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <UserAvatar
+            url={user?.avatarUrl}
+            name={user?.fullName}
+            size={76}
+            shape="squircle"
+            showStatusDot={false}
+          />
+          <Text style={[styles.heroName, { color: colors.foreground, marginTop: 10, fontSize: 21 }]}>
+            {user?.fullName || 'User'}
+          </Text>
+          <Text style={[styles.heroSubtitle, { color: colors.mutedForeground, marginTop: 3 }]}>
+            {[user?.phone, user?.username ? `@${user.username}` : ''].filter(Boolean).join(' · ') || 'Manage your account and preferences'}
+          </Text>
+        </Pressable>
 
         {/* 1. Account Section (List Format - Lines Only) */}
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>ACCOUNT</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
+
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/account/profile' as any);
+              }}
+              style={({ pressed }) => [
+                styles.listRow,
+                { backgroundColor: pressed ? colors.card : 'transparent' },
+              ]}
+            >
+              <View style={styles.rowLeft}>
+                <Ionicons name="person-outline" size={19} color={colors.mutedForeground} />
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>My Profile</Text>
+              </View>
+            </Pressable>
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
             <Pressable
               onPress={() => {
@@ -207,23 +237,6 @@ export default function HubSettingsPage() {
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync();
-                router.push('/settings/change-password' as any);
-              }}
-              style={({ pressed }) => [
-                styles.listRow,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="key-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Change Password</Text>
-              </View>
-            </Pressable>
-            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
                 router.push('/settings/notifications' as any);
               }}
               style={({ pressed }) => [
@@ -234,23 +247,6 @@ export default function HubSettingsPage() {
               <View style={styles.rowLeft}>
                 <Ionicons name="mail-outline" size={19} color={colors.mutedForeground} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Notifications</Text>
-              </View>
-            </Pressable>
-            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/settings/phone-number' as any);
-              }}
-              style={({ pressed }) => [
-                styles.listRow,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="call-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Phone Number</Text>
               </View>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -283,41 +279,7 @@ export default function HubSettingsPage() {
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync();
-                router.push('/settings/availability' as any);
-              }}
-              style={({ pressed }) => [
-                styles.listRow,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="time-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Availability</Text>
-              </View>
-            </Pressable>
-            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/settings/interests' as any);
-              }}
-              style={({ pressed }) => [
-                styles.listRow,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="rocket-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Interests & Topics</Text>
-              </View>
-            </Pressable>
-            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/settings/status-settings' as any);
+                router.push('/settings/story-settings' as any);
               }}
               style={({ pressed }) => [
                 styles.listRow,
@@ -326,7 +288,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="radio-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Status Settings</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Story Settings</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{statusExpiryText}</Text>
             </Pressable>
@@ -432,13 +394,11 @@ export default function HubSettingsPage() {
           </View>
         </View>
 
-        {/* 5. Pro Footer with App Icon, Version, and Copyright */}
+        {/* 5. Pro Footer with Active App Icon, Version, and Copyright */}
         <View style={styles.footerWrap}>
-          <Image
-            source={require('@/assets/images/icon.png')}
-            style={styles.footerAppIcon}
-            resizeMode="contain"
-          />
+          <View style={styles.footerAppIcon}>
+            <MiniChatAppIcon iconId={resolvedAppIcon} size={52} />
+          </View>
 
           <Text style={[styles.footerAppName, { color: colors.foreground }]}>
             MiniChat Mobile
@@ -502,6 +462,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  settingsCover: {
+    width: '100%',
+    position: 'relative',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -512,7 +476,7 @@ const styles = StyleSheet.create({
   headerBtn: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
+import { uploadMediaFile } from '@/services/uploadService';
 
 export default function ProfileSetupScreen() {
   const colors = useColors();
@@ -36,48 +37,83 @@ export default function ProfileSetupScreen() {
   const [email, setEmail] = useState(hasRealEmail ? user?.email || '' : '');
   const [about, setAbout] = useState(user?.aboutMe || 'Hey there! I am using MiniChat.');
   const [avatarUri, setAvatarUri] = useState<string | null>(user?.avatarUrl || null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const [isInitializing, setIsInitializing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const uploadPickedPhoto = async (localUri: string) => {
+    setAvatarUri(localUri);
+    setUploadingAvatar(true);
+    setErrorMessage('');
+    try {
+      const hostedUrl = await uploadMediaFile(localUri, { folder: 'avatars' });
+      setAvatarUri(hostedUrl);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Could not upload profile photo. Please try again.',
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const openLibraryPicker = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        await uploadPickedPhoto(res.assets[0].uri);
+      }
+    } catch {
+      Alert.alert('Photo Library', 'Could not open your photo library. Please check permissions in Settings.');
+    }
+  };
+
+  const openCameraPicker = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Required', 'Camera access is needed to take a photo.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        await uploadPickedPhoto(res.assets[0].uri);
+      }
+    } catch {
+      Alert.alert('Camera', 'Could not open the camera.');
+    }
+  };
+
   const handleChoosePhoto = () => {
+    if (uploadingAvatar) return;
     Haptics.selectionAsync();
     Alert.alert('Profile Photo', 'Choose how you want to add your photo', [
       {
-        text: 'Take Photo',
-        onPress: async () => {
-          const perm = await ImagePicker.requestCameraPermissionsAsync();
-          if (!perm.granted) {
-            Alert.alert('Permission Required', 'Camera access is needed to take a photo.');
-            return;
-          }
-          const res = await ImagePicker.launchCameraAsync({
-            allowsEditing: true,
-            aspect: [1, 1],
-            quality: 0.85,
-          });
-          if (!res.canceled && res.assets.length > 0) {
-            setAvatarUri(res.assets[0].uri);
-          }
+        text: 'Choose from Library',
+        onPress: () => {
+          setTimeout(() => {
+            void openLibraryPicker();
+          }, 180);
         },
       },
       {
-        text: 'Choose from Library',
-        onPress: async () => {
-          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (!perm.granted) {
-            Alert.alert('Permission Required', 'Photo library access is needed.');
-            return;
-          }
-          const res = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            allowsEditing: true,
-            aspect: [1, 1],
-            quality: 0.85,
-          });
-          if (!res.canceled && res.assets.length > 0) {
-            setAvatarUri(res.assets[0].uri);
-          }
+        text: 'Take Photo',
+        onPress: () => {
+          setTimeout(() => {
+            void openCameraPicker();
+          }, 180);
         },
       },
       ...(avatarUri
@@ -114,7 +150,7 @@ export default function ProfileSetupScreen() {
         ...(avatarUri ? { avatarUrl: avatarUri } : {}),
       });
 
-      // Brief WhatsApp-style "Initializing..." moment before entering chats
+      // Brief "Initializing..." moment before entering chats
       setTimeout(() => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.replace('/(tabs)/messages' as any);
@@ -165,11 +201,12 @@ export default function ProfileSetupScreen() {
             Please provide your name and an optional profile photo
           </Text>
 
-          {/* Avatar Picker */}
+          {/* Squircle Avatar Picker */}
           <Pressable
             onPress={handleChoosePhoto}
+            disabled={uploadingAvatar}
             style={({ pressed }) => [
-              styles.avatarCircle,
+              styles.avatarSquircle,
               {
                 backgroundColor: colors.card,
                 borderColor: avatarUri ? colors.primary : colors.border,
@@ -178,12 +215,16 @@ export default function ProfileSetupScreen() {
             ]}
           >
             {avatarUri ? (
-              <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+              <Image source={{ uri: avatarUri }} style={styles.avatarImage} resizeMode="cover" />
             ) : (
               <Ionicons name="camera" size={38} color={colors.mutedForeground} />
             )}
             <View style={[styles.camBadge, { backgroundColor: colors.primary }]}>
-              <Ionicons name={avatarUri ? 'pencil' : 'add'} size={15} color="#FFFFFF" />
+              {uploadingAvatar ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name={avatarUri ? 'pencil' : 'add'} size={15} color="#FFFFFF" />
+              )}
             </View>
           </Pressable>
 
@@ -356,10 +397,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: -10,
   },
-  avatarCircle: {
+  avatarSquircle: {
     width: 118,
     height: 118,
-    borderRadius: 59,
+    borderRadius: 22,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -369,15 +410,15 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 59,
+    borderRadius: 20,
   },
   camBadge: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
+    right: -6,
+    bottom: -6,
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },

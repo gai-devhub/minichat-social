@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Bell,
-  Clock,
   Eye,
   Globe,
   HardDrive,
@@ -27,7 +26,6 @@ import {
   NotificationsPanel,
 } from '../components/settings/GeneralPanels';
 import {
-  AvailabilityPanel,
   PhoneNumberPanel,
 } from '../components/settings/ProfileAndPreferencesPanels';
 import {
@@ -49,7 +47,6 @@ const SETTINGS_GROUPS = [
     items: [
       { key: 'profile', label: 'Profile', icon: <UserRound size={15} />, color: '#3B82F6' },
       { key: 'linked-devices', label: 'Linked devices', icon: <QrCode size={15} />, color: '#10B981' },
-      { key: 'availability', label: 'Availability', icon: <Clock size={15} />, color: '#F59E0B' },
       { key: 'phone-number', label: 'Phone number', icon: <Smartphone size={15} />, color: '#06B6D4' },
     ],
   },
@@ -216,7 +213,6 @@ export default function SettingsPage({ section }: { section: string }) {
           {activeSection === 'profile' && <ProfilePage embedded showQr={showProfileQr} />}
           {activeSection === 'linked-devices' && <LinkedDevicesPanel showMyQr={showMyQr} />}
           {activeSection === 'appearance' && <AppearancePanel />}
-          {activeSection === 'availability' && <AvailabilityPanel />}
           {activeSection === 'phone-number' && <PhoneNumberPanel />}
           {activeSection === 'privacy-settings' && <PrivacyPanel />}
           {activeSection === 'two-factor' && <TwoFactorPanel />}
@@ -238,7 +234,6 @@ function sectionDescription(section: SettingsSection) {
     profile: 'Update the details your contacts see.',
     'linked-devices': 'View connected devices, show your QR code, or link a new device.',
     appearance: 'Customize color theme, accent color, chat & system fonts, and display preferences.',
-    availability: 'Control your online status and Do Not Disturb preferences.',
     'phone-number': 'Manage the phone number on your account.',
     'privacy-settings': 'Control who sees your info and manage account security.',
     'two-factor': 'Add an extra verification password and recovery email.',

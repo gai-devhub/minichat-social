@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import { FloatingSaveButton } from '@/components/FloatingSaveButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
@@ -93,25 +94,10 @@ export default function ChangePasswordScreen() {
       <Stack.Screen
         options={{
           title: 'Change Password',
-          headerRight: step === 'password'
-            ? () => (
-                <Pressable
-                  disabled={submitting}
-                  onPress={() => void handleSavePassword()}
-                  style={({ pressed }) => [{ opacity: pressed || submitting ? 0.6 : 1, padding: 4 }]}
-                >
-                  {submitting ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
-                  ) : (
-                    <Ionicons name="checkmark" size={26} color={colors.primary} />
-                  )}
-                </Pressable>
-              )
-            : undefined,
         }}
       />
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 84 }]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
           {step === 'email' ? (
             'Enter your email address to receive a 6-digit verification code before updating your password.'
@@ -129,7 +115,7 @@ export default function ChangePasswordScreen() {
           <>
             <View style={styles.formGroup}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Email Address</Text>
-              <View style={[styles.inputWrapper, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.inputWrapper, { borderBottomColor: colors.border }]}>
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={email}
@@ -224,7 +210,7 @@ export default function ChangePasswordScreen() {
           <>
             <View style={styles.formGroup}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>New Password</Text>
-              <View style={[styles.inputWrapper, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.inputWrapper, { borderBottomColor: colors.border }]}>
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={newPassword}
@@ -242,7 +228,7 @@ export default function ChangePasswordScreen() {
 
             <View style={styles.formGroup}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Confirm New Password</Text>
-              <View style={[styles.inputWrapper, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.inputWrapper, { borderBottomColor: colors.border }]}>
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   value={confirmPassword}
@@ -259,6 +245,13 @@ export default function ChangePasswordScreen() {
           </>
         )}
       </ScrollView>
+
+      <FloatingSaveButton
+        visible={step === 'password'}
+        loading={submitting}
+        onPress={() => void handleSavePassword()}
+        accessibilityLabel="Save password"
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -270,8 +263,8 @@ const styles = StyleSheet.create({
   descriptionEmail: { fontFamily: 'Inter_600SemiBold' },
   formGroup: { marginBottom: 28 },
   label: { fontFamily: 'Inter_600SemiBold', fontSize: 11.5, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.9 },
-  inputWrapper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14 },
-  input: { flex: 1, paddingHorizontal: 16, paddingVertical: 14, fontFamily: 'Inter_400Regular', fontSize: 15.5 },
+  inputWrapper: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1.5, backgroundColor: 'transparent' },
+  input: { flex: 1, paddingHorizontal: 2, paddingVertical: 12, fontFamily: 'Inter_400Regular', fontSize: 15.5 },
   otpContainer: { position: 'relative' },
   otpRow: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   otpBox: {

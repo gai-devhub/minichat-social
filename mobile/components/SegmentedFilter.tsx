@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Text } from '@/context/theme-context';
@@ -16,6 +17,8 @@ export interface SegmentedFilterOption<T extends string = string> {
   key: T;
   label: string;
   badge?: number | string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  isAction?: boolean;
 }
 
 interface SegmentedFilterProps<T extends string = string> {
@@ -64,6 +67,8 @@ export function SegmentedFilter<T extends string = string>({
             key: option as T,
             label: option.charAt(0).toUpperCase() + option.slice(1),
             badge: undefined as number | string | undefined,
+            icon: undefined as keyof typeof Ionicons.glyphMap | undefined,
+            isAction: false,
           };
         }
         return option;
@@ -91,10 +96,10 @@ export function SegmentedFilter<T extends string = string>({
   }, []);
 
   const handleSelect = useCallback(
-    (key: T) => {
+    (key: T, isAction?: boolean) => {
       Haptics.selectionAsync();
       setOpen(false);
-      if (key !== value) {
+      if (isAction || key !== value) {
         onChange(key);
       }
     },
@@ -220,58 +225,75 @@ export function SegmentedFilter<T extends string = string>({
               },
             ]}
           >
-            {normalizedOptions.map((option) => {
-              const isActive = option.key === value;
+            {normalizedOptions.map((option, idx) => {
+              const isActive = !option.isAction && option.key === value;
               return (
-                <Pressable
-                  key={option.key}
-                  onPress={() => handleSelect(option.key)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: isActive }}
-                  style={({ pressed }) => [
-                    styles.option,
-                    colors.compactUi && styles.optionCompact,
-                    isActive && { backgroundColor: activeBg },
-                    pressed && !isActive && { backgroundColor: colors.muted },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.optionText,
-                      colors.compactUi && styles.optionTextCompact,
-                      {
-                        color: isActive ? colors.primary : colors.foreground,
-                        fontFamily: isActive ? 'Inter_700Bold' : 'Inter_600SemiBold',
-                      },
+                <React.Fragment key={option.key}>
+                  <Pressable
+                    onPress={() => handleSelect(option.key, option.isAction)}
+                    accessibilityRole={option.isAction ? 'button' : 'radio'}
+                    accessibilityState={option.isAction ? undefined : { checked: isActive }}
+                    style={({ pressed }) => [
+                      styles.option,
+                      colors.compactUi && styles.optionCompact,
+                      pressed && { backgroundColor: colors.muted },
                     ]}
                   >
-                    {option.label}
-                  </Text>
-                  {option.badge !== undefined && (
-                    <View
-                      style={[
-                        styles.badge,
-                        {
-                          backgroundColor: isActive ? colors.primary : colors.muted,
-                        },
-                      ]}
-                    >
+                    <View style={styles.optionLeft}>
+                      {option.icon ? (
+                        <Ionicons
+                          name={option.icon}
+                          size={15}
+                          color={isActive ? colors.primary : colors.mutedForeground}
+                        />
+                      ) : null}
                       <Text
+                        numberOfLines={1}
                         style={[
-                          styles.badgeText,
+                          styles.optionText,
+                          colors.compactUi && styles.optionTextCompact,
                           {
-                            color: isActive
-                              ? colors.primaryForeground
-                              : colors.mutedForeground,
+                            color: isActive ? colors.primary : colors.foreground,
+                            fontFamily: isActive ? 'Inter_600SemiBold' : 'Inter_500Medium',
                           },
                         ]}
                       >
-                        {option.badge}
+                        {option.label}
                       </Text>
                     </View>
+                    <View style={styles.optionRight}>
+                      {option.badge !== undefined && (
+                        <View
+                          style={[
+                            styles.badge,
+                            {
+                              backgroundColor: isActive ? colors.primary : colors.muted,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.badgeText,
+                              {
+                                color: isActive
+                                  ? colors.primaryForeground
+                                  : colors.mutedForeground,
+                              },
+                            ]}
+                          >
+                            {option.badge}
+                          </Text>
+                        </View>
+                      )}
+                      {isActive && (
+                        <Ionicons name="checkmark" size={15} color={colors.primary} />
+                      )}
+                    </View>
+                  </Pressable>
+                  {idx < normalizedOptions.length - 1 && (
+                    <View style={[styles.optionDivider, { backgroundColor: colors.border }]} />
                   )}
-                </Pressable>
+                </React.Fragment>
               );
             })}
           </View>
@@ -310,42 +332,53 @@ const styles = StyleSheet.create({
   },
   menu: {
     position: 'absolute',
-    minWidth: 94,
-    padding: 5,
-    gap: 2,
-    borderRadius: 13,
-    borderWidth: 1,
+    minWidth: 144,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.14,
     shadowRadius: 16,
     elevation: 10,
+    overflow: 'hidden',
   },
   menuCompact: {
-    minWidth: 86,
-    padding: 4,
-    borderRadius: 11,
+    minWidth: 132,
+    borderRadius: 12,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 9,
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   optionCompact: {
-    paddingVertical: 5.5,
-    paddingHorizontal: 9,
-    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  optionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  optionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  optionDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   optionText: {
-    fontSize: 13,
+    fontSize: 13.5,
     letterSpacing: -0.1,
   },
   optionTextCompact: {
-    fontSize: 12,
+    fontSize: 12.5,
   },
   badge: {
     paddingHorizontal: 5.5,

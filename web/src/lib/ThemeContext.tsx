@@ -155,10 +155,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     link.href = href;
 
-    // 2. Update Electron macOS Dock icon
+    // 2. Update Electron or Tauri macOS Dock icon
     const bridge = (window as Window & { minichatDesktop?: { setAppIcon?: (id: string) => Promise<boolean> } })
       .minichatDesktop;
-    bridge?.setAppIcon?.(iconId).catch(() => {});
+    if (bridge?.setAppIcon) {
+      bridge.setAppIcon(iconId).catch(() => {});
+    } else if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('set_app_icon', { iconId }))
+        .catch(() => {});
+    }
   }, [systemPrefs.appIcon, systemPrefs.seasonalAnimations, systemPrefs.seasonalOverride]);
 
   useEffect(() => {

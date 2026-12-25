@@ -22,7 +22,7 @@ import { useColors } from '@/hooks/useColors';
 import { FONTS_LIST } from '@/hooks/useFonts';
 import { uploadMediaFile } from '@/services/uploadService';
 import { isImagePreloaded, markImageLoaded, preloadStoryMedia } from '@/services/mediaPreload';
-import { StoryViewerModal, StatusStory } from '@/components/status/StoryViewerModal';
+import { StoryViewerModal, StatusStory } from '@/components/stories/StoryViewerModal';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 
 const PRIMARY_STATUS_COLORS = [

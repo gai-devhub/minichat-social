@@ -25,7 +25,7 @@ export function ModalCloseButton({ onPress }: ModalCloseButtonProps) {
         {
           width: btnSize,
           height: btnSize,
-          borderRadius: Math.round(btnSize * 0.35),
+          borderRadius: Math.round(btnSize / 2),
           backgroundColor: colors.card,
           opacity: pressed ? 0.75 : 1,
         },
@@ -33,7 +33,7 @@ export function ModalCloseButton({ onPress }: ModalCloseButtonProps) {
       accessibilityRole="button"
       accessibilityLabel="Close modal"
     >
-      <Ionicons name="close" size={Math.round(btnSize * 0.56)} color={colors.foreground} />
+      <Ionicons name="close" size={Math.round(btnSize * 0.56)} color={colors.primary} />
     </Pressable>
   );
 }

@@ -10,6 +10,8 @@ export default function AuthLayout() {
       }}
     >
       <Stack.Screen name="welcome" />
+      <Stack.Screen name="terms" />
+      <Stack.Screen name="privacy" />
       <Stack.Screen name="phone-verify" />
       <Stack.Screen name="otp-verify" />
       <Stack.Screen name="restore-backup" />

@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   galleryGridContent: {
-    paddingBottom: 12,
+    paddingBottom: 76,
   },
   galleryBrowserContent: {
     flex: 1,
@@ -892,17 +892,22 @@ const styles = StyleSheet.create({
   },
   quickPickConfirmBtn: {
     position: 'absolute',
-    bottom: 8,
-    right: 4,
-    zIndex: 2,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    bottom: 22,
+    right: 12,
+    zIndex: 20,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 8,
   },
   quickPickConfirmGlass: {
     ...StyleSheet.absoluteFill,
@@ -983,7 +988,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   galleryGridContentCompact: {
-    paddingBottom: 8,
+    paddingBottom: 66,
   },
   galleryGridRowCompact: {
     marginBottom: 6,
@@ -1035,9 +1040,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   quickPickConfirmBtnCompact: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    bottom: 18,
+    right: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   samplePhotoEmptyCardCompact: {
     paddingVertical: 14,

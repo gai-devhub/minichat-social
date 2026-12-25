@@ -36,7 +36,7 @@ export async function uploadMediaFile(
   uri: string,
   options?: {
     filename?: string;
-    folder?: 'media' | 'avatars' | 'audios' | 'videos' | 'stories';
+    folder?: 'media' | 'avatars' | 'audios' | 'videos' | 'stories' | 'reels';
     mimeType?: string;
   }
 ): Promise<string> {
@@ -202,9 +202,6 @@ export async function uploadMediaFile(
 
     if (!result.url || !/^https?:\/\//i.test(result.url)) {
       throw new Error('The upload service did not return a hosted media URL.');
-    }
-    if (/\/uploads\//i.test(result.url)) {
-      throw new Error('S3 storage is unavailable; the server returned a local-storage URL instead.');
     }
     return result.url;
   } catch (error) {

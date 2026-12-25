@@ -1,32 +1,36 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { View, StyleSheet, Pressable, ScrollView, Alert, Modal, KeyboardAvoidingView, Platform, Switch, Image } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import {
   ChatDoodleBackground,
   DOODLE_PRESET_ACCENT,
-  DOODLE_PRESET_DEFAULT,
   isDoodlePreset,
 } from '@/components/ChatDoodleBackground';
+import { StyledMessageBubble } from '@/components/chat/StyledMessageBubble';
 import { useColors } from '@/hooks/useColors';
-import { useFonts, FONTS_LIST } from '@/hooks/useFonts';
+import { useFonts } from '@/hooks/useFonts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
-import ColorPicker, { HueSlider, Panel1 } from 'reanimated-color-picker';
 import { ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
 import { SeasonalHatSvg } from '@/components/SeasonalDecor';
 import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } from '@/components/AppIcons';
 
 const SYSTEM_TABS = [
-  { id: 'display', label: 'Display', icon: 'tv-outline' },
-  { id: 'performance', label: 'Performance', icon: 'flash-outline' },
-  { id: 'accessibility', label: 'Accessibility', icon: 'accessibility-outline' },
-  { id: 'storage', label: 'Storage', icon: 'server-outline' },
+  { id: 'display', label: 'Display', icon: 'tv-outline', subtitle: 'UI font, OLED black, compact layout & themes' },
+  { id: 'performance', label: 'Performance', icon: 'flash-outline', subtitle: 'Motion, media playback & haptics' },
+  { id: 'accessibility', label: 'Accessibility', icon: 'accessibility-outline', subtitle: 'Contrast, audio feedback & view limits' },
+  { id: 'storage', label: 'Storage', icon: 'server-outline', subtitle: 'Cache, downloads & chat archive' },
 ] as const;
+
+const VIEW_LIMIT_OPTIONS: { value: 0 | 1 | 2; label: string; desc: string }[] = [
+  { value: 0, label: 'Off', desc: 'Messages stay visible normally without a view limit' },
+  { value: 1, label: '1× View Once', desc: 'Recipients can view each message only once' },
+  { value: 2, label: '2× View Twice', desc: 'Recipients can view each message up to twice' },
+];
 
 type SystemTabId = typeof SYSTEM_TABS[number]['id'];
 
@@ -63,28 +67,29 @@ export default function AppearanceScreen() {
   } = useFonts();
   const insets = useSafeAreaInsets();
   
-  const [accent, setAccent] = useState(accentColor || colors.primary);
-  const [showAccentPicker, setShowAccentPicker] = useState(false);
-  const [customHexInput, setCustomHexInput] = useState(accentColor || colors.primary);
-  const [showBgPicker, setShowBgPicker] = useState(false);
-  const [bgUrlInput, setBgUrlInput] = useState('');
-  
-  // Font modal state
+  const accent = accentColor || colors.primary;
+
+  // Font modal state (for System UI Font row)
   const [showFontModal, setShowFontModal] = useState(false);
-  const [fontPickerTarget, setFontPickerTarget] = useState<'chat' | 'system'>('chat');
+
+  // View-Once / Twice selection modal state
+  const [showViewLimitModal, setShowViewLimitModal] = useState(false);
 
   // System Tabs state
-  const [selectedSystemTab, setSelectedSystemTab] = useState<SystemTabId>('display');
   
   // Display tab states
   const [autoThemeSchedule, setAutoThemeSchedule] = useState(true);
 
-  React.useEffect(() => {
-    if (accentColor) {
-      setAccent(accentColor);
-      setCustomHexInput(accentColor);
-    }
-  }, [accentColor]);
+  const currentViewLimit: 0 | 1 | 2 = systemPrefs.defaultViewLimit ?? 0;
+  const currentViewLimitLabel =
+    VIEW_LIMIT_OPTIONS.find((opt) => opt.value === currentViewLimit)?.label ?? 'Off';
+
+  const selectedAppIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+  const resolvedAppIcon = resolveAppIconId(selectedAppIcon);
+  const appIconLabel =
+    selectedAppIcon === 'auto'
+      ? 'Auto'
+      : APP_ICON_CATALOG.find((item) => item.id === selectedAppIcon)?.name || 'Classic';
 
   const themes = [
     { id: 'light', label: 'Light Mode', icon: 'sunny-outline' as const },
@@ -92,69 +97,10 @@ export default function AppearanceScreen() {
     { id: 'system', label: 'System Default', icon: 'settings-outline' as const },
   ];
 
-  const handleApplyCustomHex = () => {
-    let hex = customHexInput.trim();
-    if (!hex) hex = accent;
-    if (!hex.startsWith('#')) hex = `#${hex}`;
-    if (/^#([0-9A-F]{3}){1,2}$/i.test(hex)) {
-      setAccent(hex);
-      setCustomHexInput(hex);
-      setAccentColor(hex);
-      setShowAccentPicker(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } else {
-      Alert.alert('Invalid Color', 'Please enter a valid hex color, such as #0E7490.');
-    }
-  };
-
-  const handleColorPickerComplete = ({ hex }: { hex: string }) => {
-    setAccent(hex);
-    setCustomHexInput(hex);
-    setAccentColor(hex);
-  };
-
-  const handleOpenChatFontModal = () => {
-    setFontPickerTarget('chat');
-    setSearchQuery('');
-    setShowFontModal(true);
-    Haptics.selectionAsync();
-  };
-
   const handleOpenSystemFontModal = () => {
-    setFontPickerTarget('system');
     setSearchQuery('');
     setShowFontModal(true);
     Haptics.selectionAsync();
-  };
-
-  const handlePickChatBackground = async () => {
-    try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('Permission needed', 'Please allow photo library access to pick a chat background.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.85,
-      });
-      if (!result.canceled && result.assets[0]?.uri) {
-        setChatBackground(result.assets[0].uri);
-        setShowBgPicker(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    } catch {
-      Alert.alert('Error', 'Could not pick background image.');
-    }
-  };
-
-  const handleApplyBgUrl = () => {
-    const trimmed = bgUrlInput.trim();
-    if (!trimmed) return;
-    setChatBackground(trimmed);
-    setBgUrlInput('');
-    setShowBgPicker(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleClearFontCache = () => {
@@ -204,11 +150,24 @@ export default function AppearanceScreen() {
     Alert.alert('UI Engine Refreshed', 'Layout buffers and fonts re-synchronized.');
   };
 
+  const params = useLocalSearchParams<{ section?: string }>();
+  const activeSystemSection: SystemTabId | null =
+    params.section === 'display' ||
+    params.section === 'performance' ||
+    params.section === 'accessibility' ||
+    params.section === 'storage'
+      ? params.section
+      : null;
+  const activeSystemTabMeta = activeSystemSection
+    ? SYSTEM_TABS.find((t) => t.id === activeSystemSection)
+    : null;
+  const selectedSystemTab: SystemTabId = activeSystemSection ?? 'display';
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
-          title: 'Appearance',
+          title: activeSystemTabMeta ? activeSystemTabMeta.label : 'Appearance',
           headerTitleStyle: { fontFamily: colors.systemFontFamilyBold },
         }}
       />
@@ -223,273 +182,22 @@ export default function AppearanceScreen() {
         keyboardShouldPersistTaps="handled"
       >
         
+        {!activeSystemSection && (
+          <>
         {/* Chat Preview */}
         <View style={[styles.sectionWrap, styles.previewSection]}>
           <View style={styles.previewHeader}>
             <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
               CHAT PREVIEW
             </Text>
-            
-            {/* Header Action Buttons (Font Picker & Color Picker) */}
-            <View style={styles.headerActionsRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Choose chat font"
-                onPress={handleOpenChatFontModal}
-                style={[
-                  styles.headerIconTrigger,
-                  colors.compactUi && { width: 32, height: 32, borderRadius: 10 },
-                  {
-                    backgroundColor: showFontModal && fontPickerTarget === 'chat' ? colors.primary : colors.background,
-                    borderColor: showFontModal && fontPickerTarget === 'chat' ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="text"
-                  size={colors.compactUi ? 16 : 19}
-                  color={showFontModal && fontPickerTarget === 'chat' ? colors.primaryForeground : colors.primary}
-                />
-              </Pressable>
-
-              <View style={styles.colorPickerWrapper}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose accent color"
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setShowAccentPicker((visible) => !visible);
-                  }}
-                  style={[
-                    styles.headerIconTrigger,
-                    colors.compactUi && { width: 32, height: 32, borderRadius: 10 },
-                    {
-                      backgroundColor: showAccentPicker ? colors.primary : colors.background,
-                      borderColor: showAccentPicker ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="color-palette-outline"
-                    size={colors.compactUi ? 16 : 19}
-                    color={showAccentPicker ? colors.primaryForeground : colors.primary}
-                  />
-                </Pressable>
-                {showAccentPicker && (
-                  <View style={[styles.accentPopover, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <View style={styles.pickerHeader}>
-                      <View style={styles.pickerTitleRow}>
-                        <View style={[styles.pickerColorPreview, { backgroundColor: accent }]} />
-                        <Text style={[styles.pickerTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                          {accent.toUpperCase()}
-                        </Text>
-                      </View>
-                      <Pressable onPress={() => setShowAccentPicker(false)} hitSlop={8} style={styles.pickerCloseButton}>
-                        <Ionicons name="close" size={15} color={colors.mutedForeground} />
-                      </Pressable>
-                    </View>
-
-                    <ColorPicker
-                      value={accent}
-                      onCompleteJS={handleColorPickerComplete}
-                      style={styles.reanimatedPicker}
-                    >
-                      <Panel1 style={styles.colorPickerPanel} />
-                      <HueSlider style={styles.colorPickerHue} />
-                    </ColorPicker>
-
-                    <View style={styles.hexInputRow}>
-                      <TextInput
-                        value={customHexInput}
-                        onChangeText={setCustomHexInput}
-                        placeholder="Hex e.g. #0E7490"
-                        placeholderTextColor={colors.mutedForeground}
-                        style={[
-                          styles.hexTextInput,
-                          {
-                            color: colors.foreground,
-                            borderColor: colors.border,
-                            backgroundColor: colors.background,
-                            fontFamily: colors.systemFontFamily,
-                          },
-                        ]}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                      />
-                      <Pressable onPress={handleApplyCustomHex} style={[styles.applyHexButton, { backgroundColor: colors.primary }]}>
-                        <Text style={[styles.applyHexButtonText, { color: colors.primaryForeground, fontFamily: colors.systemFontFamilyBold }]}>
-                          Apply
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.colorPickerWrapper}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose chat background"
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setShowAccentPicker(false);
-                    setShowBgPicker((visible) => !visible);
-                  }}
-                  style={[
-                    styles.headerIconTrigger,
-                    colors.compactUi && { width: 32, height: 32, borderRadius: 10 },
-                    {
-                      backgroundColor: showBgPicker ? colors.primary : colors.background,
-                      borderColor: showBgPicker ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="image-outline"
-                    size={colors.compactUi ? 16 : 19}
-                    color={showBgPicker ? colors.primaryForeground : colors.primary}
-                  />
-                </Pressable>
-                {showBgPicker && (
-                  <View style={[styles.accentPopover, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <View style={styles.pickerHeader}>
-                      <Text style={[styles.pickerTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Chat Background
-                      </Text>
-                      <Pressable onPress={() => setShowBgPicker(false)} hitSlop={8} style={styles.pickerCloseButton}>
-                        <Ionicons name="close" size={15} color={colors.mutedForeground} />
-                      </Pressable>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                      <Pressable
-                        onPress={() => {
-                          setChatBackground(DOODLE_PRESET_DEFAULT);
-                          setShowBgPicker(false);
-                          Haptics.selectionAsync();
-                        }}
-                        style={[
-                          styles.applyHexButton,
-                          {
-                            flex: 1,
-                            backgroundColor:
-                              chatBackground === DOODLE_PRESET_DEFAULT ? colors.primary : colors.secondary,
-                            alignItems: 'center',
-                            flexDirection: 'row',
-                            justifyContent: 'center',
-                            gap: 5,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name="sparkles-outline"
-                          size={14}
-                          color={chatBackground === DOODLE_PRESET_DEFAULT ? '#FFFFFF' : colors.foreground}
-                        />
-                        <Text
-                          style={[
-                            styles.applyHexButtonText,
-                            {
-                              color:
-                                chatBackground === DOODLE_PRESET_DEFAULT ? '#FFFFFF' : colors.foreground,
-                              fontFamily: colors.systemFontFamilyBold,
-                            },
-                          ]}
-                        >
-                          Doodle
-                        </Text>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => {
-                          setChatBackground(DOODLE_PRESET_ACCENT);
-                          setShowBgPicker(false);
-                          Haptics.selectionAsync();
-                        }}
-                        style={[
-                          styles.applyHexButton,
-                          {
-                            flex: 1,
-                            backgroundColor:
-                              chatBackground === DOODLE_PRESET_ACCENT ? colors.primary : colors.secondary,
-                            alignItems: 'center',
-                            flexDirection: 'row',
-                            justifyContent: 'center',
-                            gap: 5,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name="color-palette-outline"
-                          size={14}
-                          color={chatBackground === DOODLE_PRESET_ACCENT ? '#FFFFFF' : colors.foreground}
-                        />
-                        <Text
-                          style={[
-                            styles.applyHexButtonText,
-                            {
-                              color:
-                                chatBackground === DOODLE_PRESET_ACCENT ? '#FFFFFF' : colors.foreground,
-                              fontFamily: colors.systemFontFamilyBold,
-                            },
-                          ]}
-                        >
-                          Accent Doodle
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <Pressable
-                      onPress={() => void handlePickChatBackground()}
-                      style={[styles.applyHexButton, { backgroundColor: colors.secondary, marginBottom: 10, width: '100%', alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }]}
-                    >
-                      <Ionicons name="images-outline" size={15} color={colors.foreground} />
-                      <Text style={[styles.applyHexButtonText, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Choose from Photos
-                      </Text>
-                    </Pressable>
-                    <View style={styles.hexInputRow}>
-                      <TextInput
-                        value={bgUrlInput}
-                        onChangeText={setBgUrlInput}
-                        placeholder="Paste image URL..."
-                        placeholderTextColor={colors.mutedForeground}
-                        style={[
-                          styles.hexTextInput,
-                          {
-                            color: colors.foreground,
-                            borderColor: colors.border,
-                            backgroundColor: colors.background,
-                            fontFamily: colors.systemFontFamily,
-                          },
-                        ]}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                      />
-                      <Pressable onPress={handleApplyBgUrl} style={[styles.applyHexButton, { backgroundColor: colors.primary }]}>
-                        <Text style={[styles.applyHexButtonText, { color: colors.primaryForeground, fontFamily: colors.systemFontFamilyBold }]}>
-                          Set
-                        </Text>
-                      </Pressable>
-                    </View>
-                    {Boolean(chatBackground) && (
-                      <Pressable
-                        onPress={() => {
-                          setChatBackground('');
-                          setShowBgPicker(false);
-                          Haptics.selectionAsync();
-                        }}
-                        style={{ marginTop: 10, paddingVertical: 6, alignItems: 'center' }}
-                      >
-                        <Text style={{ color: '#EF4444', fontSize: 13, fontFamily: colors.systemFontFamilyBold }}>
-                          Remove background
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-              </View>
-            </View>
           </View>
-          <View style={[styles.previewBox, colors.compactUi && { padding: 10, gap: 6 }, { backgroundColor: colors.card, borderColor: colors.border, overflow: 'hidden', position: 'relative' }]}>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/settings/chat-style' as any);
+            }}
+            style={[styles.previewBox, colors.compactUi && { padding: 10, gap: 6 }, { backgroundColor: colors.card, borderColor: colors.border, overflow: 'hidden', position: 'relative' }]}
+          >
             {isDoodlePreset(chatBackground) ? (
               <ChatDoodleBackground
                 variant={chatBackground === DOODLE_PRESET_ACCENT ? 'accent' : 'default'}
@@ -500,54 +208,106 @@ export default function AppearanceScreen() {
                 <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.7 }]} pointerEvents="none" />
               </>
             ) : null}
-            {/* Received */}
-            <View style={styles.msgReceived}>
-              <View style={[styles.leftBar, { backgroundColor: colors.foreground }]} />
-              <View style={styles.msgBody}>
-                <Text {...({ preserveFont: true } as any)} style={[styles.msgText, { color: colors.foreground, fontFamily: colors.chatFontFamily }]}>
-                  Hello Gilbert, how are you doing?
-                </Text>
-                <Text style={[styles.msgTime, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>11:21 AM</Text>
-              </View>
-            </View>
-            {/* Sent */}
-            <View style={styles.msgSentWrap}>
-              <View style={styles.msgSent}>
-                <Text {...({ preserveFont: true } as any)} style={[styles.msgText, { color: colors.foreground, textAlign: 'right', fontFamily: colors.chatFontFamily }]}>
-                  hello there, boss
-                </Text>
-                <View style={styles.msgTimeSentRow}>
-                  <Text style={[styles.msgTime, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>12:04 PM ✓</Text>
-                </View>
-              </View>
-              <View style={[styles.rightBar, { backgroundColor: accent }]} />
-            </View>
-            {/* Received */}
-            <View style={styles.msgReceived}>
-              <View style={[styles.leftBar, { backgroundColor: colors.foreground }]} />
-              <View style={styles.msgBody}>
-                <Text {...({ preserveFont: true } as any)} style={[styles.msgText, { color: colors.foreground, fontFamily: colors.chatFontFamily }]}>
-                  Typography looks crisp and smooth, which font is it?
-                </Text>
-                <Text style={[styles.msgTime, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>12:05 PM</Text>
-              </View>
-            </View>
-            {/* Sent */}
-            <View style={styles.msgSentWrap}>
-              <View style={styles.msgSent}>
-                <Text {...({ preserveFont: true } as any)} style={[styles.msgText, { color: colors.foreground, textAlign: 'right', fontFamily: colors.chatFontFamily }]}>
-                Please the font is {chatFont}
-                </Text>
-                <View style={styles.msgTimeSentRow}>
-                  <Text style={[styles.msgTime, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>12:04 PM ✓</Text>
-                </View>
-              </View>
-              <View style={[styles.rightBar, { backgroundColor: accent }]} />
-            </View>
-          </View>
-          <Text style={[styles.helperText, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-            This is how your chats will look with the selected font, accent color, and theme.
+            {(() => {
+              const previewStyle = systemPrefs.chatBubbleStyle ?? 'line';
+              const previewFontSize = systemPrefs.chatFontSize ?? 15;
+              const previewTickStyle = systemPrefs.chatTickStyle ?? 'classic';
+              const previewMessages = [
+                { id: '1', mine: false, text: 'Hello Gilbert, how are you doing?', time: '11:21 AM' },
+                { id: '2', mine: true, text: 'hello there, boss', time: '12:04 PM' },
+                { id: '3', mine: false, text: 'Typography looks crisp and smooth, which font is it?', time: '12:05 PM' },
+                { id: '4', mine: true, text: `Please the font is ${activeFontItem.name}`, time: '12:04 PM' },
+              ];
+
+              return previewMessages.map((msg) => (
+                <StyledMessageBubble
+                  key={msg.id}
+                  bubbleStyle={previewStyle}
+                  mine={msg.mine}
+                  text={msg.text}
+                  time={msg.time}
+                  accentColor={accent}
+                  fontFamily={colors.chatFontFamily}
+                  fontSize={previewFontSize}
+                  tickStyle={previewTickStyle}
+                />
+              ));
+            })()}
+          </Pressable>
+        </View>
+
+        {/* Personalize Navigation Rows (Chat Style & App Icon) */}
+        <View style={styles.sectionWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
+            PERSONALIZE
           </Text>
+          <View style={styles.listContainer}>
+            <Pressable
+              style={({ pressed }) => [styles.listRow, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/settings/chat-style' as any);
+              }}
+            >
+              <View style={[styles.rowLeft, { flex: 1, paddingRight: 10 }]}>
+                <Ionicons
+                  name="color-palette-outline"
+                  size={20}
+                  color={colors.primary}
+                  style={{ marginRight: 14, width: 22, textAlign: 'center' }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowLabel, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                    Chat Style
+                  </Text>
+                  <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
+                    Wallpaper, accent color &amp; fonts
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.navRightMeta}>
+                <View style={[styles.accentDot, { backgroundColor: accent }]} />
+                <Text style={[styles.navMetaText, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
+                  {activeFontItem.name}
+                </Text>
+                <Ionicons name="chevron-forward" size={17} color={colors.mutedForeground} />
+              </View>
+            </Pressable>
+
+            <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 56 }]} />
+
+            <Pressable
+              style={({ pressed }) => [styles.listRow, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/settings/app-icon' as any);
+              }}
+            >
+              <View style={[styles.rowLeft, { flex: 1, paddingRight: 10 }]}>
+                <Ionicons
+                  name="apps-outline"
+                  size={20}
+                  color={colors.primary}
+                  style={{ marginRight: 14, width: 22, textAlign: 'center' }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowLabel, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                    App Icon
+                  </Text>
+                  <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
+                    {APP_ICON_CATALOG.length} styles &amp; seasonal auto-switch
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.navRightMeta}>
+                <MiniChatAppIcon iconId={resolvedAppIcon} size={24} />
+                <Text style={[styles.navMetaText, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
+                  {appIconLabel}
+                </Text>
+                <Ionicons name="chevron-forward" size={17} color={colors.mutedForeground} />
+              </View>
+            </Pressable>
+          </View>
         </View>
 
         {/* Color Theme Section */}
@@ -597,59 +357,52 @@ export default function AppearanceScreen() {
           </Text>
         </View>
 
-        {/* System Tabs & Actions Section */}
+        {/* System Preferences Vertical List (Navigates to Dedicated Sub-Pages) */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
+          <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
             SYSTEM PREFERENCES
           </Text>
-          
-          {/* System Tabs Navigation */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.systemTabsScroll}
-          >
-            {SYSTEM_TABS.map((tab) => {
-              const isSelected = selectedSystemTab === tab.id;
-              return (
+          <View style={styles.listContainer}>
+            {SYSTEM_TABS.map((tab, idx) => (
+              <React.Fragment key={tab.id}>
                 <Pressable
-                  key={tab.id}
                   onPress={() => {
                     Haptics.selectionAsync();
-                    setSelectedSystemTab(tab.id as SystemTabId);
+                    router.push({ pathname: '/settings/appearance', params: { section: tab.id } } as any);
                   }}
-                  style={[
-                    styles.systemTabChip,
-                    colors.compactUi && { paddingVertical: 6, paddingHorizontal: 11 },
-                    {
-                      backgroundColor: isSelected ? colors.primary : colors.card,
-                      borderColor: isSelected ? colors.primary : colors.border,
-                    },
-                  ]}
+                  style={({ pressed }) => [styles.listRow, pressed && { opacity: 0.7 }]}
                 >
-                  <Ionicons
-                    name={tab.icon as any}
-                    size={15}
-                    color={isSelected ? colors.primaryForeground : colors.mutedForeground}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.systemTabChipText,
-                      {
-                        color: isSelected ? colors.primaryForeground : colors.foreground,
-                        fontFamily: isSelected ? colors.systemFontFamilyBold : colors.systemFontFamily,
-                      },
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
+                  <View style={[styles.rowLeft, { flex: 1, paddingRight: 10 }]}>
+                    <Ionicons
+                      name={tab.icon as any}
+                      size={20}
+                      color={colors.mutedForeground}
+                      style={{ marginRight: 14, width: 22, textAlign: 'center' }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rowLabel, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                        {tab.label}
+                      </Text>
+                      <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
+                        {tab.subtitle}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+                {idx < SYSTEM_TABS.length - 1 && (
+                  <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+                )}
+              </React.Fragment>
+            ))}
+          </View>
+        </View>
+          </>
+        )}
 
-          {/* Tab Actions Content */}
+        {/* Dedicated System Preference Sub-Page Content */}
+        {Boolean(activeSystemSection) && (
+        <View style={styles.sectionWrap}>
           <View style={styles.systemActionsList}>
             {selectedSystemTab === 'display' && (
               <>
@@ -870,94 +623,6 @@ export default function AppearanceScreen() {
 
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                {/* Custom App Icon Gallery (16 Styles) */}
-                {(() => {
-                  const selectedIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
-                  const autoResolved = resolveAppIconId('auto');
-                  return (
-                    <View style={styles.iconGallerySection}>
-                      <View style={styles.iconGalleryHead}>
-                        <Ionicons name="apps-outline" size={20} color={colors.primary} style={styles.actionIcon} />
-                        <View style={styles.actionTextWrap}>
-                          <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                            App Icon ({APP_ICON_CATALOG.length} Styles)
-                          </Text>
-                          <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                            Pick an occasion icon or your favorite custom style
-                          </Text>
-                        </View>
-                      </View>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.seasonalChipsScroll}
-                      >
-                        <Pressable
-                          onPress={() => {
-                            Haptics.selectionAsync();
-                            updateSystemPrefs({ appIcon: 'auto' });
-                          }}
-                          style={[
-                            styles.appIconTile,
-                            {
-                              backgroundColor: selectedIcon === 'auto' ? colors.primary + '1F' : colors.card,
-                              borderColor: selectedIcon === 'auto' ? colors.primary : colors.border,
-                            },
-                          ]}
-                        >
-                          <MiniChatAppIcon iconId={autoResolved} size={44} />
-                          <Text
-                            style={[
-                              styles.appIconLabel,
-                              {
-                                color: selectedIcon === 'auto' ? colors.primary : colors.foreground,
-                                fontFamily: selectedIcon === 'auto' ? colors.systemFontFamilyBold : colors.systemFontFamily,
-                              },
-                            ]}
-                          >
-                            Auto
-                          </Text>
-                        </Pressable>
-                        {APP_ICON_CATALOG.map((icon) => {
-                          const active = selectedIcon === icon.id;
-                          return (
-                            <Pressable
-                              key={icon.id}
-                              onPress={() => {
-                                Haptics.selectionAsync();
-                                updateSystemPrefs({ appIcon: icon.id });
-                              }}
-                              style={[
-                                styles.appIconTile,
-                                {
-                                  backgroundColor: active ? colors.primary + '1F' : colors.card,
-                                  borderColor: active ? colors.primary : colors.border,
-                                },
-                              ]}
-                            >
-                              <MiniChatAppIcon iconId={icon.id} size={44} />
-                              <Text
-                                style={[
-                                  styles.appIconLabel,
-                                  {
-                                    color: active ? colors.primary : colors.foreground,
-                                    fontFamily: active ? colors.systemFontFamilyBold : colors.systemFontFamily,
-                                  },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {icon.name}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </ScrollView>
-                    </View>
-                  );
-                })()}
-
-                <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
-
                 <View style={styles.systemActionRow}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="link-outline" size={20} color="#3B82F6" style={styles.actionIcon} />
@@ -966,7 +631,7 @@ export default function AppearanceScreen() {
                         Rich Link Previews
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Show WhatsApp &amp; Telegram-style cards for web links
+                        Show rich preview cards for web links
                       </Text>
                     </View>
                   </View>
@@ -1050,8 +715,17 @@ export default function AppearanceScreen() {
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.iconGallerySection}>
-                  <View style={styles.iconGalleryHead}>
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setShowViewLimitModal(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.systemActionRow,
+                    { backgroundColor: pressed ? colors.card : 'transparent' },
+                  ]}
+                >
+                  <View style={styles.systemActionLeft}>
                     <Ionicons name="eye-outline" size={20} color="#8B5CF6" style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
@@ -1062,44 +736,13 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View style={[styles.seasonalChipsScroll, { flexDirection: 'row' }]}>
-                    {([
-                      { val: 0, label: 'Off' },
-                      { val: 1, label: '1× View Once' },
-                      { val: 2, label: '2× View Twice' },
-                    ] as const).map((opt) => {
-                      const active = (systemPrefs.defaultViewLimit ?? 0) === opt.val;
-                      return (
-                        <Pressable
-                          key={opt.val}
-                          onPress={() => {
-                            Haptics.selectionAsync();
-                            updateSystemPrefs({ defaultViewLimit: opt.val });
-                          }}
-                          style={[
-                            styles.seasonalChip,
-                            {
-                              backgroundColor: active ? colors.primary + '20' : colors.card,
-                              borderColor: active ? colors.primary : colors.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.seasonalChipText,
-                              {
-                                color: active ? colors.primary : colors.foreground,
-                                fontFamily: active ? colors.systemFontFamilyBold : colors.systemFontFamily,
-                              },
-                            ]}
-                          >
-                            {opt.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                  <View style={styles.rowRight}>
+                    <Text style={[styles.rowValue, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
+                      {currentViewLimitLabel}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={17} color={colors.mutedForeground} />
                   </View>
-                </View>
+                </Pressable>
               </>
             )}
 
@@ -1312,6 +955,7 @@ export default function AppearanceScreen() {
             )}
           </View>
         </View>
+        )}
       </ScrollView>
 
       {/* Font Selector Modal (Bottom Sheet Style) */}
@@ -1334,12 +978,10 @@ export default function AppearanceScreen() {
             <View style={styles.sheetHeader}>
               <View>
                 <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  {fontPickerTarget === 'chat' ? 'Select Chat Font' : 'Select System Font'}
+                  Select System Font
                 </Text>
                 <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  {fontPickerTarget === 'chat'
-                    ? 'Applied to conversation bubbles & messages'
-                    : 'Applied to entire app & system UI'}
+                  Applied to entire app &amp; system UI
                 </Text>
               </View>
               <ModalCloseButton onPress={() => setShowFontModal(false)} />
@@ -1369,7 +1011,7 @@ export default function AppearanceScreen() {
             <ScrollView
               style={styles.fontsScrollList}
               contentContainerStyle={styles.fontsScrollContent}
-              showsVerticalScrollIndicator={true}
+              showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
               {fonts.length === 0 ? (
@@ -1380,8 +1022,7 @@ export default function AppearanceScreen() {
                 </View>
               ) : (
                 fonts.map((item, index) => {
-                  const currentSelected = fontPickerTarget === 'chat' ? chatFont : systemFont;
-                  const isSelected = currentSelected === item.id;
+                  const isSelected = systemFont === item.id;
                   return (
                     <React.Fragment key={item.id}>
                       <Pressable
@@ -1391,11 +1032,7 @@ export default function AppearanceScreen() {
                           pressed && { opacity: 0.7 },
                         ]}
                         onPress={() => {
-                          if (fontPickerTarget === 'chat') {
-                            setChatFont(item.id);
-                          } else {
-                            setSystemFont(item.id);
-                          }
+                          setSystemFont(item.id);
                           Haptics.selectionAsync();
                         }}
                       >
@@ -1427,6 +1064,66 @@ export default function AppearanceScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Default View-Once / Twice Mode Selection Modal */}
+      <Modal
+        visible={showViewLimitModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowViewLimitModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setShowViewLimitModal(false)}>
+          <Pressable
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: colors.background,
+                paddingBottom: Math.max(insets.bottom + 16, 36),
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                Default View-Once / Twice Mode
+              </Text>
+              <ModalCloseButton onPress={() => setShowViewLimitModal(false)} />
+            </View>
+
+            <View style={styles.modalBody}>
+              <View style={styles.optionsList}>
+                {VIEW_LIMIT_OPTIONS.map((opt, idx) => (
+                  <React.Fragment key={opt.value}>
+                    <Pressable
+                      style={({ pressed }) => [styles.modalOptionRow, pressed && { opacity: 0.7 }]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        updateSystemPrefs({ defaultViewLimit: opt.value });
+                        setShowViewLimitModal(false);
+                      }}
+                    >
+                      <View style={styles.modalOptionTextWrap}>
+                        <Text style={[styles.modalOptionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                          {opt.label}
+                        </Text>
+                        <Text style={[styles.modalOptionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
+                          {opt.desc}
+                        </Text>
+                      </View>
+                      {currentViewLimit === opt.value && (
+                        <Ionicons name="checkmark" size={20} color={colors.primary} />
+                      )}
+                    </Pressable>
+                    {idx < VIEW_LIMIT_OPTIONS.length - 1 && (
+                      <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+                    )}
+                  </React.Fragment>
+                ))}
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1438,25 +1135,12 @@ const styles = StyleSheet.create({
   previewSection: { position: 'relative', zIndex: 20, elevation: 20 },
   sectionTitle: { fontSize: 11, letterSpacing: 1.2, paddingHorizontal: 20, marginBottom: 0 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 12 },
-  previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 12, zIndex: 30, elevation: 30 },
-  headerActionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerIconTrigger: { width: 38, height: 38, borderRadius: 12, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
-  colorPickerWrapper: { position: 'relative', zIndex: 40, elevation: 40 },
+  previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 12 },
   helperText: { fontSize: 13, lineHeight: 18, marginTop: 10, paddingHorizontal: 20 },
   previewBox: { marginHorizontal: 16, padding: 16, borderRadius: 16, borderWidth: 1, gap: 14 },
-  accentPopover: { position: 'absolute', top: 46, right: 0, width: 230, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 10, gap: 8, zIndex: 50, elevation: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 12 },
-  pickerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pickerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pickerColorPreview: { width: 14, height: 14, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  pickerTitle: { fontSize: 12, fontWeight: '700' },
-  pickerCloseButton: { width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
-  reanimatedPicker: { width: '100%', gap: 8 },
-  colorPickerPanel: { height: 58, borderRadius: 9 },
-  colorPickerHue: { height: 8, borderRadius: 4 },
-  hexInputRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  hexTextInput: { flex: 1, height: 32, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, fontSize: 11.5 },
-  applyHexButton: { height: 32, paddingHorizontal: 10, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  applyHexButtonText: { fontSize: 11.5, fontWeight: '700' },
+  navRightMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 150 },
+  accentDot: { width: 16, height: 16, borderRadius: 8 },
+  navMetaText: { fontSize: 13 },
   msgReceived: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   msgBody: { flex: 1 },
   leftBar: { width: 3, borderRadius: 2, alignSelf: 'stretch', minHeight: 36 },
@@ -1487,8 +1171,22 @@ const styles = StyleSheet.create({
   actionSubtitle: { fontSize: 12, lineHeight: 16 },
   actionBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   actionBadgeText: { fontSize: 12 },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowValue: { fontSize: 15 },
   systemFontBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   systemFontBadgeText: { fontSize: 13 },
+
+  // Selection Modal Styles (Matching Status Privacy Modal Pattern)
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)', justifyContent: 'flex-end' },
+  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 16, paddingBottom: 36, paddingHorizontal: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalTitle: { fontSize: 18, letterSpacing: -0.2 },
+  modalBody: { gap: 8 },
+  optionsList: { borderRadius: 16, overflow: 'hidden' },
+  modalOptionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4 },
+  modalOptionTextWrap: { flex: 1, paddingRight: 10 },
+  modalOptionTitle: { fontSize: 15.5 },
+  modalOptionSubtitle: { fontSize: 12.5, marginTop: 2 },
 
   // Bottom Sheet Modal Styles (Matching Screenshot)
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
@@ -1524,15 +1222,6 @@ const styles = StyleSheet.create({
   seasonalChipText: { fontSize: 12.5 },
   iconGallerySection: { paddingVertical: 12, gap: 10 },
   iconGalleryHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 },
-  appIconTile: {
-    width: 72,
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 14,
-  },
-  appIconLabel: { fontSize: 11 },
 });
 
 

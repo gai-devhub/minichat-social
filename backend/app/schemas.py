@@ -15,16 +15,32 @@ class UserCreate(BaseModel):
     website: Optional[str] = None
 
 
+class EducationItem(BaseModel):
+    school: str = Field(min_length=1, max_length=160)
+    degree: Optional[str] = Field(default=None, max_length=160)
+    year: Optional[str] = Field(default=None, max_length=32)
+
+
+class SocialLinkItem(BaseModel):
+    platform: str = Field(min_length=1, max_length=40)
+    url: str = Field(min_length=1, max_length=512)
+    label: Optional[str] = Field(default=None, max_length=80)
+
+
 class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     username: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     location: Optional[str] = None
     timezone: Optional[str] = None
     bio: Optional[str] = None
     website: Optional[str] = None
+    education: Optional[List[EducationItem]] = None
+    social_links: Optional[List[SocialLinkItem]] = None
+    interests: Optional[List[str]] = None
     availability_status: Optional[str] = None
     phone_privacy: Optional[str] = None
     last_seen_privacy: Optional[str] = None
@@ -76,10 +92,14 @@ class UserOut(BaseModel):
     full_name: str
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     location: Optional[str] = None
     timezone: Optional[str] = None
     bio: Optional[str] = None
     website: Optional[str] = None
+    education: Optional[List[dict]] = None
+    social_links: Optional[List[dict]] = None
+    interests: Optional[List[str]] = None
     is_online: bool = False
     availability_status: Optional[str] = "Available"
     last_seen_at: Optional[datetime] = None
@@ -111,10 +131,15 @@ class PublicProfileOut(BaseModel):
     username: str
     full_name: str
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     location: Optional[str] = None
     bio: Optional[str] = None
     website: Optional[str] = None
+    education: Optional[List[dict]] = None
+    social_links: Optional[List[dict]] = None
+    interests: Optional[List[str]] = None
     is_online: bool = False
+    availability_status: Optional[str] = None
     last_seen_at: Optional[datetime] = None
     people_connected_count: Optional[int] = 0
     qr_code: Optional[str] = None
@@ -478,6 +503,8 @@ class StatusStoryCreate(BaseModel):
     bg_color: Optional[str] = "#1E293B"
     font_family: Optional[str] = "Inter_600SemiBold"
     duration_hours: Optional[int] = None
+    tags: Optional[List[str]] = None
+    stickers: Optional[List[dict]] = None
 
 
 class StatusStoryUpdate(BaseModel):
@@ -490,6 +517,8 @@ class StatusStoryUpdate(BaseModel):
     media_type: Optional[str] = None
     bg_color: Optional[str] = None
     font_family: Optional[str] = None
+    tags: Optional[List[str]] = None
+    stickers: Optional[List[dict]] = None
 
 
 class StatusStoryOut(BaseModel):
@@ -508,6 +537,11 @@ class StatusStoryOut(BaseModel):
     media_type: Optional[str] = "text"
     bg_color: Optional[str] = "#1E293B"
     font_family: Optional[str] = "Inter_600SemiBold"
+    tags: List[str] = []
+    stickers: List[dict] = []
+    reactions: dict = {}
+    recommendation_reason: Optional[str] = None
+    recommendation_score: Optional[float] = None
     viewed: bool = False
     likes_count: int = 0
     is_liked: bool = False
@@ -538,6 +572,61 @@ class StatusSettingsSchema(BaseModel):
     share_to_facebook: bool = False
     share_to_instagram: bool = False
     muted_user_ids: List[str] = []
+
+
+class UserNoteCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=120)
+    emoji: Optional[str] = Field(default=None, max_length=16)
+    bg_color: Optional[str] = Field(default=None, max_length=32)
+
+
+class UserNoteOut(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_avatar: Optional[str] = None
+    is_mine: bool = False
+    text: str
+    emoji: Optional[str] = None
+    bg_color: Optional[str] = None
+    time_ago: str
+    expires_at: datetime
+
+
+class StoryHighlightCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=60)
+    cover_url: Optional[str] = None
+    story_ids: List[str] = []
+
+
+class StoryHighlightOut(BaseModel):
+    id: str
+    user_id: str
+    title: str
+    cover_url: Optional[str] = None
+    story_ids: List[str] = []
+    stories: List[StatusStoryOut] = []
+    created_at: datetime
+
+
+class StoryReactIn(BaseModel):
+    emoji: str = Field(min_length=1, max_length=16)
+
+
+class StoryPollVoteIn(BaseModel):
+    sticker_id: str
+    option_index: int = Field(ge=0, le=5)
+
+
+class StoryEngageIn(BaseModel):
+    event_type: Literal["view", "watch_complete", "like", "react", "comment", "poll_vote", "skip"]
+    watch_ms: int = Field(default=0, ge=0, le=600000)
+
+
+class UserInterestProfileOut(BaseModel):
+    topic_weights: dict = {}
+    media_type_weights: dict = {}
+    top_topics: List[str] = []
 
 
 class ActiveSessionOut(BaseModel):
@@ -806,3 +895,54 @@ class OtpVerifyOut(BaseModel):
     has_backup: bool = False
     backup_info: Optional[BackupMetadataOut] = None
     user: UserOut
+
+
+class ReelCreate(BaseModel):
+    caption: Optional[str] = None
+    media_type: Literal["video", "image", "text"] = "video"
+    media_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    bg_color: Optional[str] = "#0F172A"
+    font_family: Optional[str] = None
+    tags: Optional[List[str]] = None
+    allow_comments: bool = True
+
+
+class ReelCommentCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    reply_to_author: Optional[str] = None
+    reply_to_text: Optional[str] = None
+
+
+class ReelCommentOut(BaseModel):
+    id: str
+    author: str
+    avatar: Optional[str] = None
+    text: str
+    time: str
+    reply_to: Optional[dict] = None
+
+
+class ReelOut(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_avatar: Optional[str] = None
+    caption: Optional[str] = None
+    media_type: str
+    media_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    bg_color: Optional[str] = None
+    font_family: Optional[str] = None
+    tags: List[str] = []
+    allow_comments: bool = True
+    views_count: int = 0
+    likes_count: int = 0
+    is_liked: bool = False
+    reposts_count: int = 0
+    is_reposted: bool = False
+    saves_count: int = 0
+    is_saved: bool = False
+    time_ago: str
+    timestamp: str
+    comments: List[ReelCommentOut] = []

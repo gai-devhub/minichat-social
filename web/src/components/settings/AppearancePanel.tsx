@@ -778,18 +778,18 @@ export function AppearancePanel() {
               );
             })()}
 
-            {/* WhatsApp & Telegram-style Chat Controls */}
+            {/* Chat Controls */}
             <ToggleRow
               icon={<Link2 size={16} />}
               title="Rich Link Previews"
-              hint="Generate WhatsApp & Telegram-style website cards for links in chat"
+              hint="Generate rich preview cards for website links in chat"
               checked={systemPrefs.linkPreviews ?? true}
               onChange={(checked) => updateSystemPrefs({ linkPreviews: checked })}
             />
             <ToggleRow
               icon={<Flame size={16} />}
               title="Chat Streaks (🔥)"
-              hint="Show Snap-style consecutive-day flame badges on active chats"
+              hint="Show consecutive-day flame badges on active chats"
               checked={systemPrefs.showStreaks ?? true}
               onChange={(checked) => updateSystemPrefs({ showStreaks: checked })}
             />

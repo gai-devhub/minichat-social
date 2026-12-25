@@ -19,6 +19,7 @@ from mails.mailer import (
     send_account_created_email,
     render_reset_email,
     send_verification_email,
+    send_otp_verification_email,
     send_login_link_email,
     render_password_reset_success_email,
     send_password_reset_success_email,
@@ -1923,7 +1924,7 @@ def unlink_qr_device(
 
 
 # ---------------------------------------------------------------------------
-# WhatsApp-Style Unified Phone / Email OTP Auth + Chat Backup Endpoints
+# Unified Phone / Email OTP Auth + Chat Backup Endpoints
 # ---------------------------------------------------------------------------
 
 
@@ -2108,7 +2109,7 @@ def request_auth_otp(
     db: Session = Depends(database.get_db),
 ) -> Any:
     """
-    WhatsApp-style unified registration & login OTP request.
+    Unified registration & login OTP request.
     Supports both 'phone' and 'email' channels.
     """
     channel = payload.channel
@@ -2168,28 +2169,52 @@ def request_auth_otp(
     message = f"We sent a 6-digit verification code to {normalized}."
 
     if channel == "email":
-        delivery = send_verification_email(
+        delivery = send_otp_verification_email(
             email=normalized,
             code=code,
-            name=existing_user.full_name if existing_user else "MiniChat User",
-            username=existing_user.username if existing_user else normalized.split("@")[0],
+            channel="email",
+            identifier=normalized,
+            name=(existing_user.username or existing_user.full_name) if existing_user else normalized.split("@")[0],
             expire_minutes=10,
             purpose="registration" if not existing_user else "login",
         )
-        if delivery.get("sent") and delivery.get("mode") == "smtp":
+        if delivery.get("sent") and delivery.get("method") == "smtp":
             delivery_mode = "smtp"
+            dev_code = None
+            message = f"We sent a 6-digit verification code to {normalized}."
         else:
             delivery_mode = "dev"
             if allow_dev_code:
                 dev_code = code
-                message = f"Verification code ready for {normalized} (dev preview mode)."
+                message = f"Verification code ready for {normalized} (SMTP not configured yet)."
     else:
         sent_sms = _send_sms_via_twilio(
             normalized,
-            f"Your MiniChat verification code is {code}. Do not share this code with anyone.",
+            f"Your MiniChat verification code is {code[:3]}-{code[3:]}. Do not share this code with anyone.",
         )
         if sent_sms:
             delivery_mode = "sms"
+            dev_code = None
+            message = f"We sent a 6-digit SMS verification code to {normalized}."
+        elif existing_user and existing_user.email:
+            delivery = send_otp_verification_email(
+                email=existing_user.email,
+                code=code,
+                channel="phone",
+                identifier=normalized,
+                name=existing_user.full_name or existing_user.username,
+                expire_minutes=10,
+                purpose="login",
+            )
+            if delivery.get("sent") and delivery.get("method") == "smtp":
+                delivery_mode = "smtp"
+                dev_code = None
+                message = f"We sent your verification code for {normalized} to {existing_user.email}."
+            else:
+                delivery_mode = "dev"
+                if allow_dev_code:
+                    dev_code = code
+                    message = f"Verification code ready for {normalized} (SMS/SMTP not configured yet)."
         else:
             delivery_mode = "dev"
             if allow_dev_code:
@@ -2217,7 +2242,7 @@ def verify_auth_otp(
 ) -> Any:
     """
     Verify a 6-digit phone or email OTP.
-    Automatically signs in an existing user or creates a new account (WhatsApp-style).
+    Automatically signs in an existing user or creates a new account.
     """
     channel = payload.channel
     normalized = (

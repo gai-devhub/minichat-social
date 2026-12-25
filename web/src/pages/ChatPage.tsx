@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Ban, Bell, BellOff, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, Copy, Download, Info, Loader2, MessageCircle, Mic, Paperclip, Pencil, Phone, Pin, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, Video, X, XCircle } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
-import { CurvedCardBackground } from '../components/common/CurvedCardBackground';
 import { EmptyState, LoadingBlock } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
 import { useToast } from '../components/common/Toast';
@@ -2174,7 +2173,6 @@ function ConversationIntroCard({ conversation, startedAt }: { conversation: Conv
   return (
     <div className="chat__intro-wrap">
       <div className="chat__intro-card">
-        <CurvedCardBackground borderRadius={20} />
         <div className="chat__intro-content">
           <Avatar name={conversation.name} src={conversation.avatar_url} size="lg" />
           <h3 className="chat__intro-name">{conversation.name}</h3>

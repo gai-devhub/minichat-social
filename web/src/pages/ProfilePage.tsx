@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Calendar,
   Camera,
@@ -7,13 +7,14 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Plus,
   RefreshCw,
   Share2,
   Users,
+  X,
 } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
-import { CurvedCardBackground } from '../components/common/CurvedCardBackground';
 import { QrCodeBox } from '../components/auth/QrCodeBox';
 import { useToast } from '../components/common/Toast';
 import { openEditProfileDrawer } from '../components/profile/EditProfileDrawer';
@@ -31,11 +32,38 @@ function formatJoinedDate(raw?: string | null): string {
   return parsed.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
+const AVAILABILITY_OPTIONS = [
+  'Show Active',
+  'Do Not Disturb',
+  'Away',
+  'Busy',
+  'Appear Offline',
+] as const;
+
+const SUGGESTED_INTERESTS = [
+  'Music',
+  'Technology',
+  'Travel',
+  'Sports',
+  'Gaming',
+  'Art & Design',
+  'Food',
+  'Movies',
+];
+
+function normalizeAvailability(raw?: string | null): string {
+  if (!raw || raw === 'Available') return 'Show Active';
+  return raw;
+}
+
 export default function ProfilePage({ embedded = false, showQr = false }: { embedded?: boolean; showQr?: boolean }) {
   const { user, refreshUser } = useAuth();
   const { conversations } = useWorkspace();
   const { notify, notifyError } = useToast();
   const [regeneratingQr, setRegeneratingQr] = useState(false);
+  const [savingAvailability, setSavingAvailability] = useState(false);
+  const [interestDraft, setInterestDraft] = useState('');
+  const [savingInterests, setSavingInterests] = useState(false);
 
   useEffect(() => {
     void refreshUser().catch(() => {});
@@ -73,6 +101,56 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
       if (outcome === 'copied') notify('Profile card copied to clipboard');
     } catch (error) {
       notifyError(error instanceof Error ? error.message : 'Could not share profile');
+    }
+  };
+
+  const handleAvailabilityChange = async (nextStatus: string) => {
+    if (!user || savingAvailability) return;
+    setSavingAvailability(true);
+    try {
+      await updateMe({ availability_status: nextStatus });
+      await refreshUser();
+      notify(`Availability set to ${nextStatus}`);
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not update availability');
+    } finally {
+      setSavingAvailability(false);
+    }
+  };
+
+  const currentInterests = Array.isArray(user?.interests) ? user.interests : [];
+
+  const handleAddInterest = async (rawValue?: string, event?: FormEvent) => {
+    event?.preventDefault();
+    if (!user || savingInterests) return;
+    const cleaned = (rawValue ?? interestDraft).trim();
+    if (!cleaned) return;
+    if (currentInterests.some((item) => item.toLowerCase() === cleaned.toLowerCase())) {
+      setInterestDraft('');
+      return;
+    }
+    setSavingInterests(true);
+    try {
+      await updateMe({ interests: [...currentInterests, cleaned] });
+      await refreshUser();
+      if (rawValue === undefined) setInterestDraft('');
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not save interest');
+    } finally {
+      setSavingInterests(false);
+    }
+  };
+
+  const handleRemoveInterest = async (topic: string) => {
+    if (!user || savingInterests) return;
+    setSavingInterests(true);
+    try {
+      await updateMe({ interests: currentInterests.filter((item) => item !== topic) });
+      await refreshUser();
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not remove interest');
+    } finally {
+      setSavingInterests(false);
     }
   };
 
@@ -129,7 +207,6 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
       )}
 
       <section className="profile-hero card">
-        <CurvedCardBackground borderRadius={20} />
         <div className="profile-hero__cover" />
         <div className="profile-hero__content">
           <div className="profile-hero__avatar">
@@ -143,7 +220,20 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
             <h2>{user.full_name}</h2>
             <div className="profile-hero__handle">
               <span>@{user.username}</span>
-              {user.availability_status && <span>{user.availability_status}</span>}
+              <select
+                className="input"
+                aria-label="Availability"
+                value={normalizeAvailability(user.availability_status)}
+                disabled={savingAvailability}
+                onChange={(e) => void handleAvailabilityChange(e.target.value)}
+                style={{ width: 'auto', padding: '4px 10px', fontSize: 12.5, minHeight: 0 }}
+              >
+                {AVAILABILITY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="row row--wrap profile-hero__meta">
               {user.location && <span><MapPin size={14} /> {user.location}</span>}
@@ -159,6 +249,56 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
         <section className="profile-section">
           <h3 className="profile-section__title">About</h3>
           <p className="profile-section__bio">{user.bio || 'Hey there! I am using MiniChat.'}</p>
+        </section>
+
+        <section className="profile-section">
+          <h3 className="profile-section__title">Interests &amp; Topics</h3>
+          {currentInterests.length > 0 && (
+            <div className="interests-chips" style={{ marginBottom: 10 }}>
+              {currentInterests.map((topic) => (
+                <span key={topic} className="interests-chip is-selected" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {topic}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${topic}`}
+                    disabled={savingInterests}
+                    onClick={() => void handleRemoveInterest(topic)}
+                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'inherit', display: 'inline-flex' }}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <form className="row" style={{ gap: 8, marginBottom: 10 }} onSubmit={(e) => void handleAddInterest(undefined, e)}>
+            <input
+              className="input"
+              value={interestDraft}
+              onChange={(e) => setInterestDraft(e.target.value)}
+              placeholder="Add an interest or topic..."
+              disabled={savingInterests}
+            />
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={savingInterests || !interestDraft.trim()}>
+              <Plus size={14} />
+              <span>Add</span>
+            </button>
+          </form>
+          <div className="interests-chips">
+            {SUGGESTED_INTERESTS.filter(
+              (topic) => !currentInterests.some((item) => item.toLowerCase() === topic.toLowerCase()),
+            ).map((topic) => (
+              <button
+                key={topic}
+                type="button"
+                className="interests-chip"
+                disabled={savingInterests}
+                onClick={() => void handleAddInterest(topic)}
+              >
+                + {topic}
+              </button>
+            ))}
+          </div>
         </section>
 
         <section className="profile-section">

@@ -40,9 +40,8 @@ def get_smtp_config() -> Dict[str, Any]:
     Retrieve SMTP configuration from environment variables.
     Works seamlessly with Gmail (smtp.gmail.com:587) or any standard SMTP provider.
     """
-    if not os.getenv("SMTP_USER") or not os.getenv("SMTP_PASSWORD"):
-        if os.path.exists(DOTENV_PATH):
-            load_dotenv(DOTENV_PATH, override=True)
+    if os.path.exists(DOTENV_PATH):
+        load_dotenv(DOTENV_PATH, override=True)
 
     smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
     smtp_port_raw = os.getenv("SMTP_PORT", "587").strip()
@@ -208,7 +207,7 @@ def _send_email_message(
                         config["port"] = 587
                         config["use_ssl"] = False
                         config["use_tls"] = True
-                        print(f"[Mailer] Switching to port 587 with STARTTLS for attempt 2...")
+                        print("[Mailer] Switching to port 587 with STARTTLS for attempt 2...")
                     import time
                     time.sleep(1.0)
 
@@ -226,7 +225,7 @@ def _send_email_message(
 
     # Simulation fallback mode
     print("=" * 64)
-    print(f"[MINICHAT EMAIL SIMULATION]")
+    print("[MINICHAT EMAIL SIMULATION]")
     print(f"Subject:   {subject}")
     print(f"Recipient: {clean_email}")
     print(f"Preview:   {preview_file_path}")
@@ -419,6 +418,79 @@ def send_verification_email(
         text_content=text_content,
         preview_filename="last_sent_mail.html",
         save_preview=purpose != "registration",
+    )
+
+
+def render_otp_verification_email(
+    email: str,
+    code: str,
+    channel: str = "email",
+    identifier: Optional[str] = None,
+    name: Optional[str] = None,
+    expire_minutes: int = 10,
+    purpose: str = "login",
+) -> Tuple[str, str, str]:
+    """Render the dedicated HTML + plain-text OTP verification email for email or phone auth."""
+    now = datetime.now(timezone.utc)
+    formatted_date = now.strftime("%b %d, %Y %H:%M")
+    clean_code = "".join(ch for ch in str(code) if ch.isdigit())[:6].ljust(6, "0")
+    digits = list(clean_code)
+    target_identifier = (identifier or email).strip()
+    display_name = (name or "").strip() or (email.split("@")[0].replace(".", " ").title() if "@" in email else "MiniChat User")
+    ref_id = uuid.uuid4().hex[:8].upper()
+
+    if purpose == "registration":
+        subject = (
+            f"{clean_code[:3]}-{clean_code[3:]} is your MiniChat verification code"
+        )
+    else:
+        subject = f"{clean_code[:3]}-{clean_code[3:]} is your MiniChat sign-in code"
+
+    context = {
+        "subject": subject,
+        "email": email.strip(),
+        "channel": channel,
+        "identifier": target_identifier,
+        "code": clean_code,
+        "digits": digits,
+        "name": display_name,
+        "expire_minutes": expire_minutes,
+        "purpose": purpose,
+        "formatted_date": formatted_date,
+        "ref_id": ref_id,
+        "year": now.year,
+    }
+    html_template = _jinja_env.get_template("otp_verification.html")
+    text_template = _jinja_env.get_template("otp_verification.txt")
+    return subject, html_template.render(**context), text_template.render(**context)
+
+
+def send_otp_verification_email(
+    email: str,
+    code: str,
+    channel: str = "email",
+    identifier: Optional[str] = None,
+    name: Optional[str] = None,
+    expire_minutes: int = 10,
+    purpose: str = "login",
+) -> Dict[str, Any]:
+    """Send the dedicated HTML verification code email via SMTP."""
+    subject, html_content, text_content = render_otp_verification_email(
+        email=email,
+        code=code,
+        channel=channel,
+        identifier=identifier,
+        name=name,
+        expire_minutes=expire_minutes,
+        purpose=purpose,
+    )
+    return _send_email_message(
+        subject=subject,
+        recipient=email,
+        html_content=html_content,
+        text_content=text_content,
+        preview_filename="last_otp_verification.html",
+        save_preview=True,
     )
 
 

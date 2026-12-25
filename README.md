@@ -31,12 +31,12 @@ A real-time consumer social messaging platform inspired by **WhatsApp** and **Te
 ### 1. Database Setup (PostgreSQL)
 
 ```bash
-createdb minichat
+createdb minichatDB
 ```
 
 Default connection string (`DATABASE_URL`):
 ```
-postgresql://postgres:postgres@localhost:5432/minichat
+postgresql://postgres:postgres@localhost:5432/minichatDB
 ```
 
 ### 2. Backend Setup

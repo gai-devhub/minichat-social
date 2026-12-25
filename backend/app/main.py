@@ -11,7 +11,7 @@ import os
 from fastapi.staticfiles import StaticFiles
 from . import models, storage
 from .database import Base, SessionLocal, engine
-from .routers import ai, auth as auth_router, chats, contacts, link_preview, notifications, status, upload
+from .routers import ai, auth as auth_router, chats, contacts, link_preview, notifications, reels, status, upload
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -125,6 +125,10 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(120);"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS qr_code VARCHAR(128);"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR(512);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_qr_code ON users(qr_code);"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS disappearing_seconds INTEGER NOT NULL DEFAULT 0;"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS handle VARCHAR(64);"))
@@ -148,6 +152,9 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS forwarded_from_name VARCHAR(120);"))
             conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_type VARCHAR(16) NOT NULL DEFAULT 'none';"))
             conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_hash VARCHAR(255);"))
+            conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS stickers JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS reactions JSONB DEFAULT '{}'::jsonb;"))
         except Exception as col_err:
             print(f"Warning verifying columns/tables: {col_err}")
 
@@ -214,6 +221,7 @@ app.include_router(contacts.router)
 app.include_router(chats.router)
 app.include_router(notifications.router)
 app.include_router(status.router)
+app.include_router(reels.router)
 app.include_router(upload.router)
 app.include_router(ai.router)
 app.include_router(link_preview.router)
@@ -653,7 +661,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 
                         # Ensure peer is linked if only 1 member exists
                         members = db.query(models.ConversationMember).filter_by(conversation_id=c_uuid).all()
-                        if len(members) < 2 and not conv.is_team:
+                        if len(members) < 2 and not conv.is_team and conv.conversation_type != "saved":
                             peer_u = find_user_by_name_or_username(db, conv.name, conv.username)
                             if peer_u and peer_u.id != s_uuid:
                                 new_peer_m = models.ConversationMember(conversation_id=c_uuid, user_id=peer_u.id, role="member")

@@ -37,12 +37,16 @@ class UserAccount(Base):
     phone = Column(String(32), nullable=True, index=True)
     password_hash = Column(String(255), nullable=False)
     avatar_url = Column(String(512), nullable=True)
+    cover_url = Column(String(512), nullable=True)
 
     # Social profile details
     bio = Column(Text, nullable=True)
     location = Column(String(120), nullable=True)
     timezone = Column(String(50), nullable=True)
     website = Column(String(255), nullable=True)
+    education = Column(JSONB, default=list)
+    social_links = Column(JSONB, default=list)
+    interests = Column(JSONB, default=list)
 
     # Stats
     messages_sent_count = Column(Integer, default=0)
@@ -318,6 +322,9 @@ class StatusStory(Base):
     media_type = Column(String(32), default="text")
     bg_color = Column(String(32), default="#102A43")
     font_family = Column(String(64), nullable=True)
+    tags = Column(JSONB, default=list)
+    stickers = Column(JSONB, default=list)
+    reactions = Column(JSONB, default=dict)
 
     likes_count = Column(Integer, default=0)
     views_count = Column(Integer, default=0)
@@ -368,6 +375,63 @@ class StatusView(Base):
 
     story = relationship("StatusStory", back_populates="views")
     viewer = relationship("UserAccount")
+
+
+class UserNote(Base):
+    """24-hour Instagram-style short thought bubble above a user's avatar."""
+    __tablename__ = "user_notes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    text = Column(String(120), nullable=False)
+    emoji = Column(String(16), nullable=True)
+    bg_color = Column(String(32), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+    user = relationship("UserAccount")
+
+
+class StoryHighlight(Base):
+    """Permanent curated story highlight collection pinned on a user's profile."""
+    __tablename__ = "story_highlights"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(60), nullable=False)
+    cover_url = Column(Text, nullable=True)
+    story_ids = Column(JSONB, default=list)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("UserAccount")
+
+
+class UserInterestProfile(Base):
+    """Learned topic, creator, and media-type affinities powering the For You feed."""
+    __tablename__ = "user_interest_profiles"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    topic_weights = Column(JSONB, default=dict)
+    creator_weights = Column(JSONB, default=dict)
+    media_type_weights = Column(JSONB, default=dict)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("UserAccount")
+
+
+class UserEngagementEvent(Base):
+    """Granular watch-time and interaction events for recommendation training."""
+    __tablename__ = "user_engagement_events"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    story_id = Column(UUID(as_uuid=True), ForeignKey("status_stories.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(32), nullable=False)
+    watch_ms = Column(Integer, default=0)
+    tags = Column(JSONB, default=list)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
 
 
 class CallSession(Base):
@@ -581,3 +645,78 @@ class UserBackupSetting(Base):
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user = relationship("UserAccount", back_populates="backup_settings")
+
+
+class Reel(Base):
+    """Persistent short-form Reel stored in PostgreSQL with media in S3 (`reels/`)."""
+    __tablename__ = "reels"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    caption = Column(Text, nullable=True)
+    media_type = Column(String(20), nullable=False, default="video")  # "video" | "image" | "text"
+    media_url = Column(Text, nullable=True)  # Permanent S3 object URL (reels/{uuid}.ext)
+    thumbnail_url = Column(Text, nullable=True)  # Optional S3 thumbnail URL
+    bg_color = Column(String(30), nullable=True, default="#0F172A")
+    font_family = Column(String(80), nullable=True)
+    tags = Column(JSONB, default=list)  # e.g. ["food", "cooking"]
+    allow_comments = Column(Boolean, default=True, nullable=False)
+    views_count = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, index=True)
+
+    user = relationship("UserAccount")
+    likes = relationship("ReelLike", back_populates="reel", cascade="all, delete-orphan")
+    comments = relationship("ReelComment", back_populates="reel", cascade="all, delete-orphan")
+    reposts = relationship("ReelRepost", back_populates="reel", cascade="all, delete-orphan")
+    saves = relationship("ReelSave", back_populates="reel", cascade="all, delete-orphan")
+
+
+class ReelLike(Base):
+    __tablename__ = "reel_likes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reel_id = Column(UUID(as_uuid=True), ForeignKey("reels.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    reel = relationship("Reel", back_populates="likes")
+    user = relationship("UserAccount")
+
+
+class ReelComment(Base):
+    __tablename__ = "reel_comments"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reel_id = Column(UUID(as_uuid=True), ForeignKey("reels.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    reply_to_author = Column(String(120), nullable=True)
+    reply_to_text = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, index=True)
+
+    reel = relationship("Reel", back_populates="comments")
+    user = relationship("UserAccount")
+
+
+class ReelRepost(Base):
+    __tablename__ = "reel_reposts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reel_id = Column(UUID(as_uuid=True), ForeignKey("reels.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    reel = relationship("Reel", back_populates="reposts")
+    user = relationship("UserAccount")
+
+
+class ReelSave(Base):
+    __tablename__ = "reel_saves"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reel_id = Column(UUID(as_uuid=True), ForeignKey("reels.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    reel = relationship("Reel", back_populates="saves")
+    user = relationship("UserAccount")

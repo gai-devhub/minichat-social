@@ -12,7 +12,6 @@ import {
   Video,
 } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
-import { CurvedCardBackground } from '../common/CurvedCardBackground';
 import { apiFetch } from '../../lib/api';
 import type { Conversation } from '../../lib/types';
 
@@ -95,7 +94,6 @@ export function UserProfileModal({
       <aside className="profile-drawer">
         <div className="profile-drawer__body">
           <div className="profile-drawer__hero">
-            <CurvedCardBackground borderRadius={20} />
             <div className="profile-drawer__hero-inner">
               <div className="profile-drawer__avatar">
                 <Avatar name={fullName} src={avatarUrl} size="xl" online={conversation.online} showPresence />

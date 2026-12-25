@@ -8,7 +8,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { Text } from '@/context/theme-context';
+import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
+import { MessageTick } from '@/components/chat/MessageTick';
+import { StyledBubbleFrame } from '@/components/chat/StyledMessageBubble';
+import { Text, type ChatBubbleStyle, type ChatTickStyle } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import {
   getEphemeralViewCountSync,
@@ -12,23 +14,46 @@ import {
   type EphemeralViewLimit,
 } from '@/utils/chatEnhancements';
 
-export function ViewOnceBubble({
-  messageId,
-  maxViews,
-  cleanText,
-  mediaUrl,
-  mediaType,
-  mine,
-}: {
+export interface ViewOnceTimestampOverlay {
+  text: string;
+  mine: boolean;
+  status?: 'sent' | 'read' | 'blocked';
+  tickStyle?: ChatTickStyle;
+}
+
+interface ViewOnceBubbleProps {
   messageId: string;
   maxViews: EphemeralViewLimit;
+  mine: boolean;
   cleanText: string;
   mediaUrl?: string;
   mediaType?: string;
-  mine: boolean;
-}) {
+  lightText?: boolean;
+  accentColor?: string;
+  bubbleStyle?: ChatBubbleStyle;
+  timestampOverlay?: ViewOnceTimestampOverlay;
+  onReplySubmit?: (replyText: string) => Promise<void> | void;
+}
+
+/**
+ * Compact View Once / View Twice pill that opens inside the shared MediaViewerModal
+ * in protected ephemeral mode (no Save/Share, screenshot protection, bottom reply bar).
+ */
+export function ViewOnceBubble({
+  messageId,
+  maxViews,
+  mine,
+  cleanText,
+  mediaUrl,
+  mediaType,
+  lightText,
+  accentColor,
+  bubbleStyle,
+  timestampOverlay,
+  onReplySubmit,
+}: ViewOnceBubbleProps) {
   const colors = useColors();
-  const [viewsUsed, setViewsUsed] = useState(() => getEphemeralViewCountSync(messageId));
+  const [viewsUsed, setViewsUsed] = useState<number>(() => getEphemeralViewCountSync(messageId));
   const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
@@ -37,8 +62,39 @@ export function ViewOnceBubble({
     });
   }, [messageId]);
 
-  const remaining = Math.max(0, maxViews - viewsUsed);
-  const isExhausted = remaining <= 0;
+  const safeMax = Math.min(2, Math.max(1, Number.isFinite(Number(maxViews)) ? Number(maxViews) : 1));
+  const remaining = Math.max(0, safeMax - viewsUsed);
+  // Sender cannot open their own View Once/Twice media; they only see feedback once opened/read.
+  const isOpenedByRecipient = mine && timestampOverlay?.status === 'read';
+  const isExhausted = mine ? isOpenedByRecipient : remaining <= 0;
+  const canOpen = !mine && !isExhausted;
+  const activeAccent = accentColor || colors.primary;
+
+  const isFilledBubble =
+    mine &&
+    (bubbleStyle === 'bubble' ||
+      bubbleStyle === 'gradient' ||
+      bubbleStyle === 'leaf' ||
+      bubbleStyle === 'neo');
+  const useLightText = Boolean(lightText ?? isFilledBubble);
+
+  const handleOpen = async () => {
+    if (!canOpen) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    const currentUsed = Math.max(viewsUsed, getEphemeralViewCountSync(messageId));
+    if (currentUsed >= safeMax) {
+      setViewsUsed(currentUsed);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const next = await incrementEphemeralViewCount(messageId);
+    setViewsUsed(next);
+    setViewerOpen(true);
+  };
+
   const kindLabel =
     mediaType === 'image'
       ? 'Photo'
@@ -46,96 +102,110 @@ export function ViewOnceBubble({
         ? 'Video'
         : mediaType === 'document'
           ? 'File'
-          : 'Secret message';
+          : 'Message';
 
-  const handleOpen = async () => {
-    if (isExhausted) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const next = await incrementEphemeralViewCount(messageId);
-    setViewsUsed(next);
-    setViewerOpen(true);
-  };
-
-  return (
-    <>
-      <Pressable
-        onPress={handleOpen}
-        disabled={isExhausted}
-        style={({ pressed }) => [
-          styles.pill,
+  const pillContent = (
+    <Pressable
+      onPress={() => void handleOpen()}
+      disabled={!canOpen}
+      style={({ pressed }) => [
+        styles.pill,
+        {
+          backgroundColor: bubbleStyle
+            ? 'transparent'
+            : isExhausted
+              ? colors.scheme === 'dark'
+                ? 'rgba(255,255,255,0.04)'
+                : 'rgba(15,23,42,0.04)'
+              : `${activeAccent}15`,
+          borderWidth: bubbleStyle ? 0 : StyleSheet.hairlineWidth,
+          borderColor: isExhausted ? colors.border : `${activeAccent}50`,
+          opacity: isExhausted ? 0.65 : canOpen && pressed ? 0.78 : 1,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.ring,
           {
-            backgroundColor: mine ? 'rgba(0,0,0,0.18)' : colors.muted,
-            opacity: isExhausted ? 0.58 : pressed ? 0.8 : 1,
+            borderColor: useLightText ? '#FFFFFF' : isExhausted ? colors.mutedForeground : activeAccent,
+            borderStyle: isExhausted ? 'solid' : 'dashed',
           },
         ]}
       >
-        <View
-          style={[
-            styles.ring,
-            {
-              borderColor: mine ? '#FFFFFF' : colors.primary,
-              borderStyle: isExhausted ? 'solid' : 'dashed',
-            },
-          ]}
-        >
-          {isExhausted ? (
-            <Ionicons name="eye-off-outline" size={12} color={mine ? '#FFFFFF' : colors.mutedForeground} />
-          ) : (
-            <Text style={[styles.ringNum, { color: mine ? '#FFFFFF' : colors.primary }]}>
-              {remaining}
-            </Text>
-          )}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: mine ? '#FFFFFF' : colors.foreground }]}>
-            {isExhausted
-              ? 'Opened'
-              : maxViews === 1
-                ? `View Once ${kindLabel}`
-                : `View Twice ${kindLabel}`}
+        {isExhausted ? (
+          <Ionicons
+            name="eye-off-outline"
+            size={12}
+            color={useLightText ? '#FFFFFF' : colors.mutedForeground}
+          />
+        ) : (
+          <Text style={[styles.ringNum, { color: useLightText ? '#FFFFFF' : activeAccent }]}>
+            {mine ? safeMax : remaining}
           </Text>
-          {!isExhausted && (
-            <Text style={[styles.sub, { color: mine ? 'rgba(255,255,255,0.75)' : colors.mutedForeground }]}>
-              {remaining === 1 ? '1 view left · Tap to reveal' : `${remaining} views left · Tap to reveal`}
-            </Text>
+        )}
+      </View>
+      <Text style={[styles.title, { flex: 1, color: useLightText ? '#FFFFFF' : colors.foreground }]} numberOfLines={1}>
+        {isExhausted ? 'Opened' : kindLabel}
+      </Text>
+      {timestampOverlay ? (
+        <View style={styles.pillMeta}>
+          <Text
+            style={[
+              styles.pillTimeText,
+              { color: useLightText ? 'rgba(255,255,255,0.82)' : colors.mutedForeground },
+            ]}
+          >
+            {timestampOverlay.text}
+          </Text>
+          {timestampOverlay.mine && (
+            <MessageTick
+              status={timestampOverlay.status ?? 'sent'}
+              tickStyle={timestampOverlay.tickStyle ?? 'classic'}
+              accentColor={useLightText ? '#FFFFFF' : activeAccent}
+              mutedColor={useLightText ? 'rgba(255,255,255,0.8)' : colors.mutedForeground}
+              size={12}
+            />
           )}
         </View>
-        {!isExhausted && (
-          <Ionicons name="eye-outline" size={16} color={mine ? '#FFFFFF' : colors.primary} />
-        )}
-      </Pressable>
+      ) : !isExhausted ? (
+        <Ionicons name="eye-outline" size={16} color={useLightText ? '#FFFFFF' : activeAccent} />
+      ) : null}
+    </Pressable>
+  );
 
-      <Modal
-        visible={viewerOpen}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setViewerOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalHeader}>
-            <View style={styles.badge}>
-              <Ionicons name="flame" size={14} color="#F97316" />
-              <Text style={styles.badgeText}>
-                {remaining === 0
-                  ? 'Final view — closes permanently'
-                  : `${remaining} view${remaining === 1 ? '' : 's'} remaining after this`}
-              </Text>
-            </View>
-            <Pressable onPress={() => setViewerOpen(false)} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color="#FFFFFF" />
-            </Pressable>
-          </View>
+  return (
+    <>
+      {bubbleStyle ? (
+        <StyledBubbleFrame
+          bubbleStyle={bubbleStyle}
+          mine={mine}
+          accentColor={activeAccent}
+          padding={bubbleStyle === 'line' ? 0 : 4}
+        >
+          {pillContent}
+        </StyledBubbleFrame>
+      ) : (
+        pillContent
+      )}
 
-          <View style={styles.modalBody}>
-            {Boolean(mediaUrl) && mediaType === 'image' && (
-              <Image source={{ uri: mediaUrl }} style={styles.previewImg} contentFit="contain" />
-            )}
-            {Boolean(cleanText) && (
-              <Text style={styles.secretText}>{cleanText}</Text>
-            )}
-          </View>
-        </View>
-      </Modal>
+      {!mine && Boolean(mediaUrl) && (
+        <MediaViewerModal
+          visible={viewerOpen}
+          onClose={() => setViewerOpen(false)}
+          mediaUrl={mediaUrl}
+          mediaType={mediaType}
+          caption={cleanText}
+          ephemeral={{
+            badgeText:
+              remaining === 0
+                ? 'Final view · Protected'
+                : `${remaining} view${remaining === 1 ? '' : 's'} left · Protected`,
+            activeAccent,
+            onReplySubmit,
+          }}
+        />
+      )}
     </>
   );
 }
@@ -148,7 +218,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 9,
     borderRadius: 12,
-    minWidth: 195,
+    minWidth: 190,
   },
   ring: {
     width: 24,
@@ -166,59 +236,15 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
   },
-  sub: {
-    fontSize: 11,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(6, 10, 18, 0.96)',
-    justifyContent: 'space-between',
-    paddingTop: 56,
-    paddingBottom: 42,
-    paddingHorizontal: 20,
-  },
-  modalHeader: {
+  pillMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 3,
+    alignSelf: 'flex-end',
+    marginLeft: 4,
   },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBody: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-  },
-  previewImg: {
-    width: '100%',
-    height: '75%',
-  },
-  secretText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    lineHeight: 26,
-    textAlign: 'center',
-    fontWeight: '600',
+  pillTimeText: {
+    fontSize: 10.5,
+    fontWeight: '500',
   },
 });

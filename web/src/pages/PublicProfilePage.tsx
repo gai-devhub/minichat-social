@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
-import { CurvedCardBackground } from '../components/common/CurvedCardBackground';
 import { QrCodeBox } from '../components/auth/QrCodeBox';
 import { useToast } from '../components/common/Toast';
 import { apiFetch } from '../lib/api';
@@ -76,7 +75,6 @@ export default function PublicProfilePage({ username }: { username: string }) {
     <main className="page settings-main" style={{ maxWidth: 680, margin: '28px auto' }}>
       <div className="profile-panel">
         <section className="profile-hero card">
-          <CurvedCardBackground borderRadius={20} />
           <div className="profile-hero__cover" />
           <div className="profile-hero__content">
             <div className="profile-hero__avatar">

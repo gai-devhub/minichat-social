@@ -28,7 +28,7 @@ export function BackButton({
   onPress,
   size = 38,
   iconSize = 20,
-  borderRadius = 12,
+  borderRadius,
   color,
   backgroundColor,
   style,
@@ -39,7 +39,10 @@ export function BackButton({
   const colors = useColors();
   const effectiveSize = colors.compactUi ? Math.round(size * 0.85) : size;
   const effectiveIconSize = colors.compactUi ? Math.round(iconSize * 0.9) : iconSize;
-  const effectiveRadius = colors.compactUi ? Math.round(borderRadius * 0.85) : borderRadius;
+  const effectiveRadius =
+    borderRadius !== undefined
+      ? (colors.compactUi ? Math.round(borderRadius * 0.85) : borderRadius)
+      : Math.round(effectiveSize / 2);
 
   const handlePress = () => {
     Haptics.selectionAsync();
@@ -71,7 +74,7 @@ export function BackButton({
       <Ionicons
         name="chevron-back"
         size={effectiveIconSize}
-        color={color ?? colors.foreground}
+        color={color ?? colors.primary}
       />
     </Pressable>
   );

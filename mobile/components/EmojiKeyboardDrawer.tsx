@@ -320,6 +320,7 @@ export function EmojiKeyboardDrawer({
       {/* Main Content Area: Emojis, Stickers, GIFs */}
       <ScrollView
         style={styles.emojiDrawerContentScroll}
+        contentContainerStyle={styles.emojiDrawerContentContainer}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -408,23 +409,27 @@ export function EmojiKeyboardDrawer({
         )}
       </ScrollView>
 
-      {/* Bottom Tags Switcher Bar: [ Emoji ]   Stickers   GIFs */}
-      <View style={[styles.emojiDrawerBottomTagsBar, { borderTopColor: colors.border }]}>
+      {/* Floating Hover Bottom Tags Switcher Bar: Emoji  Stickers  GIFs   (⌫) */}
+      <View style={styles.emojiDrawerBottomTagsBar} pointerEvents="box-none">
         <View style={styles.emojiDrawerTagsPillGroup}>
           <Pressable
             onPress={() => {
               Haptics.selectionAsync();
               setActiveMediaTag('emoji');
             }}
-            style={[
+            style={({ pressed }) => [
               styles.emojiDrawerTagPill,
-              activeMediaTag === 'emoji' && { backgroundColor: activeAccent },
+              {
+                backgroundColor: activeMediaTag === 'emoji' ? activeAccent : colors.card,
+                borderColor: activeMediaTag === 'emoji' ? activeAccent : colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
             <Text
               style={[
                 styles.emojiDrawerTagPillText,
-                { color: activeMediaTag === 'emoji' ? '#FFFFFF' : colors.mutedForeground },
+                { color: activeMediaTag === 'emoji' ? '#FFFFFF' : colors.foreground },
               ]}
             >
               Emoji
@@ -436,15 +441,19 @@ export function EmojiKeyboardDrawer({
               Haptics.selectionAsync();
               setActiveMediaTag('stickers');
             }}
-            style={[
+            style={({ pressed }) => [
               styles.emojiDrawerTagPill,
-              activeMediaTag === 'stickers' && { backgroundColor: activeAccent },
+              {
+                backgroundColor: activeMediaTag === 'stickers' ? activeAccent : colors.card,
+                borderColor: activeMediaTag === 'stickers' ? activeAccent : colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
             <Text
               style={[
                 styles.emojiDrawerTagPillText,
-                { color: activeMediaTag === 'stickers' ? '#FFFFFF' : colors.mutedForeground },
+                { color: activeMediaTag === 'stickers' ? '#FFFFFF' : colors.foreground },
               ]}
             >
               Stickers
@@ -456,15 +465,19 @@ export function EmojiKeyboardDrawer({
               Haptics.selectionAsync();
               setActiveMediaTag('gifs');
             }}
-            style={[
+            style={({ pressed }) => [
               styles.emojiDrawerTagPill,
-              activeMediaTag === 'gifs' && { backgroundColor: activeAccent },
+              {
+                backgroundColor: activeMediaTag === 'gifs' ? activeAccent : colors.card,
+                borderColor: activeMediaTag === 'gifs' ? activeAccent : colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
             <Text
               style={[
                 styles.emojiDrawerTagPillText,
-                { color: activeMediaTag === 'gifs' ? '#FFFFFF' : colors.mutedForeground },
+                { color: activeMediaTag === 'gifs' ? '#FFFFFF' : colors.foreground },
               ]}
             >
               GIFs
@@ -480,11 +493,15 @@ export function EmojiKeyboardDrawer({
           }}
           style={({ pressed }) => [
             styles.emojiDrawerBackspaceBtn,
-            { backgroundColor: colors.muted, opacity: pressed ? 0.6 : 1 },
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              opacity: pressed ? 0.7 : 1,
+            },
           ]}
           hitSlop={6}
         >
-          <Ionicons name="backspace-outline" size={19} color={colors.foreground} />
+          <Ionicons name="backspace-outline" size={18} color={colors.foreground} />
         </Pressable>
       </View>
     </View>
@@ -499,6 +516,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
     overflow: 'hidden',
+    position: 'relative',
   },
   emojiDrawerTopBar: {
     flexDirection: 'row',
@@ -579,6 +597,9 @@ const styles = StyleSheet.create({
   },
   emojiDrawerContentScroll: {
     flex: 1,
+  },
+  emojiDrawerContentContainer: {
+    paddingBottom: 56,
   },
   emojiGroupSection: {
     marginBottom: 12,
@@ -674,24 +695,30 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   emojiDrawerBottomTagsBar: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 4,
+    backgroundColor: 'transparent',
   },
   emojiDrawerTagsPillGroup: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(128, 128, 128, 0.12)',
-    borderRadius: 16,
-    padding: 2,
-    gap: 2,
+    alignItems: 'center',
+    gap: 6,
   },
   emojiDrawerTagPill: {
     paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 4,
   },
   emojiDrawerTagPillText: {
     fontFamily: 'Inter_600SemiBold',
@@ -699,9 +726,15 @@ const styles = StyleSheet.create({
   },
   emojiDrawerBackspaceBtn: {
     width: 36,
-    height: 30,
-    borderRadius: 15,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 4,
   },
 });

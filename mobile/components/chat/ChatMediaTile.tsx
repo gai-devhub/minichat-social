@@ -272,7 +272,7 @@ export function ChatMediaTile({
 
 /**
  * Compute balanced mosaic row sizes for a bulk media album (2..9 visible tiles).
- * Matches Telegram/WhatsApp-style layouts: e.g. 8 items -> [2, 3, 3].
+ * Smart multi-photo grid layouts: e.g. 8 items -> [2, 3, 3].
  */
 export function getMediaMosaicRows(totalCount: number): number[] {
   const visible = Math.min(totalCount, 9);

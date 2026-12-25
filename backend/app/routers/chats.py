@@ -430,13 +430,14 @@ def get_user_conversations(
                 "expires_at": m.expires_at,
             })
 
+        conv_type = c.conversation_type or ("group" if c.is_team else "direct")
         display_name = c.name
         display_username = c.username
         display_avatar = c.avatar_url
         peer_user_id = None
         profile_role = None
         peer_online = False
-        if not c.is_team:
+        if not c.is_team and conv_type != "saved":
             peer_member = next((m for m in c.members if m.user_id != current_user.id), None)
             if not peer_member:
                 # Auto-link the peer if missing
@@ -459,7 +460,6 @@ def get_user_conversations(
 
         is_blocked = bool(peer_user_id and peer_user_id in blocked_user_ids)
         my_membership = next((m for m in c.members if m.user_id == current_user.id), None)
-        conv_type = c.conversation_type or ("group" if c.is_team else "direct")
 
         c_dict = {
             "id": c.id,
@@ -1183,7 +1183,24 @@ def delete_conversation(
     conv = db.query(models.Conversation).filter_by(id=conversation_id).first()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    
+
+    # For broadcast channels, deleting removes/clears the channel on the current user's end only
+    if conv.conversation_type == "channel":
+        messages = db.query(models.Message.id).filter_by(conversation_id=conversation_id).all()
+        existing_hidden_ids = {
+            row.message_id
+            for row in db.query(models.MessageHiddenForUser.message_id).filter_by(user_id=current_user.id).all()
+        }
+        for (message_id,) in messages:
+            if message_id not in existing_hidden_ids:
+                db.add(models.MessageHiddenForUser(message_id=message_id, user_id=current_user.id))
+        db.query(models.ConversationMember).filter_by(
+            conversation_id=conversation_id,
+            user_id=current_user.id,
+        ).delete()
+        db.commit()
+        return
+
     # Delete associated messages one by one to trigger S3 purge listeners
     messages = db.query(models.Message).filter_by(conversation_id=conversation_id).all()
     for m in messages:
@@ -1786,7 +1803,7 @@ def create_group(
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> Any:
-    """Create a WhatsApp/Telegram-style group chat with an invite link."""
+    """Create a group chat with an invite link."""
     clean_handle = _normalize_handle(payload.handle)
     if clean_handle:
         if db.query(models.Conversation).filter(func.lower(models.Conversation.handle) == clean_handle).first():
@@ -1833,7 +1850,7 @@ def create_channel(
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> Any:
-    """Create a Telegram/WhatsApp-style broadcast channel."""
+    """Create a broadcast channel."""
     clean_handle = _normalize_handle(payload.handle)
     if clean_handle:
         if db.query(models.Conversation).filter(func.lower(models.Conversation.handle) == clean_handle).first():

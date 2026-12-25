@@ -42,7 +42,9 @@ export interface DiscoverCommunity {
 }
 
 async function authHeaders(): Promise<Record<string, string>> {
-  const token = await AsyncStorage.getItem('@minichat_jwt_token');
+  const token =
+    (await AsyncStorage.getItem('@minichat_access_token')) ||
+    (await AsyncStorage.getItem('@minichat_jwt_token'));
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
@@ -85,6 +87,15 @@ export function discoverPeople(query = '', limit = 30): Promise<PublicProfile[]>
   if (query.trim()) params.set('q', query.trim());
   params.set('limit', String(limit));
   return request(`/contacts/discover?${params.toString()}`);
+}
+
+export async function matchPhoneContacts(phones: string[]): Promise<Record<string, PublicProfile>> {
+  if (!phones.length) return {};
+  const data = await request<{ matches?: Record<string, PublicProfile> }>('/contacts/match-phones', {
+    method: 'POST',
+    body: JSON.stringify({ phones }),
+  });
+  return data?.matches || {};
 }
 
 export function getOrCreateSavedMessages(): Promise<{ id: string; name: string }> {

@@ -23,6 +23,12 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { StoryCommentsModal, StoryComment } from './StoryCommentsModal';
 import { StoryLikesModal, StoryLiker } from './StoryLikesModal';
 import { StoryViewersModal, StoryViewer } from './StoryViewersModal';
+import {
+  DoubleTapHeartBurst,
+  SaveToHighlightModal,
+} from './StoryInteractiveOverlay';
+import { trackStoryEngagement } from '@/services/storyService';
+import { usePreventScreenCapture } from '@/utils/screenProtection';
 import { uploadMediaFile } from '@/services/uploadService';
 import { saveMediaToPhotosIfEnabled } from '@/services/saveMediaToPhotos';
 import { applyMediaRetentionPeriod } from '@/services/downloadServices';
@@ -51,6 +57,19 @@ export interface StatusStory {
   bgColor?: string;
   fontFamily?: string;
   mediaType?: 'text' | 'image' | 'video' | 'audio' | 'music_link';
+  tags?: string[];
+  stickers?: Array<{
+    id: string;
+    type: 'poll' | 'location' | 'mention' | 'question';
+    question?: string;
+    options?: Array<{ text: string; votes: string[] }>;
+    location?: string;
+    handle?: string;
+    text?: string;
+  }>;
+  reactions?: Record<string, number>;
+  recommendationReason?: string;
+  recommendationScore?: number;
   viewed: boolean;
   likesCount: number;
   isLiked?: boolean;
@@ -302,6 +321,50 @@ export function StoryViewerModal({
   }, [activeStoryIndex]);
 
   const currentStory = stories[activeStoryIndex] || stories[0];
+  usePreventScreenCapture(visible, { warnOnScreenshot: true, tag: 'story-streak-viewer' });
+  const [heartBurstKey, setHeartBurstKey] = useState(0);
+  const [highlightModalVisible, setHighlightModalVisible] = useState(false);
+  const lastDoubleTapRef = useRef<number>(0);
+  const storyViewStartedAtRef = useRef<number>(Date.now());
+  const trackedStoryIdRef = useRef<string | null>(null);
+
+  // Track real watch duration for the backend recommendation algorithm
+  useEffect(() => {
+    if (!visible || !currentStory?.id) return;
+    const prevId = trackedStoryIdRef.current;
+    const now = Date.now();
+    if (prevId && prevId !== currentStory.id) {
+      const watchMs = now - storyViewStartedAtRef.current;
+      const evt = watchMs < 1300 ? 'skip' : watchMs >= 6500 ? 'watch_complete' : 'view';
+      void trackStoryEngagement(prevId, evt, watchMs);
+    }
+    trackedStoryIdRef.current = currentStory.id;
+    storyViewStartedAtRef.current = now;
+  }, [visible, currentStory?.id]);
+
+  useEffect(() => {
+    if (!visible && trackedStoryIdRef.current) {
+      const watchMs = Date.now() - storyViewStartedAtRef.current;
+      const evt = watchMs < 1300 ? 'skip' : watchMs >= 6500 ? 'watch_complete' : 'view';
+      void trackStoryEngagement(trackedStoryIdRef.current, evt, watchMs);
+      trackedStoryIdRef.current = null;
+    }
+  }, [visible]);
+
+  const handleCardDoubleTapCheck = () => {
+    const now = Date.now();
+    if (now - lastDoubleTapRef.current < 280) {
+      lastDoubleTapRef.current = 0;
+      setHeartBurstKey((k) => k + 1);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (currentStory && !currentStory.isLiked) {
+        void handleToggleLike();
+      }
+      return true;
+    }
+    lastDoubleTapRef.current = now;
+    return false;
+  };
   const isMyStory = Boolean(
     currentStory && (
       currentStory.userId === 'you' ||
@@ -1327,6 +1390,30 @@ export function StoryViewerModal({
                   </Pressable>
                 )}
 
+                {isMyStory && (
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setHighlightModalVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.viewsBadgeBtn,
+                      {
+                        height: compact ? 24 : 28,
+                        borderRadius: compact ? 12 : 14,
+                        paddingHorizontal: compact ? 8 : 10,
+                        gap: 4,
+                      },
+                      pressed && { opacity: 0.75 },
+                    ]}
+                    hitSlop={8}
+                    accessibilityLabel="Add to Highlight"
+                  >
+                    <Ionicons name="bookmark-outline" size={compact ? 12 : 14} color="#FFF" />
+                    <Text style={[styles.viewsBadgeText, { fontSize: compact ? 11 : 12 }]}>Highlight</Text>
+                  </Pressable>
+                )}
+
                 <ModalCloseButton onPress={onClose} />
               </View>
             </View>
@@ -1427,6 +1514,16 @@ export function StoryViewerModal({
               )}
             </View>
           )}
+
+          {/* Double-tap heart burst */}
+          <Pressable
+            onPress={() => {
+              handleCardDoubleTapCheck();
+            }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="box-none"
+          />
+          <DoubleTapHeartBurst triggerKey={heartBurstKey} />
 
           {/* Caption: Placed at the bottom of the card for Media/Audio */}
           {(isVideo || isAudio || isImage) && Boolean(currentStory.text) && (
@@ -1771,6 +1868,11 @@ export function StoryViewerModal({
           <Text style={[styles.toastText, { fontSize: compact ? 12 : 13 }]}>{toastMessage}</Text>
         </View>
       )}
+      <SaveToHighlightModal
+        visible={highlightModalVisible}
+        story={currentStory}
+        onClose={() => setHighlightModalVisible(false)}
+      />
     </Modal>
   );
 }

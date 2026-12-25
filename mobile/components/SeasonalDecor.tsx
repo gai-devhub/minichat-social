@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Dimensions, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSegments } from 'expo-router';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,6 +15,7 @@ import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import { resolveActiveOccasion, type OccasionId } from '@/utils/occasions';
 import { MiniChatAppIcon } from '@/components/AppIcons';
+import { useBottomOverlayClip } from '@/components/ChatDoodleBackground';
 
 export function useActiveOccasion() {
   const { systemPrefs } = useThemePreference();
@@ -246,6 +248,8 @@ function AnimatedParticle({
 export function SeasonalAmbientOverlay() {
   const { systemPrefs } = useThemePreference();
   const colors = useColors();
+  const segments = useSegments();
+  const clipStyle = useBottomOverlayClip();
   const isLight = colors.scheme === 'light';
   const occasion = useActiveOccasion();
   const { width, height } = Dimensions.get('window');
@@ -274,9 +278,15 @@ export function SeasonalAmbientOverlay() {
   }, [occasion, isLight, width, height]);
 
   if (!occasion || systemPrefs.reduceMotion) return null;
+  if (
+    segments[0] === 'reels' ||
+    (segments[0] === 'settings' && (segments[1] === 'chat-style' || segments[1] === 'app-icon'))
+  ) {
+    return null;
+  }
 
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={clipStyle ?? StyleSheet.absoluteFill}>
       {particles.map((spec) => (
         <AnimatedParticle
           key={`${occasion.id}-${spec.id}`}

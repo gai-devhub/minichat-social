@@ -8,10 +8,12 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Dimensions, Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+  Dimensions, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/chat/EmojiKeyboardDrawer';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
+import { type EphemeralViewLimit } from '@/utils/chatEnhancements';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -27,6 +29,7 @@ export interface SelectedMediaItem {
     note?: string;
   };
   caption?: string;
+  viewLimit?: EphemeralViewLimit | null;
 }
 
 export interface MediaPreviewModalProps {
@@ -37,6 +40,7 @@ export interface MediaPreviewModalProps {
   onAddMore?: () => void;
   recipientName?: string;
   activeAccent?: string;
+  defaultViewLimit?: EphemeralViewLimit | null;
 }
 
 export function MediaPreviewModal({
@@ -46,6 +50,7 @@ export function MediaPreviewModal({
   onSend,
   onAddMore,
   activeAccent,
+  defaultViewLimit = null,
 }: MediaPreviewModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
@@ -56,6 +61,8 @@ export function MediaPreviewModal({
   const [items, setItems] = useState<SelectedMediaItem[]>(initialItems);
   const [activeIndex, setActiveIndex] = useState(0);
   const [captions, setCaptions] = useState<{ [id: string]: string }>({});
+  const [viewLimit, setViewLimit] = useState<EphemeralViewLimit | null>(defaultViewLimit ?? null);
+  const [emojiModalVisible, setEmojiModalVisible] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [positionMillis, setPositionMillis] = useState(0);
@@ -63,6 +70,7 @@ export function MediaPreviewModal({
 
   const videoRef = useRef<any>(null);
   const thumbListRef = useRef<FlatList>(null);
+  const captionInputRef = useRef<any>(null);
   const sendButtonScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -73,7 +81,9 @@ export function MediaPreviewModal({
       if (it.caption) initialCaptions[it.id] = it.caption;
     });
     setCaptions(initialCaptions);
-  }, [initialItems, visible]);
+    setViewLimit(defaultViewLimit ?? null);
+    setEmojiModalVisible(false);
+  }, [initialItems, visible, defaultViewLimit]);
 
   useEffect(() => {
     const activeItem = items[activeIndex] || items[0];
@@ -114,11 +124,32 @@ export function MediaPreviewModal({
     setCaptions((prev) => ({ ...prev, [currentItem.id]: text }));
   };
 
+  const handleInsertEmoji = (emoji: string) => {
+    if (!currentItem) return;
+    setCaptions((prev) => {
+      const existing = prev[currentItem.id] || '';
+      const next = `${existing}${emoji}`.slice(0, 500);
+      return { ...prev, [currentItem.id]: next };
+    });
+  };
+
+  const handleEmojiBackspace = () => {
+    if (!currentItem) return;
+    setCaptions((prev) => {
+      const existing = prev[currentItem.id] || '';
+      if (!existing) return prev;
+      const chars = Array.from(existing);
+      chars.pop();
+      return { ...prev, [currentItem.id]: chars.join('') };
+    });
+  };
+
   const handleSendAll = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     const finalItems = items.map((it) => ({
       ...it,
       caption: captions[it.id]?.trim() || undefined,
+      viewLimit,
     }));
     onSend(finalItems);
     onClose();
@@ -462,9 +493,15 @@ export function MediaPreviewModal({
 
         {/* The Curving Action Section (Rests smoothly below the curve on canvasBackground) */}
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.curvingActionSection, compact && styles.curvingActionSectionCompact, { paddingBottom: bottomInset }]}>
+          <View
+            style={[
+              styles.curvingActionSection,
+              compact && styles.curvingActionSectionCompact,
+              { paddingBottom: emojiModalVisible ? 0 : bottomInset },
+            ]}
+          >
             {/* Themed Caption Input and Send CTA (Neat and modern like reference) */}
-            <View style={[styles.inputAndSendRow, compact && styles.inputAndSendRowCompact]}>
+            <View style={[styles.inputAndSendRow, compact && styles.inputAndSendRowCompact, emojiModalVisible && { marginBottom: 8 }]}>
               <View
                 style={[
                   styles.captionInputWrapper,
@@ -476,9 +513,11 @@ export function MediaPreviewModal({
                 ]}
               >
                 <TextInput
+                  ref={captionInputRef}
                   {...({ preserveFont: true } as any)}
                   value={captions[currentItem?.id] || ''}
                   onChangeText={handleCaptionChange}
+                  onFocus={() => setEmojiModalVisible(false)}
                   placeholder="Add a caption..."
                   placeholderTextColor={colors.mutedForeground}
                   style={[
@@ -487,7 +526,7 @@ export function MediaPreviewModal({
                     {
                       color: colors.foreground,
                       fontFamily: colors.chatFontFamily,
-                      paddingRight: compact ? 26 : 30,
+                      paddingRight: 64,
                     },
                   ]}
                   multiline={false}
@@ -495,9 +534,66 @@ export function MediaPreviewModal({
                   textAlignVertical="center"
                   maxLength={500}
                 />
-                <View style={[styles.captionRightIcon, compact && styles.captionRightIconCompact]} pointerEvents="none">
-                  <Ionicons name="happy-outline" size={compact ? 17 : 20} color={colors.mutedForeground} />
-                </View>
+                <Pressable
+                  accessibilityLabel="Toggle View Once or View Twice"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null));
+                  }}
+                  style={({ pressed }) => [
+                    styles.viewLimitInsideBtn,
+                    {
+                      opacity: pressed ? 0.65 : 1,
+                      backgroundColor: viewLimit ? accentColor + '22' : 'transparent',
+                    },
+                  ]}
+                  hitSlop={6}
+                >
+                  <View
+                    style={[
+                      styles.viewLimitRing,
+                      {
+                        borderColor: viewLimit ? accentColor : colors.mutedForeground,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.viewLimitText,
+                        { color: viewLimit ? accentColor : colors.mutedForeground },
+                      ]}
+                    >
+                      {viewLimit ? `${viewLimit}×` : '1×'}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    if (emojiModalVisible) {
+                      setEmojiModalVisible(false);
+                      captionInputRef.current?.focus();
+                    } else {
+                      Keyboard.dismiss();
+                      setEmojiModalVisible(true);
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.captionRightIcon,
+                    compact && styles.captionRightIconCompact,
+                    { opacity: pressed ? 0.6 : 1 },
+                  ]}
+                  hitSlop={6}
+                >
+                  {emojiModalVisible ? (
+                    <KeyboardGlyphIcon size={20} color={accentColor} />
+                  ) : (
+                    <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                  )}
+                </Pressable>
               </View>
 
               <Pressable
@@ -539,6 +635,12 @@ export function MediaPreviewModal({
                 )}
               </Pressable>
             </View>
+            <EmojiKeyboardDrawer
+              visible={emojiModalVisible}
+              activeAccent={accentColor}
+              onInsertEmoji={handleInsertEmoji}
+              onBackspace={handleEmojiBackspace}
+            />
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -686,7 +788,7 @@ const styles = StyleSheet.create({
   },
   curvingActionSection: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
   },
   thumbnailStripWrap: {
     position: 'absolute',
@@ -810,6 +912,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  viewLimitInsideBtn: {
+    position: 'absolute',
+    right: 38,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewLimitRing: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewLimitText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
   sendBatchBtn: {
     width: 44,
     height: 44,
@@ -878,8 +1002,8 @@ const styles = StyleSheet.create({
     right: 8,
   },
   curvingActionSectionCompact: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
   thumbnailStripWrapCompact: {
     bottom: 10,
@@ -915,21 +1039,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   captionInputWrapperCompact: {
-    borderRadius: 18,
-    paddingLeft: 12,
-    paddingRight: 6,
-    height: 36,
+    borderRadius: 22,
+    paddingLeft: 16,
+    paddingRight: 8,
+    height: 44,
   },
   captionInputFieldCompact: {
-    fontSize: 13,
+    fontSize: 13.5,
   },
   captionRightIconCompact: {
-    right: 10,
+    right: 12,
   },
   sendBatchBtnCompact: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
   sendCountFloatingBadgeCompact: {
     minWidth: 16,

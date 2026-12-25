@@ -1,10 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Device from 'expo-device';
+import { detectDeviceLocation } from '@/services/locationService';
 import { uploadMediaFile } from '@/services/uploadService';
 
 export type CoffeeMatchingGender = 'male' | 'female' | 'non_binary' | 'other' | 'prefer_not_to_say' | '';
+
+export interface EducationEntry {
+  school: string;
+  degree?: string;
+  year?: string;
+}
+
+export interface SocialLinkEntry {
+  platform: string;
+  url: string;
+  label?: string;
+}
 
 export interface UserAccount {
   id?: string;
@@ -21,6 +34,12 @@ export interface UserAccount {
   profilePhotoPrivacy?: 'Everybody' | 'My Contacts' | 'Nobody';
   deleteAccountAwayFor?: '1 month' | '6 months' | '1 year';
   avatarUrl?: string;
+  coverUrl?: string;
+  website?: string;
+  education?: EducationEntry[];
+  socialLinks?: SocialLinkEntry[];
+  interests?: string[];
+  availabilityStatus?: string;
   organization?: string;
   role?: string;
   department?: string;
@@ -127,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [registeredUsers, setRegisteredUsers] = useState<UserAccount[]>([]);
   const [pendingTwoStepUser, setPendingTwoStepUser] = useState<UserAccount | null>(null);
+  const autoLocationAttemptedForUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     loadAuthSession();
@@ -149,6 +169,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       deleteAccountAwayFor: data.delete_account_away_for || '6 months',
       qrCode: data.qr_code || undefined,
       avatarUrl: data.avatar_url || '',
+      coverUrl: data.cover_url || '',
+      website: data.website || '',
+      education: Array.isArray(data.education) ? data.education : [],
+      socialLinks: Array.isArray(data.social_links) ? data.social_links : [],
+      interests: Array.isArray(data.interests) ? data.interests : [],
+      availabilityStatus: data.availability_status || 'Show Active',
       organization: data.organization || '',
       role: data.role || '',
       department: data.department || '',
@@ -156,7 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       joined: data.joined || '',
       reportsTo: data.reports_to || '',
       aboutMe: data.bio || '',
-      location: data.location || 'Accra, Ghana',
+      location: data.location || '',
       skills: data.skills || [],
       topics: data.topics || '',
       coffeeMatchingGender: data.coffee_matching_gender || '',
@@ -171,16 +197,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const token = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
       if (token) {
-        const response = await fetch(`${API_URL}/auth/me`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        let response: Response;
+        try {
+          response = await fetch(`${API_URL}/auth/me`, {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            },
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeoutId);
+        }
         if (response.ok) {
           const userData = await response.json();
           const sessionUser = formatUserFromApi(userData);
           setUser(sessionUser);
           setIsAuthenticated(true);
+          await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionUser));
           if (/^(ph|file|content|assets-library):\/\//i.test(sessionUser.avatarUrl || '')) {
             void (async () => {
               const hostedAvatarUrl = await uploadMediaFile(sessionUser.avatarUrl!, { folder: 'avatars' });
@@ -215,6 +250,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       console.warn('Error loading auth session:', e);
+      try {
+        const cached = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+        if (cached) {
+          setUser(JSON.parse(cached));
+          setIsAuthenticated(true);
+        }
+      } catch {}
     } finally {
       setIsLoading(false);
     }
@@ -663,6 +705,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (normalizedProfileData.avatarUrl && !/^https?:\/\//i.test(normalizedProfileData.avatarUrl)) {
       throw new Error('Profile photos must be uploaded before they can be saved.');
     }
+    if (normalizedProfileData.coverUrl && /^(ph|file|content|assets-library|blob|data):/i.test(normalizedProfileData.coverUrl)) {
+      normalizedProfileData.coverUrl = await uploadMediaFile(normalizedProfileData.coverUrl, { folder: 'avatars' });
+    }
+    if (normalizedProfileData.coverUrl && !/^https?:\/\//i.test(normalizedProfileData.coverUrl)) {
+      throw new Error('Background images must be uploaded before they can be saved.');
+    }
     const updated = { ...(user || DEFAULT_USER), ...normalizedProfileData };
     setUser(updated);
 
@@ -673,6 +721,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (profileData.fullName !== undefined) payload.full_name = profileData.fullName;
         if (profileData.username !== undefined) payload.username = profileData.username.replace(/^@/, '');
         if (normalizedProfileData.avatarUrl !== undefined) payload.avatar_url = normalizedProfileData.avatarUrl;
+        if (normalizedProfileData.coverUrl !== undefined) payload.cover_url = normalizedProfileData.coverUrl;
+        if (profileData.website !== undefined) payload.website = profileData.website;
+        if (profileData.education !== undefined) payload.education = profileData.education;
+        if (profileData.socialLinks !== undefined) payload.social_links = profileData.socialLinks;
+        if (profileData.interests !== undefined) payload.interests = profileData.interests;
+        if (profileData.availabilityStatus !== undefined) payload.availability_status = profileData.availabilityStatus;
         if (profileData.organization !== undefined) payload.organization = profileData.organization;
         if (profileData.aboutMe !== undefined) payload.bio = profileData.aboutMe;
         if (profileData.skills !== undefined) payload.skills = profileData.skills;
@@ -713,7 +767,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName: serverUser.full_name || updated.fullName,
             username: serverUser.username || updated.username,
             email: serverUser.email || updated.email,
-            avatarUrl: serverUser.avatar_url || updated.avatarUrl,
+            avatarUrl: serverUser.avatar_url ?? updated.avatarUrl,
+            coverUrl: serverUser.cover_url ?? updated.coverUrl,
+            website: serverUser.website ?? updated.website,
+            education: Array.isArray(serverUser.education) ? serverUser.education : updated.education,
+            socialLinks: Array.isArray(serverUser.social_links) ? serverUser.social_links : updated.socialLinks,
+            interests: Array.isArray(serverUser.interests) ? serverUser.interests : updated.interests,
+            availabilityStatus: serverUser.availability_status ?? updated.availabilityStatus,
             organization: serverUser.organization ?? updated.organization,
             aboutMe: serverUser.bio ?? updated.aboutMe,
             skills: serverUser.skills ?? updated.skills,
@@ -870,6 +930,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: e?.message || 'Network error occurred while deleting account' };
     }
   };
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || user.location?.trim()) return;
+    if (autoLocationAttemptedForUserRef.current === user.id) return;
+    autoLocationAttemptedForUserRef.current = user.id;
+
+    let cancelled = false;
+    void (async () => {
+      const result = await detectDeviceLocation({ requestPermission: true });
+      if (cancelled || !result.data?.location) return;
+      try {
+        const token = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!token || cancelled) return;
+        const payload: Record<string, string> = { location: result.data.location };
+        if (result.data.timezone) payload.timezone = result.data.timezone;
+        const res = await fetch(`${API_URL}/auth/me`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok || cancelled) return;
+        const serverUser = await res.json();
+        const syncedLocation = serverUser.location || result.data.location;
+        setUser((current) => {
+          if (!current || current.id !== user.id) return current;
+          const next = { ...current, location: syncedLocation };
+          void AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+          return next;
+        });
+      } catch (e) {
+        console.warn('Auto-detect location sync failed:', e);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.id, user?.location]);
 
   return (
     <AuthContext.Provider

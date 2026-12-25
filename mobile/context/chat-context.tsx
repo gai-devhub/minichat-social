@@ -87,6 +87,7 @@ export type Conversation = {
   userId?: string;
   profileRole?: string;
   avatarTone: 'coral' | 'mint' | 'gold';
+  conversationType?: 'direct' | 'group' | 'channel' | 'saved';
   isTeam?: boolean;
   isBlocked?: boolean;
   isMuted?: boolean;
@@ -97,9 +98,7 @@ export type Conversation = {
   messages: Message[];
 };
 
-function resolveTeamReplySenders(messages: Message[], isTeam?: boolean): Message[] {
-  if (!isTeam) return messages;
-
+function resolveTeamReplySenders(messages: Message[], _isTeam?: boolean): Message[] {
   const usernameByMessageId = new Map(
     messages
       .filter((message) => Boolean(message.senderUsername))
@@ -168,6 +167,7 @@ export type ChatContextValue = {
   removeTeamMember: (conversationId: string, memberId: string) => Promise<void>;
   blockTeamMember: (conversationId: string, memberId: string) => Promise<void>;
   deleteConversation: (conversationId: string) => Promise<void>;
+  leaveConversation: (conversationId: string) => Promise<void>;
   clearConversationMessages: (conversationId: string) => Promise<void>;
   blockUser: (conversationId: string) => Promise<void>;
   unblockUser: (conversationId: string) => Promise<void>;
@@ -449,6 +449,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
           : undefined,
       profileRole: c.profile_role || peerMember?.user?.role || undefined,
       avatarTone: (c.avatar_tone as any) || 'coral',
+      conversationType: c.conversation_type || (c.is_team ? 'group' : 'direct'),
       isTeam: c.is_team,
       isBlocked: Boolean(c.is_blocked) || blockedConversations.has(String(c.id)),
       isMuted: Boolean(c.is_muted),
@@ -1435,6 +1436,27 @@ export function ChatProvider({ children }: PropsWithChildren) {
     }
   };
 
+  // 11b. Leave Group / Unsubscribe from Channel on Current User's End
+  const leaveConversation = async (conversationId: string) => {
+    setConversations((current) =>
+      current.filter((c) => c.id !== conversationId),
+    );
+
+    try {
+      const token = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
+      if (token) {
+        await fetch(`${getApiBaseUrl()}/chats/${conversationId}/leave`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (e) {
+      console.warn('Error leaving conversation on backend:', e);
+    }
+  };
+
   // 12. Clear Conversation Messages on Backend
   const clearConversationMessages = async (conversationId: string) => {
     try {
@@ -1537,6 +1559,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
       removeTeamMember,
       blockTeamMember,
       deleteConversation,
+      leaveConversation,
       clearConversationMessages,
       blockUser,
       unblockUser,

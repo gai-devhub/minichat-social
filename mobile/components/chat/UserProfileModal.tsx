@@ -1,35 +1,45 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Text } from '@/context/theme-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Text, useThemePreference } from '@/context/theme-context';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+  Alert,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CurvedCardBackground } from '@/components/CurvedCardBackground';
-import { useAuth } from '@/context/auth-context';
-import { Conversation, useChat } from '@/context/chat-context';
-import { useCall } from '@/context/call-context';
-import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { UserAvatar } from '@/components/UserAvatar';
-function parseCoffeeTopics(raw?: string | null): string[] {
-  if (!raw) return [];
-  return raw.split(',').map((s) => s.trim()).filter(Boolean);
-}
 
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
-};
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { UserAvatar } from '@/components/UserAvatar';
+import {
+  EducationEntry,
+  SocialLinkEntry,
+  useAuth,
+} from '@/context/auth-context';
+import { useCall } from '@/context/call-context';
+import { Conversation, normalizeServerMediaUrl, useChat } from '@/context/chat-context';
+import { useColors } from '@/hooks/useColors';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import {
+  formatSocialDisplayHost,
+  getSocialPlatformMeta,
+  normalizeSocialUrl,
+} from '@/utils/socialLinks';
 
 export interface UserProfileData {
   name: string;
   handle: string;
   avatarUrl?: string;
+  coverUrl?: string;
   initials?: string;
   role: string;
   department: string;
@@ -42,6 +52,9 @@ export interface UserProfileData {
   phone: string;
   location: string;
   timezone: string;
+  website?: string;
+  education?: EducationEntry[];
+  socialLinks?: SocialLinkEntry[];
   joined: string;
   reportsTo: string;
   skills: string[];
@@ -73,32 +86,31 @@ export function UserProfileModal({
   onMessagePress,
 }: UserProfileModalProps) {
   const colors = useColors();
-  const compact = colors.compactUi;
+  const isDark = colors.scheme === 'dark';
   const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, 44);
+  const { systemPrefs } = useThemePreference();
+  const activeOccasion = useActiveOccasion();
   const { conversations, createConversation, markRead } = useChat();
   const { startCall } = useCall();
   const { user: currentUser } = useAuth();
 
-  // Authentic database user state
   const [dbUser, setDbUser] = useState<any>(null);
 
-  // Generate dynamic profile data based on conversation or fallback
   const contactName = conversation?.name || customProfile?.name || 'Contact';
   const contactUsername = conversation?.username || customProfile?.handle;
   const contactHandle = contactUsername || `@${contactName.toLowerCase().replace(/\s+/g, '.')}`;
   const avatarUrl = conversation?.avatarUrl || customProfile?.avatarUrl;
   const initials = conversation?.initials || customProfile?.initials || contactName.slice(0, 2).toUpperCase();
-  const isOnline = conversation?.online ?? customProfile?.statusActive ?? true;
+  const isOnline = conversation?.online ?? customProfile?.statusActive ?? false;
 
   const normalizeUsername = (username?: string) => username?.replace(/^@/, '').trim().toLowerCase();
   const isCurrentUser = Boolean(
     currentUser?.username &&
     contactUsername &&
-    normalizeUsername(contactUsername) === normalizeUsername(currentUser.username)
+    normalizeUsername(contactUsername) === normalizeUsername(currentUser.username),
   );
 
-  // Fetch full authentic user details from database whenever modal opens
+  // Fetch authentic user details from backend whenever modal opens
   useEffect(() => {
     if (!visible) {
       setDbUser(null);
@@ -112,113 +124,154 @@ export function UserProfileModal({
     setDbUser(null);
     (async () => {
       try {
-        const token = await AsyncStorage.getItem('@minichat_access_token');
+        const token =
+          (await AsyncStorage.getItem('@minichat_access_token')) ||
+          (await AsyncStorage.getItem('@minichat_jwt_token'));
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        const res = await fetch(`${getApiBaseUrl()}/auth/users/${encodeURIComponent(identifier.trim())}`, {
-          headers,
-        });
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(
+          `${getApiBaseUrl()}/auth/users/${encodeURIComponent(identifier.trim())}`,
+          { headers },
+        );
         if (res.ok && isMounted) {
-          const data = await res.json();
-          setDbUser(data);
+          setDbUser(await res.json());
         }
       } catch (e) {
-        console.warn('Failed to fetch user from DB:', e);
+        console.warn('Failed to fetch user profile from DB:', e);
       }
     })();
 
     return () => {
       isMounted = false;
     };
-  }, [visible, isCurrentUser, currentUser, contactUsername, conversation?.userId, conversation?.id]);
+  }, [visible, contactUsername, conversation?.userId, conversation?.id]);
 
-  const effectiveName = dbUser?.full_name || (isCurrentUser ? (currentUser?.fullName || contactName) : contactName);
-  const effectiveHandle = dbUser?.username ? `@${dbUser.username}` : (isCurrentUser ? `@${currentUser?.username || contactHandle.replace(/^@/, '')}` : (contactHandle.startsWith('@') ? contactHandle : `@${contactHandle}`));
-  const effectiveAvatar = dbUser?.avatar_url || (isCurrentUser ? (currentUser?.avatarUrl || avatarUrl) : avatarUrl);
+  const effectiveName =
+    dbUser?.full_name ||
+    (isCurrentUser ? currentUser?.fullName || contactName : contactName);
+  const effectiveHandle = dbUser?.username
+    ? `@${dbUser.username}`
+    : isCurrentUser
+      ? `@${currentUser?.username || contactHandle.replace(/^@/, '')}`
+      : contactHandle.startsWith('@')
+        ? contactHandle
+        : `@${contactHandle}`;
+  const effectiveAvatar =
+    dbUser?.avatar_url ||
+    (isCurrentUser ? currentUser?.avatarUrl || avatarUrl : avatarUrl);
+  const rawCover =
+    dbUser?.cover_url ||
+    (isCurrentUser ? currentUser?.coverUrl : customProfile?.coverUrl) ||
+    '';
+  const coverUri = rawCover ? normalizeServerMediaUrl(rawCover) || rawCover : '';
+  const effectiveBio =
+    dbUser?.bio ||
+    (isCurrentUser ? currentUser?.aboutMe : customProfile?.bio) ||
+    '';
+  const effectiveEmail =
+    dbUser?.email ||
+    (isCurrentUser ? currentUser?.email : customProfile?.email) ||
+    '';
+  const effectivePhone =
+    dbUser?.phone ||
+    (isCurrentUser ? currentUser?.phone : customProfile?.phone) ||
+    '';
+  const effectiveLocation =
+    dbUser?.location ||
+    (isCurrentUser ? currentUser?.location : customProfile?.location) ||
+    '';
+  const effectiveWebsite =
+    dbUser?.website ||
+    (isCurrentUser ? currentUser?.website : customProfile?.website) ||
+    '';
+  const effectiveEducation: EducationEntry[] = Array.isArray(dbUser?.education)
+    ? dbUser.education
+    : isCurrentUser && Array.isArray(currentUser?.education)
+      ? currentUser.education
+      : customProfile?.education || [];
+  const effectiveSocials: SocialLinkEntry[] = Array.isArray(dbUser?.social_links)
+    ? dbUser.social_links
+    : isCurrentUser && Array.isArray(currentUser?.socialLinks)
+      ? currentUser.socialLinks
+      : customProfile?.socialLinks || [];
 
-  const defaultSkillsByDept: Record<string, string[]> = {
-    'Software Engineering': ['TypeScript', 'React Native', 'FastAPI', 'PostgreSQL'],
-    'Product & Design': ['UI/UX', 'Figma', 'Design Systems', 'User Research'],
-    'Cloud & Infrastructure': ['AWS', 'Docker', 'Kubernetes', 'CI/CD'],
-    'HR': ['Talent Acquisition', 'Leadership', 'Team Building', 'Employee Success'],
-    'Finance': ['Budgeting', 'Financial Analysis', 'Auditing', 'Reporting'],
-    'Marketing': ['Growth Strategy', 'SEO', 'Brand Positioning', 'Content'],
-    'General': ['Team Collaboration', 'Leadership', 'Problem Solving', 'UI/UX'],
-  };
+  const contactsCount =
+    dbUser?.people_connected_count ??
+    (isCurrentUser ? currentUser?.peopleConnectedCount : customProfile?.stats?.peopleConnected) ??
+    0;
+  const messagesCount =
+    dbUser?.messages_sent_count ??
+    (isCurrentUser ? currentUser?.messagesSentCount : customProfile?.stats?.messagesSent) ??
+    0;
+  const onlineNow = dbUser?.is_online !== undefined ? Boolean(dbUser.is_online) : isOnline;
 
-  const effectiveDept = dbUser?.department || (isCurrentUser
-    ? (currentUser?.department || 'General')
-    : (customProfile?.department || (conversation as any)?.department || 'General'));
+  const parseTopics = (raw?: string | null): string[] =>
+    (raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-  const profile: UserProfileData = {
-    name: effectiveName,
-    handle: effectiveHandle,
-    avatarUrl: effectiveAvatar,
-    initials: initials || effectiveName.slice(0, 2).toUpperCase(),
-    company: dbUser?.organization ? `${dbUser.organization} (JI Holdings)` : (customProfile?.company || (conversation as any)?.company || (conversation as any)?.organization || (isCurrentUser && currentUser?.organization ? `${currentUser.organization} (JI Holdings)` : 'JI Tech (JI Holdings)')),
-    role: dbUser?.role || (isCurrentUser
-      ? (currentUser?.role || 'Member')
-      : (customProfile?.role || (conversation as any)?.role || 'Member')),
-    department: effectiveDept,
-    team: dbUser?.team || (isCurrentUser
-      ? (currentUser?.team || 'Core Team')
-      : (customProfile?.team || (conversation as any)?.team || 'Mobile Core')),
-    status: isOnline ? 'Available' : 'Away',
-    statusActive: isOnline,
-    bio: dbUser?.bio || (isCurrentUser ? currentUser?.aboutMe : (customProfile?.bio || (conversation as any)?.bio)) ||
-      `${effectiveName} is a member of the ${effectiveDept} team at ${dbUser?.organization || 'JI Tech'}. Focused on high-impact projects and seamless team collaboration.`,
-    email: dbUser?.email || (isCurrentUser ? currentUser?.email : (customProfile?.email || (conversation as any)?.email)) ||
-      `${effectiveName.toLowerCase().replace(/\s+/g, '.')}@ji-tech.com`,
-    phone: dbUser?.phone || (isCurrentUser ? currentUser?.phone : (customProfile?.phone || (conversation as any)?.phone)) ||
-      '+233 24 555 0192',
-    location: dbUser?.location || (isCurrentUser ? currentUser?.location : (customProfile?.location || (conversation as any)?.location)) ||
-      'Accra, Ghana',
-    timezone: dbUser?.timezone || (isCurrentUser ? 'GMT (UTC+0)' : (customProfile?.timezone || 'GMT (UTC+0)')),
-    joined: dbUser?.joined || (isCurrentUser ? currentUser?.joined : (customProfile?.joined || (conversation as any)?.joined)) ||
-      'March 2026',
-    reportsTo: dbUser?.reports_to || (isCurrentUser ? currentUser?.reportsTo : (customProfile?.reportsTo || (conversation as any)?.reportsTo)) ||
-      (effectiveDept === 'HR' ? 'Clara Osei' : effectiveDept === 'Software Engineering' ? 'Sarah Jenkins' : effectiveDept === 'Product & Design' ? 'Maya Chen' : 'Clara Osei'),
-    skills: (dbUser?.skills && dbUser.skills.length > 0)
-      ? dbUser.skills
-      : (isCurrentUser && currentUser?.skills && currentUser.skills.length > 0)
-      ? currentUser.skills
-      : (customProfile?.skills && customProfile.skills.length > 0)
-      ? customProfile.skills
-      : ((conversation as any)?.skills && (conversation as any).skills.length > 0)
-      ? (conversation as any).skills
-      : (defaultSkillsByDept[effectiveDept] || defaultSkillsByDept['General']),
-    coffee: dbUser?.coffee_preference || (isCurrentUser ? currentUser?.coffeePreference : customProfile?.coffee) ||
-      'Cappuccino',
-    availability: dbUser?.availability_hours || customProfile?.availability || '10:00 – 16:00',
-    breakStyle: dbUser?.break_style || customProfile?.breakStyle || 'Casual conversation',
-    topics: dbUser?.topics || (isCurrentUser ? currentUser?.topics : customProfile?.topics) || '',
-    stats: {
-      messagesSent: dbUser?.messages_sent_count ?? (isCurrentUser ? currentUser?.messagesSentCount : customProfile?.stats?.messagesSent) ?? 0,
-      coffeeBreaks: dbUser?.coffee_breaks_count ?? (isCurrentUser ? currentUser?.coffeeBreaksCount : customProfile?.stats?.coffeeBreaks) ?? 0,
-      peopleConnected: dbUser?.people_connected_count ?? (isCurrentUser ? currentUser?.peopleConnectedCount : customProfile?.stats?.peopleConnected) ?? 0,
-      rating: dbUser?.rating ?? (isCurrentUser ? currentUser?.averageRating : customProfile?.stats?.rating) ?? null,
-    },
-  };
+  const effectiveTopics = useMemo<string[]>(() => {
+    if (Array.isArray(dbUser?.interests) && dbUser.interests.length > 0) {
+      return (dbUser.interests as unknown[]).map((v) => String(v || '').trim()).filter(Boolean);
+    }
+    if (isCurrentUser && Array.isArray(currentUser?.interests) && currentUser.interests.length > 0) {
+      return currentUser.interests.filter(Boolean);
+    }
+    const raw =
+      dbUser?.topics ??
+      (isCurrentUser ? currentUser?.topics : customProfile?.topics) ??
+      '';
+    return parseTopics(raw);
+  }, [dbUser?.interests, dbUser?.topics, isCurrentUser, currentUser?.interests, currentUser?.topics, customProfile?.topics]);
+
+  const myTopicsSet = useMemo(() => {
+    const mine = [
+      ...(Array.isArray(currentUser?.interests) ? currentUser.interests : []),
+      ...parseTopics(currentUser?.topics),
+    ];
+    return new Set(mine.map((t) => t.toLowerCase()));
+  }, [currentUser?.interests, currentUser?.topics]);
+
+  // Mutual groups & channels that both the current user and this peer belong to
+  const mutualCommunities = useMemo(() => {
+    const peerId = dbUser?.id ? String(dbUser.id) : conversation?.userId ? String(conversation.userId) : '';
+    const peerHandleClean = normalizeUsername(effectiveHandle);
+
+    return conversations.filter((c) => {
+      const isCommunity =
+        c.conversationType === 'group' ||
+        c.conversationType === 'channel' ||
+        Boolean(c.isTeam);
+      if (!isCommunity) return false;
+      if (isCurrentUser) return true;
+
+      const members = c.teamMembers || [];
+      return members.some((m) => {
+        if (peerId && String(m.id) === peerId) return true;
+        if (peerHandleClean && normalizeUsername(m.username) === peerHandleClean) return true;
+        return false;
+      });
+    });
+  }, [conversations, dbUser?.id, conversation?.userId, effectiveHandle, isCurrentUser]);
 
   const handleOpenPrivateMessage = () => {
     Haptics.selectionAsync();
     onClose();
 
-    // Find existing conversation
     const targetId = conversation?.id;
     const existing = conversations.find(
       (c) =>
         (targetId && c.id === targetId) ||
-        (c.username && contactHandle && c.username.toLowerCase() === contactHandle.toLowerCase()) ||
-        c.name.toLowerCase() === contactName.toLowerCase()
+        (c.username && effectiveHandle && c.username.toLowerCase() === effectiveHandle.toLowerCase()) ||
+        c.name.toLowerCase() === effectiveName.toLowerCase(),
     );
 
     let finalId = existing ? existing.id : '';
     if (existing) {
       markRead(existing.id);
     } else {
-      // Create new private chat thread
-      const newConv = createConversation(contactName, avatarUrl, contactHandle);
+      const newConv = createConversation(effectiveName, effectiveAvatar, effectiveHandle);
       finalId = newConv.id;
     }
 
@@ -229,907 +282,706 @@ export function UserProfileModal({
     }
   };
 
+  const handleStartCall = (type: 'voice' | 'video') => {
+    Haptics.selectionAsync();
+    onClose();
+    void startCall({
+      type,
+      callerName: effectiveName,
+      callerHandle: effectiveHandle,
+      callerAvatarUrl: effectiveAvatar,
+      conversationId: conversation?.id,
+    });
+  };
+
+  const handleOpenLink = async (rawUrl: string) => {
+    Haptics.selectionAsync();
+    const url = normalizeSocialUrl(rawUrl);
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) await Linking.openURL(url);
+      else Alert.alert('Cannot open link', url);
+    } catch {
+      Alert.alert('Cannot open link', url);
+    }
+  };
+
   if (!visible) return null;
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      transparent={true}
+      presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => {
-            Haptics.selectionAsync();
-            onClose();
-          }}
-        />
-
-        <View
-          style={[
-            styles.sheetContainer,
-            compact && styles.sheetContainerCompact,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 24 }}
         >
-          {/* Header Bar */}
-          <View style={[styles.topBar, compact && styles.topBarCompact]}>
-            <View style={{ width: compact ? 30 : 36 }} />
+          {/* 1. Full-bleed Cover Image to the Very Top + Floating Close Button */}
+          <View style={styles.coverBox}>
+            {coverUri ? (
+              <Image
+                source={{ uri: coverUri }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+              />
+            ) : (
+              <LinearGradient
+                colors={isDark ? ['#1E293B', '#334155', '#0F172A'] : ['#1F2937', '#374151', '#111827']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.48)']}
+              locations={[0, 0.5, 1]}
+              style={StyleSheet.absoluteFill}
+            />
 
-            <Text style={[styles.modalTitle, compact && styles.modalTitleCompact, { color: colors.foreground }]}>
-              Profile
-            </Text>
+            <View style={styles.floatingTopBar}>
+              <View style={{ width: 38 }} />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  onClose();
+                }}
+                style={({ pressed }) => [styles.glassCircleBtn, { opacity: pressed ? 0.7 : 1 }]}
+                hitSlop={8}
+                accessibilityLabel="Close profile"
+              >
+                <Ionicons name="close" size={20} color={colors.primary} />
+              </Pressable>
+            </View>
 
-            <ModalCloseButton onPress={onClose} />
+            {/* Message / Audio / Video Icon Actions on Cover Image */}
+            {!isCurrentUser && (
+              <View style={styles.coverQuickActions}>
+                <Pressable
+                  onPress={handleOpenPrivateMessage}
+                  style={({ pressed }) => [
+                    styles.glassCircleBtn,
+                    {
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    },
+                  ]}
+                  hitSlop={6}
+                  accessibilityLabel="Message"
+                >
+                  <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => handleStartCall('voice')}
+                  style={({ pressed }) => [
+                    styles.glassCircleBtn,
+                    {
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    },
+                  ]}
+                  hitSlop={6}
+                  accessibilityLabel="Audio call"
+                >
+                  <Ionicons name="call-outline" size={18} color={colors.primary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => handleStartCall('video')}
+                  style={({ pressed }) => [
+                    styles.glassCircleBtn,
+                    {
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    },
+                  ]}
+                  hitSlop={6}
+                  accessibilityLabel="Video call"
+                >
+                  <Ionicons name="videocam-outline" size={18} color={colors.primary} />
+                </Pressable>
+              </View>
+            )}
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              compact && styles.scrollContentCompact,
-              { paddingBottom: Math.max(insets.bottom, compact ? 16 : 24) + (compact ? 14 : 20) },
+          {/* 2. Borderless Squircle Avatar & Identity */}
+          <View style={styles.contentPad}>
+            <View style={styles.avatarRow}>
+              <UserAvatar
+                url={effectiveAvatar}
+                name={effectiveName}
+                initials={initials}
+                size={84}
+                shape="squircle"
+                showStatusDot={false}
+              />
+            </View>
+
+            <View style={styles.nameBlock}>
+              <Text style={[styles.displayName, { color: colors.foreground }]}>
+                {effectiveName}
+              </Text>
+              <View style={styles.metaInlineRow}>
+                <Text style={[styles.handleText, { color: colors.primary }]}>
+                  {effectiveHandle}
+                </Text>
+                <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: onlineNow ? '#22C55E' : colors.mutedForeground },
+                  ]}
+                />
+                <Text style={[styles.metaInlineText, { color: colors.mutedForeground }]}>
+                  {onlineNow ? 'Online' : 'Offline'}
+                </Text>
+                {Boolean(effectiveLocation) && (
+                  <>
+                    <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
+                    <Ionicons name="location-outline" size={13} color={colors.mutedForeground} />
+                    <Text style={[styles.metaInlineText, { color: colors.mutedForeground }]} numberOfLines={1}>
+                      {effectiveLocation}
+                    </Text>
+                  </>
+                )}
+              </View>
+            </View>
+
+            <Text style={[styles.bioText, { color: effectiveBio ? colors.foreground : colors.mutedForeground }]}>
+              {effectiveBio || 'Hey there! I am using MiniChat.'}
+            </Text>
+          </View>
+
+          {/* 4. Flat Flex Stats Strip */}
+          <View
+            style={[
+              styles.statsStrip,
+              { borderTopColor: colors.border, borderBottomColor: colors.border },
             ]}
           >
-            {/* Hero Profile Banner Card (NO EDIT BUTTON) */}
-            <View
-              style={[
-                styles.heroCard,
-                compact && styles.heroCardCompact,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-            <CurvedCardBackground borderRadius={compact ? 18 : 24} />
-            <View style={[styles.heroRow, compact && styles.heroRowCompact]}>
-              <UserAvatar
-                url={profile.avatarUrl}
-                name={profile.name}
-                initials={profile.initials}
-                isOnline={profile.statusActive}
-                size={compact ? 52 : 64}
-                shape="squircle"
-              />
-
-              <View style={[styles.heroInfo, compact && styles.heroInfoCompact]}>
-                <Text style={[styles.heroName, compact && styles.heroNameCompact, { color: colors.foreground }]}>
-                  {profile.name}
-                </Text>
-                <Text style={[styles.heroHandle, compact && styles.heroHandleCompact, { color: colors.primary }]}>
-                  {profile.handle}
-                </Text>
-                <Text style={[styles.heroRole, compact && styles.heroRoleCompact, { color: colors.mutedForeground }]}>
-                  {profile.role} · {profile.department}
-                </Text>
-
-                <View style={[styles.statusBadgeRow, compact && styles.statusBadgeRowCompact]}>
-                  <Text
-                    style={[
-                      styles.statusText,
-                      compact && styles.statusTextCompact,
-                      { color: profile.statusActive ? '#2DD4BF' : colors.mutedForeground },
-                    ]}
-                  >
-                    {profile.status}
-                  </Text>
-                </View>
-              </View>
+            <View style={styles.statCell}>
+              <Text style={[styles.statNumber, { color: colors.foreground }]}>
+                {contactsCount}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Contacts</Text>
             </View>
-
-            {/* Quick Contact Actions Row */}
-            <View style={[styles.actionRow, compact && styles.actionRowCompact]}>
-              <Pressable
-                onPress={handleOpenPrivateMessage}
-                style={({ pressed }) => [
-                  styles.actionPill,
-                  compact && styles.actionPillCompact,
-                  { backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Ionicons name="chatbubble-outline" size={compact ? 15 : 17} color={colors.foreground} />
-                <Text style={[styles.actionPillText, compact && styles.actionPillTextCompact, { color: colors.foreground }]}>
-                  Message
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  onClose();
-                  startCall({
-                    type: 'voice',
-                    callerName: profile.name,
-                    callerHandle: profile.handle,
-                    callerAvatarUrl: profile.avatarUrl,
-                  });
-                }}
-                style={({ pressed }) => [
-                  styles.actionPill,
-                  compact && styles.actionPillCompact,
-                  { backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Ionicons name="call-outline" size={compact ? 15 : 17} color={colors.foreground} />
-                <Text style={[styles.actionPillText, compact && styles.actionPillTextCompact, { color: colors.foreground }]}>
-                  Audio
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  onClose();
-                  startCall({
-                    type: 'video',
-                    callerName: profile.name,
-                    callerHandle: profile.handle,
-                    callerAvatarUrl: profile.avatarUrl,
-                  });
-                }}
-                style={({ pressed }) => [
-                  styles.actionPill,
-                  compact && styles.actionPillCompact,
-                  { backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Ionicons name="videocam-outline" size={compact ? 15 : 17} color={colors.foreground} />
-                <Text style={[styles.actionPillText, compact && styles.actionPillTextCompact, { color: colors.foreground }]}>
-                  Video
-                </Text>
-              </Pressable>
+            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.statCell}>
+              <Text style={[styles.statNumber, { color: colors.foreground }]}>
+                {messagesCount}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Messages</Text>
+            </View>
+            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.statCell}>
+              <Text style={[styles.statNumber, { color: colors.foreground }]}>
+                {mutualCommunities.length}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
+                {isCurrentUser ? 'Communities' : 'In Common'}
+              </Text>
             </View>
           </View>
 
-            {/* About Me Section */}
-            <View style={[styles.section, compact && styles.sectionCompact]}>
-              <Text
-                style={[styles.sectionCardTitle, compact && styles.sectionCardTitleCompact, { color: colors.foreground }]}
-              >
-                About Me
-              </Text>
-              <Text style={[styles.bioText, compact && styles.bioTextCompact, { color: colors.foreground }]}>
-                {profile.bio}
-              </Text>
-            </View>
-
-            {/* Personal & Work Information Grid */}
-            <View style={[styles.gridRow, compact && styles.gridRowCompact]}>
-              {/* Personal Information */}
-              <View style={[styles.colSection, compact && styles.colSectionCompact]}>
-                <Text
-                  style={[styles.sectionCardTitle, compact && styles.sectionCardTitleCompact, { color: colors.foreground }]}
-                >
-                  Personal Information
-                </Text>
-
-                <View style={[styles.infoItemList, compact && styles.infoItemListCompact]}>
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="person-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Full name
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.name}
-                      </Text>
-                    </View>
+          {/* 5. Two-Column Flexbox Personal Info (Borderless, No Cards) */}
+          <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>PERSONAL INFO</Text>
+            <View style={styles.flexGrid}>
+              {Boolean(effectivePhone) && (
+                <View style={styles.flexGridItem}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="call-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Mobile</Text>
                   </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="at-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Username
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.handle}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="mail-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Email
-                      </Text>
-                      <Text
-                        style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}
-                        numberOfLines={1}
-                      >
-                        {profile.email}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="call-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Phone
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.phone}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="location-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Location
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.location}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-
-              {/* Work Information */}
-              <View style={[styles.colSection, compact && styles.colSectionCompact]}>
-                <Text
-                  style={[styles.sectionCardTitle, compact && styles.sectionCardTitleCompact, { color: colors.foreground }]}
-                >
-                  Work Information
-                </Text>
-
-                <View style={[styles.infoItemList, compact && styles.infoItemListCompact]}>
-                  {/* Company */}
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="business-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Company
-                      </Text>
-                      <Text
-                        style={[
-                          styles.infoValue,
-                          compact && styles.infoValueCompact,
-                          { color: colors.foreground, fontFamily: 'Inter_600SemiBold' },
-                        ]}
-                      >
-                        {profile.company}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="briefcase-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Role
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.role}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="grid-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Department
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.department}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="people-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Team
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.team}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.infoItem, compact && styles.infoItemCompact]}>
-                    <Ionicons name="calendar-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                    <View style={[styles.infoItemCopy, compact && styles.infoItemCopyCompact]}>
-                      <Text style={[styles.infoLabel, compact && styles.infoLabelCompact, { color: colors.mutedForeground }]}>
-                        Joined
-                      </Text>
-                      <Text style={[styles.infoValue, compact && styles.infoValueCompact, { color: colors.foreground }]}>
-                        {profile.joined}
-                      </Text>
-                    </View>
-                  </View>
-
-                </View>
-              </View>
-            </View>
-
-            {/* Skills Section */}
-            <View style={[styles.section, compact && styles.sectionCompact]}>
-              <Text
-                style={[styles.sectionCardTitle, compact && styles.sectionCardTitleCompact, { color: colors.foreground }]}
-              >
-                Skills
-              </Text>
-              <View style={[styles.skillsWrap, compact && styles.skillsWrapCompact]}>
-                {profile.skills.map((skill, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.skillPill,
-                      compact && styles.skillPillCompact,
-                      { backgroundColor: colors.secondary, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.skillPillText, compact && styles.skillPillTextCompact, { color: colors.foreground }]}>
-                      {skill}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* Bottom Side-by-Side: Interests & Activity */}
-            <View style={[styles.twoColumnRow, compact && styles.twoColumnRowCompact]}>
-              {/* Interests */}
-              <View style={[styles.colSection, compact && styles.colSectionCompact]}>
-                <View style={[styles.cardHeaderWithIcon, compact && styles.cardHeaderWithIconCompact]}>
-                  <Ionicons name="sparkles-outline" size={compact ? 15 : 18} color="#F59E0B" />
-                  <Text
-                    style={[
-                      styles.sectionTitleInline,
-                      compact && styles.sectionTitleInlineCompact,
-                      { color: colors.foreground },
-                    ]}
-                  >
-                    Interests
+                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                    {effectivePhone}
                   </Text>
                 </View>
+              )}
 
-                <View style={[styles.preferenceList, compact && styles.preferenceListCompact]}>
-                  <View style={styles.prefItem}>
-                    <Text style={[styles.prefLabel, compact && styles.prefLabelCompact, { color: colors.mutedForeground }]}>
-                      Topics they enjoy
+              <View style={styles.flexGridItem}>
+                <View style={styles.flexItemHeader}>
+                  <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
+                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
+                </View>
+                <Text style={[styles.flexItemValue, { color: colors.primary }]} numberOfLines={1}>
+                  {effectiveHandle}
+                </Text>
+              </View>
+
+              {Boolean(effectiveEmail) && (
+                <View style={styles.flexGridItem}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="mail-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Email</Text>
+                  </View>
+                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                    {effectiveEmail}
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.flexGridItem}>
+                <View style={styles.flexItemHeader}>
+                  <Ionicons name="location-outline" size={14} color={colors.mutedForeground} />
+                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Location</Text>
+                </View>
+                <Text
+                  style={[
+                    styles.flexItemValue,
+                    { color: effectiveLocation ? colors.foreground : colors.mutedForeground },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {effectiveLocation || 'Not set'}
+                </Text>
+              </View>
+
+              {Boolean(effectiveWebsite) && (
+                <Pressable
+                  onPress={() => void handleOpenLink(effectiveWebsite)}
+                  style={styles.flexGridItemFull}
+                >
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="globe-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Website</Text>
+                  </View>
+                  <Text style={[styles.flexItemValue, { color: colors.primary }]} numberOfLines={1}>
+                    {formatSocialDisplayHost(effectiveWebsite)}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          {/* 6. Education (Borderless Flat List) */}
+          <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>EDUCATION</Text>
+            {effectiveEducation.length > 0 ? (
+              effectiveEducation.map((edu, idx) => (
+                <View
+                  key={`${edu.school}-${idx}`}
+                  style={[
+                    styles.flatRow,
+                    idx < effectiveEducation.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons name="school-outline" size={19} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.flatRowTitle, { color: colors.foreground }]}>
+                      {edu.school}
                     </Text>
-                    {parseCoffeeTopics(profile.topics).length ? (
-                      <View style={[styles.topicTags, compact && styles.topicTagsCompact]}>
-                        {parseCoffeeTopics(profile.topics).map((topic: string) => (
-                          <View
-                            key={topic}
-                            style={[
-                              styles.topicTag,
-                              compact && styles.topicTagCompact,
-                              { backgroundColor: colors.secondary, borderColor: colors.border },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.topicTagText,
-                                compact && styles.topicTagTextCompact,
-                                { color: colors.foreground },
-                              ]}
-                            >
-                              {topic}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    ) : (
-                      <Text style={[styles.prefValue, compact && styles.prefValueCompact, { color: colors.mutedForeground }]}>
-                        No topics shared yet
+                    {(edu.degree || edu.year) && (
+                      <Text style={[styles.flatRowSub, { color: colors.mutedForeground }]}>
+                        {[edu.degree, edu.year].filter(Boolean).join(' · ')}
                       </Text>
                     )}
                   </View>
                 </View>
-              </View>
+              ))
+            ) : (
+              <Text style={[styles.emptySectionText, { color: colors.mutedForeground }]}>
+                No education listed yet
+              </Text>
+            )}
+          </View>
 
-              {/* Activity */}
-              <View style={[styles.colSection, compact && styles.colSectionCompact]}>
-                <View style={[styles.cardHeaderWithIcon, compact && styles.cardHeaderWithIconCompact]}>
-                  <Ionicons name="rocket-outline" size={compact ? 15 : 18} color="#38BDF8" />
-                  <Text
-                    style={[
-                      styles.sectionTitleInline,
-                      compact && styles.sectionTitleInlineCompact,
-                      { color: colors.foreground },
+          {/* 7. Socials (Icons Only) */}
+          <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>SOCIALS</Text>
+            {effectiveSocials.length > 0 ? (
+              <View style={styles.socialsRowSection}>
+                {effectiveSocials.map((item, idx) => {
+                  const meta = getSocialPlatformMeta(item.platform, item.url);
+                  const iconColor =
+                    isDark && (meta.color === '#111827' || meta.color === '#24292F')
+                      ? '#F8FAFC'
+                      : meta.color;
+                  return (
+                    <Pressable
+                      key={`sec-${item.platform}-${idx}`}
+                      onPress={() => void handleOpenLink(item.url)}
+                      accessibilityLabel={meta.label}
+                      style={({ pressed }) => [
+                        styles.socialIconBtn,
+                        { backgroundColor: `${iconColor}16`, opacity: pressed ? 0.7 : 1 },
+                      ]}
+                    >
+                      <Ionicons name={meta.icon} size={20} color={iconColor} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={[styles.emptySectionText, { color: colors.mutedForeground }]}>
+                No social accounts linked yet
+              </Text>
+            )}
+          </View>
+
+          {/* 8. Topics & Interests (Highlights Shared Similarities) */}
+          <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>TOPICS &amp; INTERESTS</Text>
+            {effectiveTopics.length > 0 ? (
+              <View style={styles.topicsWrap}>
+                {effectiveTopics.map((topic, idx) => {
+                  const isShared = !isCurrentUser && myTopicsSet.has(topic.toLowerCase());
+                  return (
+                    <View
+                      key={`${topic}-${idx}`}
+                      style={[
+                        styles.topicTag,
+                        {
+                          backgroundColor: isShared
+                            ? `${colors.primary}1C`
+                            : isDark
+                              ? 'rgba(255,255,255,0.07)'
+                              : 'rgba(15,23,42,0.05)',
+                        },
+                      ]}
+                    >
+                      {isShared && (
+                        <Ionicons name="sparkles" size={11} color={colors.primary} />
+                      )}
+                      <Text
+                        style={[
+                          styles.topicTagText,
+                          { color: isShared ? colors.primary : colors.foreground },
+                        ]}
+                      >
+                        {topic}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={[styles.emptySectionText, { color: colors.mutedForeground }]}>
+                No topics added yet
+              </Text>
+            )}
+          </View>
+
+          {/* 9. Groups & Channels in Common */}
+          <View style={styles.flatSectionNoBorder}>
+            <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>
+              {isCurrentUser ? 'GROUPS & CHANNELS' : 'GROUPS & CHANNELS IN COMMON'}
+            </Text>
+            {mutualCommunities.length > 0 ? (
+              mutualCommunities.map((item, idx) => {
+                const isChannel = item.conversationType === 'channel';
+                const isOfficialMiniChat = Boolean(
+                  isChannel &&
+                    (item.username?.replace(/^@/, '').toLowerCase() === 'minichat' ||
+                      item.name?.trim().toLowerCase() === 'minichat updates'),
+                );
+                const memberCount = item.teamMembers?.length ?? 0;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      onClose();
+                      router.push(`/chat/${item.id}` as any);
+                    }}
+                    style={({ pressed }) => [
+                      styles.flatRow,
+                      idx < mutualCommunities.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: colors.border,
+                      },
+                      { opacity: pressed ? 0.7 : 1 },
                     ]}
                   >
-                    Activity
-                  </Text>
-                </View>
-
-                <View style={[styles.activityList, compact && styles.activityListCompact]}>
-                  <View style={styles.activityRow}>
-                    <View style={[styles.activityLeft, compact && styles.activityLeftCompact]}>
-                      <Ionicons name="cafe-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                      <Text
-                        style={[
-                          styles.activityLabel,
-                          compact && styles.activityLabelCompact,
-                          { color: colors.mutedForeground },
-                        ]}
+                    {isOfficialMiniChat ? (
+                      <MiniChatAppIcon
+                        iconId={resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null)}
+                        size={38}
+                      />
+                    ) : isChannel && !item.avatarUrl ? (
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 10,
+                          backgroundColor: colors.primary + '1C',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
                       >
-                        Coffee breaks
+                        <Ionicons name="megaphone" size={18} color={colors.primary} />
+                      </View>
+                    ) : (
+                      <UserAvatar
+                        url={item.avatarUrl}
+                        name={item.name}
+                        size={38}
+                        shape="squircle"
+                        showStatusDot={false}
+                      />
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.communityTitleRow}>
+                        <Text style={[styles.flatRowTitle, { color: colors.foreground }]} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Ionicons
+                          name={isChannel ? 'megaphone-outline' : 'people-outline'}
+                          size={13}
+                          color={colors.primary}
+                        />
+                      </View>
+                      <Text style={[styles.flatRowSub, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        {isChannel ? 'Channel' : 'Group'}
+                        {memberCount > 0
+                          ? ` · ${memberCount} ${isChannel ? 'subscribers' : 'members'}`
+                          : ''}
                       </Text>
                     </View>
-                    <Text
-                      style={[
-                        styles.activityValue,
-                        compact && styles.activityValueCompact,
-                        { color: colors.foreground },
-                      ]}
-                    >
-                      {profile.stats.coffeeBreaks}
-                    </Text>
-                  </View>
-
-                  <View style={styles.activityRow}>
-                    <View style={[styles.activityLeft, compact && styles.activityLeftCompact]}>
-                      <Ionicons name="people-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                      <Text
-                        style={[
-                          styles.activityLabel,
-                          compact && styles.activityLabelCompact,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        People connected
-                      </Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.activityValue,
-                        compact && styles.activityValueCompact,
-                        { color: colors.foreground },
-                      ]}
-                    >
-                      {profile.stats.peopleConnected}
-                    </Text>
-                  </View>
-
-                  <View style={styles.activityRow}>
-                    <View style={[styles.activityLeft, compact && styles.activityLeftCompact]}>
-                      <Ionicons name="disc-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
-                      <Text
-                        style={[
-                          styles.activityLabel,
-                          compact && styles.activityLabelCompact,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        Average rating
-                      </Text>
-                    </View>
-                    <View style={styles.ratingGroup}>
-                      <Ionicons name="star" size={compact ? 12 : 13} color="#FBBF24" style={{ marginRight: 3 }} />
-                      <Text
-                        style={[
-                          styles.activityValue,
-                          compact && styles.activityValueCompact,
-                          { color: colors.foreground },
-                        ]}
-                      >
-                        {profile.stats.rating === null ? '—' : profile.stats.rating.toFixed(1)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            </View>
+                    <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                  </Pressable>
+                );
+              })
+            ) : (
+              <Text style={[styles.emptySectionText, { color: colors.mutedForeground }]}>
+                {isCurrentUser
+                  ? 'No groups or channels joined yet'
+                  : 'No groups or channels in common yet'}
+              </Text>
+            )}
+          </View>
         </ScrollView>
-        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  screen: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'flex-end',
   },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  sheetContainer: {
-    height: '90%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 0,
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 2,
-  },
-  dragHandle: {
-    width: 38,
-    height: 4.5,
-    borderRadius: 2.25,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 17,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    gap: 20,
-  },
-  heroCard: {
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  coverBox: {
+    height: 186,
+    width: '100%',
     position: 'relative',
+    justifyContent: 'space-between',
   },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 20,
-    gap: 16,
-  },
-  heroAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-  },
-  heroAvatarFallback: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heroAvatarInitials: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 26,
-    color: '#FFF',
-  },
-  heroInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  heroName: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 20,
-  },
-  heroHandle: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
-  },
-  heroRole: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    marginTop: 2,
-  },
-  statusBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  statusText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-  },
-  actionRow: {
+  floatingTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 14,
-    paddingTop: 4,
-    gap: 10,
+    paddingTop: 16,
   },
-  actionPill: {
-    flex: 1,
+  coverQuickActions: {
     flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 8,
+    paddingRight: 16,
+    paddingBottom: 12,
+  },
+  glassCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 38,
-    borderRadius: 12,
-    gap: 6,
   },
-  actionPillText: {
-    fontFamily: 'Inter_600SemiBold',
+  contentPad: {
+    paddingHorizontal: 20,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: -42,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: -2,
+  },
+  actionCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 3, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  nameBlock: {
+    marginTop: 12,
+  },
+  displayName: {
+    fontSize: 23,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  metaInlineRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
+  handleText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dotSep: {
+    fontSize: 14,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  metaInlineText: {
     fontSize: 13,
-  },
-  section: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  sectionCardTitle: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 15,
   },
   bioText: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 14,
-    lineHeight: 22,
-    opacity: 0.9,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 16,
-    alignItems: 'flex-start',
-  },
-  colSection: {
-    flex: 1,
-    gap: 12,
-  },
-  infoItemList: {
-    gap: 12,
-  },
-  infoItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  infoItemCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  infoLabel: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 11,
-  },
-  infoValue: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12.5,
-  },
-  skillsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  skillPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  skillPillText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-  },
-  twoColumnRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  cardHeaderWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  sectionTitleInline: {
-    fontFamily: 'Inter_700Bold',
     fontSize: 14.5,
+    lineHeight: 21,
+    marginTop: 10,
   },
-  preferenceList: {
-    gap: 8,
-  },
-  prefItem: {
-    gap: 2,
-  },
-  prefLabel: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 11,
-  },
-  prefValue: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12.5,
-  },
-  topicTags: {
+  socialsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
   },
-  topicTag: {
+  socialIconBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  topicTagText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 10,
-  },
-  activityList: {
-    gap: 8,
-  },
-  activityRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  activityLeft: {
+  statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    paddingVertical: 14,
+    marginHorizontal: 20,
+    marginTop: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  activityLabel: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 11,
-  },
-  activityValue: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12.5,
-  },
-  ratingGroup: {
-    flexDirection: 'row',
+  statCell: {
+    flex: 1,
     alignItems: 'center',
-  },
-  // Compact UI overrides
-  sheetContainerCompact: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-  topBarCompact: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  modalTitleCompact: {
-    fontSize: 15.5,
-  },
-  scrollContentCompact: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
-    gap: 14,
-  },
-  heroCardCompact: {
-    borderRadius: 18,
-  },
-  heroRowCompact: {
-    padding: 14,
-    gap: 12,
-  },
-  heroInfoCompact: {
     gap: 2,
   },
-  heroNameCompact: {
-    fontSize: 17.5,
+  statNumber: {
+    fontSize: 17,
+    fontWeight: '700',
   },
-  heroHandleCompact: {
-    fontSize: 12.5,
+  statLabel: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
-  heroRoleCompact: {
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+  },
+  flatSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  flatSectionNoBorder: {
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+  },
+  sectionEyebrow: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 12,
+  },
+  flexGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 16,
+    columnGap: 16,
+  },
+  flexGridItem: {
+    width: '47%',
+    gap: 3,
+  },
+  flexGridItemFull: {
+    width: '100%',
+    gap: 3,
+  },
+  flexItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  flexItemLabel: {
     fontSize: 12,
-    marginTop: 1,
+    fontWeight: '500',
   },
-  statusBadgeRowCompact: {
+  flexItemValue: {
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  flatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 11,
+  },
+  flatRowTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  flatRowSub: {
+    fontSize: 12.5,
     marginTop: 2,
   },
-  statusTextCompact: {
-    fontSize: 11,
+  emptySectionText: {
+    fontSize: 13.5,
   },
-  actionRowCompact: {
-    paddingHorizontal: 12,
-    paddingBottom: 11,
-    paddingTop: 2,
+  socialsRowSection: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+  },
+  topicsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
-  actionPillCompact: {
-    height: 33,
+  topicTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 10,
-    gap: 5,
   },
-  actionPillTextCompact: {
-    fontSize: 12,
-  },
-  sectionCompact: {
-    gap: 6,
-  },
-  sectionCardTitleCompact: {
-    fontSize: 13.5,
-  },
-  bioTextCompact: {
+  topicTagText: {
     fontSize: 13,
-    lineHeight: 19,
+    fontWeight: '500',
   },
-  gridRowCompact: {
-    gap: 12,
-  },
-  colSectionCompact: {
-    gap: 8,
-  },
-  infoItemListCompact: {
-    gap: 8,
-  },
-  infoItemCompact: {
-    gap: 8,
-  },
-  infoItemCopyCompact: {
-    gap: 1,
-  },
-  infoLabelCompact: {
-    fontSize: 10,
-  },
-  infoValueCompact: {
-    fontSize: 11.5,
-  },
-  skillsWrapCompact: {
+  communityTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-  },
-  skillPillCompact: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 9,
-  },
-  skillPillTextCompact: {
-    fontSize: 12,
-  },
-  twoColumnRowCompact: {
-    gap: 12,
-  },
-  cardHeaderWithIconCompact: {
-    gap: 6,
-    marginBottom: 2,
-  },
-  sectionTitleInlineCompact: {
-    fontSize: 13.5,
-  },
-  preferenceListCompact: {
-    gap: 6,
-  },
-  prefLabelCompact: {
-    fontSize: 10,
-  },
-  prefValueCompact: {
-    fontSize: 11.5,
-  },
-  topicTagsCompact: {
-    gap: 5,
-  },
-  topicTagCompact: {
-    borderRadius: 9,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-  },
-  topicTagTextCompact: {
-    fontSize: 9.5,
-  },
-  activityListCompact: {
-    gap: 6,
-  },
-  activityLeftCompact: {
-    gap: 5,
-  },
-  activityLabelCompact: {
-    fontSize: 10,
-  },
-  activityValueCompact: {
-    fontSize: 11.5,
   },
 });
