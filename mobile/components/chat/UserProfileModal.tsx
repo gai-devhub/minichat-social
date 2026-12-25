@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 0,
+    marginBottom: -2,
   },
   actionCircleBtn: {
     width: 38,
