@@ -1096,7 +1096,7 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowLanguageModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
             <View style={styles.sheetHeader}>
               <View>
                 <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
@@ -1130,7 +1130,7 @@ export default function AppearanceScreen() {
 
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={styles.fontsScrollContent}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -1205,7 +1205,7 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowFontModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
             {/* Modal Header */}
             <View style={styles.sheetHeader}>
               <View>
@@ -1242,7 +1242,7 @@ export default function AppearanceScreen() {
             {/* Just List the Fonts (Clean, Direct on Modal Background, No Card) */}
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={styles.fontsScrollContent}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >

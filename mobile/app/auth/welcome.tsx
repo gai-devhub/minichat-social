@@ -204,7 +204,7 @@ export default function WelcomeScreen() {
           <View
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 16 },
+              { backgroundColor: colors.background },
             ]}
           >
             <View style={styles.modalHeader}>
@@ -246,6 +246,7 @@ export default function WelcomeScreen() {
             </View>
             <ScrollView
               style={{ maxHeight: 420 }}
+              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 12 }}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
