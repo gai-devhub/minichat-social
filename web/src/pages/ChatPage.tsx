@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Ban, Bell, BellOff, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, Copy, Download, Info, Loader2, MessageCircle, Mic, Paperclip, Pencil, Phone, Pin, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, Video, X, XCircle } from 'lucide-react';
+import { Ban, Bell, BellOff, CalendarDays, ChevronDown, ChevronLeft, Copy, Download, Info, Loader2, MessageCircle, Mic, Paperclip, Pencil, Phone, Pin, Plus, Reply, Search, Send, Smile, Sparkles, Trash2, Users, Video, X, XCircle } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
 import { EmptyState, LoadingBlock } from '../components/common/EmptyState';
@@ -18,6 +18,7 @@ import { MarkdownText } from '../components/chat/MarkdownText';
 import { LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
 import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
+import { MessageTick } from '../components/chat/MessageTick';
 import {
   flushOfflineOutbox,
   getOfflineSendMode,
@@ -2599,7 +2600,7 @@ function MessageBubble({
               <span>{clockTime(message.created_at)}{message.is_edited && !message.is_deleted ? ' · edited' : ''}</span>
               {mine && (
                 <span className="bubble-clean__status" aria-label={message.status === 'read' ? 'Read' : 'Sent'}>
-                  {message.status === 'read' ? <CheckCheck size={13} /> : <Check size={13} />}
+                  <MessageTick status={message.status} tickStyle={systemPrefs.chatTickStyle ?? 'classic'} size={13} />
                 </span>
               )}
             </span>

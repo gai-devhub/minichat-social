@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ensureFontLoaded, getFontById } from './fonts';
 import { resolveActiveOccasion, type SeasonalOverride } from './occasions';
 import { resolveAppIconId, type AppIconId } from '../components/common/AppIcons';
+import type { ChatTickStyle } from '../components/chat/MessageTick';
 
 export type Theme = 'light' | 'dark';
 export type ThemePreference = Theme | 'system';
@@ -26,6 +27,7 @@ export interface SystemAppearancePrefs {
   sendWithEnter: boolean;
   keepChatsArchived: boolean;
   defaultViewLimit: 0 | 1 | 2;
+  chatTickStyle: ChatTickStyle;
 }
 
 export const DEFAULT_ACCENT_COLOR = '#f05a47';
@@ -48,6 +50,7 @@ const DEFAULT_SYSTEM_PREFS: SystemAppearancePrefs = {
   sendWithEnter: true,
   keepChatsArchived: false,
   defaultViewLimit: 0,
+  chatTickStyle: 'classic',
 };
 
 const THEME_KEY = '@minichat_web_theme';
@@ -184,6 +187,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-has-chat-bg', chatBackground ? 'true' : 'false');
     if (!chatBackground) {
       root.style.removeProperty('--chat-bg-image');
+    } else if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(chatBackground.trim())) {
+      const hex = chatBackground.trim();
+      root.style.setProperty('--chat-bg-image', `linear-gradient(${hex}, ${hex})`);
     } else if (chatBackground.startsWith('linear-gradient') || chatBackground.startsWith('radial-gradient')) {
       root.style.setProperty('--chat-bg-image', chatBackground);
     } else {

@@ -133,6 +133,7 @@ const CELL_H = 40;
 
 interface ChatDoodleBackgroundProps {
   variant?: 'default' | 'accent';
+  tintColor?: string;
   opacity?: number;
   transparent?: boolean;
 }
@@ -144,6 +145,7 @@ interface ChatDoodleBackgroundProps {
  */
 export function ChatDoodleBackground({
   variant = 'default',
+  tintColor,
   opacity,
   transparent = false,
 }: ChatDoodleBackgroundProps) {
@@ -152,11 +154,12 @@ export function ChatDoodleBackground({
   const isDark = colors.scheme === 'dark';
 
   const glyphColor =
-    variant === 'accent'
+    tintColor ||
+    (variant === 'accent'
       ? colors.primary
       : isDark
         ? '#7ca3b5'
-        : '#6e6256';
+        : '#6e6256');
 
   const effectiveOpacity =
     opacity ??
@@ -321,6 +324,8 @@ export function GlobalDoodleBackground() {
         ? 0.095
         : 0.08;
 
+  const presetTintGlyph = bg ? WALLPAPER_TINTS[bg]?.glyph : undefined;
+
   if (clipStyle) {
     return (
       <View pointerEvents="none" style={clipStyle}>
@@ -328,6 +333,7 @@ export function GlobalDoodleBackground() {
           transparent
           opacity={pageOpacity}
           variant={isAccent ? 'accent' : 'default'}
+          tintColor={presetTintGlyph}
         />
       </View>
     );
@@ -338,6 +344,7 @@ export function GlobalDoodleBackground() {
       transparent
       opacity={pageOpacity}
       variant={isAccent ? 'accent' : 'default'}
+      tintColor={presetTintGlyph}
     />
   );
 }

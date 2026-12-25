@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 
 import { useToast } from '../common/Toast';
+import { CHAT_TICK_OPTIONS, MessageTick } from '../chat/MessageTick';
 import {
   getOfflineSendMode,
   OFFLINE_MONTHLY_LIMIT,
@@ -426,6 +427,30 @@ export function AppearancePanel() {
                       Set
                     </button>
                   </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                    {[
+                      { label: 'Default', value: '', swatch: 'var(--bg)' },
+                      { label: 'Sunset', value: '#1C1210', swatch: '#E07A5F' },
+                      { label: 'Ocean', value: '#0E1722', swatch: '#3B82F6' },
+                      { label: 'Forest', value: '#0F1A14', swatch: '#10B981' },
+                      { label: 'Midnight', value: '#111827', swatch: '#6366F1' },
+                      { label: 'Rose', value: '#1E1118', swatch: '#EC4899' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={`btn btn-sm ${chatBackground === preset.value ? 'btn-primary' : 'btn-ghost'}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', fontSize: 11.5 }}
+                        onClick={() => {
+                          setChatBackground(preset.value);
+                          notify(`Chat background: ${preset.label}`);
+                        }}
+                      >
+                        <span style={{ width: 10, height: 10, borderRadius: 99, background: preset.swatch, border: '1px solid rgba(255,255,255,0.25)' }} />
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                   {chatBackground && (
                     <button
                       type="button"
@@ -450,7 +475,10 @@ export function AppearancePanel() {
             className="appearance-preview"
             style={{
               fontFamily: chatFontOption.cssFamily,
-              backgroundImage: chatBackground
+              backgroundColor: /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(chatBackground.trim())
+                ? chatBackground.trim()
+                : undefined,
+              backgroundImage: chatBackground && !/^#/.test(chatBackground.trim())
                 ? `linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 70%, transparent)), url("${chatBackground}")`
                 : undefined,
               backgroundSize: 'cover',
@@ -842,6 +870,32 @@ export function AppearancePanel() {
               hint="Archived chats stay archived even when new messages arrive"
               checked={systemPrefs.keepChatsArchived ?? false}
               onChange={(checked) => updateSystemPrefs({ keepChatsArchived: checked })}
+            />
+            <SettingsRow
+              icon={<Check size={16} />}
+              title="Send Tick Style"
+              hint="Choose how sent & read indicators appear on your messages"
+              control={
+                <div className="seasonal-chips" role="radiogroup" aria-label="Send tick style" style={{ flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 360 }}>
+                  {CHAT_TICK_OPTIONS.map((opt) => {
+                    const active = (systemPrefs.chatTickStyle ?? 'classic') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`seasonal-chip${active ? ' is-active' : ''}`}
+                        onClick={() => updateSystemPrefs({ chatTickStyle: opt.id })}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                      >
+                        <MessageTick status="read" tickStyle={opt.id} size={12} />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              }
             />
             <SettingsRow
               icon={<Eye size={16} />}

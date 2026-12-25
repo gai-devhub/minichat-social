@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } from '@/context/chat-context';
 import { BackButton } from '@/components/BackButton';
-import { isDoodlePreset, setBottomOverlayClipDisabled } from '@/components/ChatDoodleBackground';
+import { isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/ChatDoodleBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
@@ -2868,9 +2868,23 @@ export default function ChatThreadScreen() {
     ? 14 + 44 + composerBottomPadding
     : 14 + 40 + composerBottomPadding;
   const composerAreaHeight = composerBaseHeight + (emojiModalVisible ? 296 : 0);
+  const rawChatBg = colors.chatBackground || '';
+  const presetTint = WALLPAPER_TINTS[rawChatBg];
+  const isHexBg = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(rawChatBg.trim());
+  const isImageBg =
+    Boolean(rawChatBg) &&
+    rawChatBg !== 'none' &&
+    !isDoodlePreset(rawChatBg) &&
+    !isHexBg;
+  const chatSceneBg = presetTint
+    ? (colors.scheme === 'dark' ? presetTint.darkBg : presetTint.lightBg)
+    : isHexBg
+      ? rawChatBg.trim()
+      : colors.background;
+  const dimWallpaper = Boolean(systemPrefs.wallpaperDim);
 
   return (
-    <View ref={rootScreenRef} collapsable={false} style={[styles.rootWrapper, { backgroundColor: hideComposer ? colors.background : canvasBackground }]}>
+    <View ref={rootScreenRef} collapsable={false} style={[styles.rootWrapper, { backgroundColor: hideComposer ? chatSceneBg : canvasBackground }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior="padding"
@@ -2880,22 +2894,37 @@ export default function ChatThreadScreen() {
         <View
           style={[
             styles.curvedSceneContainer,
-            { backgroundColor: colors.background },
+            { backgroundColor: chatSceneBg },
             hideComposer && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
           ]}
         >
-          {Boolean(colors.chatBackground) && !isDoodlePreset(colors.chatBackground) && (
+          {isImageBg && (
             <>
               <Image
-                source={{ uri: colors.chatBackground }}
+                source={{ uri: rawChatBg }}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
               />
               <View
-                style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.7 }]}
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: colors.background, opacity: dimWallpaper ? 0.72 : 0.42 },
+                ]}
                 pointerEvents="none"
               />
             </>
+          )}
+          {dimWallpaper && !isImageBg && (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: colors.scheme === 'dark' ? '#000000' : '#0F172A',
+                  opacity: colors.scheme === 'dark' ? 0.35 : 0.08,
+                },
+              ]}
+              pointerEvents="none"
+            />
           )}
           {/* Header with clear space below camera */}
           <View
