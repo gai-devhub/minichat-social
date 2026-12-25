@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Text } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import { downloadMediaToCache, openMediaAttachment } from '@/services/downloadServices';
@@ -13,7 +13,13 @@ const downloadedVoiceCache = new Map<string, string>();
 const playedVoiceIds = new Set<string>();
 
 function isLocalUri(uri: string): boolean {
-  return /^(file|content|ph|blob):/i.test(uri);
+  return /^(file|content|ph|blob):/i.test(uri) || uri.startsWith('/');
+}
+
+function normalizeAudioUri(uri: string | null): string | null {
+  if (!uri) return null;
+  if (uri.startsWith('/')) return `file://${uri}`;
+  return uri;
 }
 
 function formatAudioTimePadded(seconds: number, round = false): string {
@@ -155,7 +161,8 @@ export function VoiceMessageAttachment({
       return;
     }
 
-    if (status.isLoaded) {
+    try {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const playbackFinished =
         status.didJustFinish ||
         (status.duration > 0 && status.currentTime >= status.duration - 0.12);
@@ -165,6 +172,8 @@ export function VoiceMessageAttachment({
       playedVoiceIds.add(uri);
       setHasPlayed(true);
       player.play();
+    } catch (err) {
+      console.warn('Could not play voice message:', err);
     }
   };
 
@@ -293,23 +302,41 @@ export function VoicePreviewField({
   accentColor: string;
 }) {
   const colors = useColors();
-  const player = useAudioPlayer(uri, { updateInterval: 60 });
+  const sourceUri = useMemo(() => normalizeAudioUri(uri), [uri]);
+  const player = useAudioPlayer(sourceUri ? { uri: sourceUri } : null, { updateInterval: 60 });
   const status = useAudioPlayerStatus(player);
   const [waveWidth, setWaveWidth] = useState(0);
 
+  useEffect(() => {
+    if (sourceUri) {
+      try {
+        player.replace({ uri: sourceUri });
+      } catch {
+        // ignore if already loaded with same source
+      }
+    }
+  }, [player, sourceUri]);
+
   const togglePlay = async () => {
+    if (!sourceUri) return;
     if (status.playing) {
       player.pause();
       return;
     }
-    if (status.isLoaded) {
+    try {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const done =
         status.didJustFinish ||
         (status.duration > 0 && status.currentTime >= status.duration - 0.12);
       if (done) {
         await player.seekTo(0);
       }
+      if (!status.isLoaded) {
+        player.replace({ uri: sourceUri });
+      }
       player.play();
+    } catch (err) {
+      console.warn('Could not play voice preview:', err);
     }
   };
 
