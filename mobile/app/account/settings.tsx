@@ -210,7 +210,17 @@ export default function HubSettingsPage() {
             {user?.fullName || 'User'}
           </Text>
           <Text style={[styles.heroSubtitle, { color: colors.mutedForeground, marginTop: 3 }]}>
-            {[user?.phone, user?.username ? `@${user.username}` : ''].filter(Boolean).join(' · ') || 'Manage your account and preferences'}
+            {user?.phone || user?.username ? (
+              <>
+                {user?.phone ? user.phone : null}
+                {user?.phone && user?.username ? ' · ' : null}
+                {user?.username ? (
+                  <Text style={{ color: colors.primary, fontWeight: '600' }}>@{user.username}</Text>
+                ) : null}
+              </>
+            ) : (
+              'Manage your account and preferences'
+            )}
           </Text>
         </Pressable>
 
