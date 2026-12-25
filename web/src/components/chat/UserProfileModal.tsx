@@ -25,6 +25,8 @@ interface DbUserDetails {
   website?: string;
   bio?: string;
   avatar_url?: string;
+  availability_status?: string;
+  interests?: string[];
   created_at?: string;
   people_connected_count?: number;
 }
@@ -157,12 +159,19 @@ export function UserProfileModal({
                   </div>
                 </div>
               )}
-              {dbUser?.location && (
+              <div className="profile-modal__row">
+                <MapPin size={15} />
+                <div>
+                  <span>Location</span>
+                  <strong>{dbUser?.location || 'Not set'}</strong>
+                </div>
+              </div>
+              {dbUser?.availability_status && (
                 <div className="profile-modal__row">
-                  <MapPin size={15} />
+                  <Users size={15} />
                   <div>
-                    <span>Location</span>
-                    <strong>{dbUser.location}</strong>
+                    <span>Availability</span>
+                    <strong>{dbUser.availability_status}</strong>
                   </div>
                 </div>
               )}
@@ -191,6 +200,19 @@ export function UserProfileModal({
               </div>
             </div>
           </section>
+
+          {Array.isArray(dbUser?.interests) && dbUser.interests.length > 0 && (
+            <section className="profile-drawer__block">
+              <h4>Interests &amp; Topics</h4>
+              <div className="interests-chips">
+                {dbUser.interests.map((topic) => (
+                  <span key={topic} className="interests-chip is-selected">
+                    {topic}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </aside>
     </div>

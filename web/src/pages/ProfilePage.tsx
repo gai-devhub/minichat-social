@@ -236,7 +236,7 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
               </select>
             </div>
             <div className="row row--wrap profile-hero__meta">
-              {user.location && <span><MapPin size={14} /> {user.location}</span>}
+              <span><MapPin size={14} /> {user.location || 'Location not set'}</span>
               {user.website && <span><Globe size={14} /> {user.website}</span>}
               <span><Calendar size={14} /> Joined {joinedLabel}</span>
             </div>
