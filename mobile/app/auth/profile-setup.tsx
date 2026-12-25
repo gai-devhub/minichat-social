@@ -1,6 +1,7 @@
 import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -8,7 +9,6 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   LayoutAnimation,
   Platform,
@@ -390,7 +390,13 @@ export default function ProfileSetupScreen() {
           >
             {coverPreviewUri ? (
               <>
-                <Image source={{ uri: coverPreviewUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <Image
+                  source={{ uri: coverPreviewUri }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={0}
+                />
                 <LinearGradient
                   colors={['rgba(0,0,0,0.48)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0.32)']}
                   style={StyleSheet.absoluteFill}
@@ -450,7 +456,13 @@ export default function ProfileSetupScreen() {
             ]}
           >
             {avatarPreviewUri ? (
-              <Image source={{ uri: avatarPreviewUri }} style={styles.avatarImage} resizeMode="cover" />
+              <Image
+                source={{ uri: avatarPreviewUri }}
+                style={styles.avatarImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={0}
+              />
             ) : (
               <Ionicons name="camera" size={32} color={colors.mutedForeground} />
             )}

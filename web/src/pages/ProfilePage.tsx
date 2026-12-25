@@ -22,7 +22,7 @@ import { useAuth } from '../lib/context';
 import { shareProfileCard } from '../lib/shareProfile';
 import { useWorkspace } from '../lib/socialStore';
 import { regenerateQrCode, updateMe } from '../services/profile';
-import { uploadFile } from '../services/upload';
+import { resolveMediaUrl, uploadFile } from '../services/upload';
 import { Link } from '../lib/router';
 
 function formatJoinedDate(raw?: string | null): string {
@@ -207,7 +207,18 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
       )}
 
       <section className="profile-hero card">
-        <div className="profile-hero__cover" />
+        <div
+          className="profile-hero__cover"
+          style={
+            user.cover_url
+              ? {
+                  backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.42) 100%), url("${resolveMediaUrl(user.cover_url)}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }
+              : undefined
+          }
+        />
         <div className="profile-hero__content">
           <div className="profile-hero__avatar">
             <Avatar name={user.full_name} src={user.avatar_url} size="xl" online showPresence />

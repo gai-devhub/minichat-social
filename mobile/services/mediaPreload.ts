@@ -8,9 +8,9 @@ function normalizeServerMediaUrl(url?: string | null): string | undefined {
   const trimmed = url.trim();
   if (!trimmed) return undefined;
 
+  const apiRoot = getApiBaseUrl().replace(/\/api\/?$/, '');
   let normalized = trimmed;
-  if (normalized.startsWith('/uploads')) {
-    const apiRoot = getApiBaseUrl().replace(/\/api\/?$/, '');
+  if (normalized.startsWith('/uploads') || normalized.startsWith('/api/upload/media/')) {
     normalized = `${apiRoot}${normalized}`;
   } else if (!/^https?:\/\//i.test(normalized)) {
     return undefined;
@@ -21,6 +21,16 @@ function normalizeServerMediaUrl(url?: string | null): string | undefined {
     if (match && match[1].includes('.')) {
       normalized = `https://s3.${match[2]}.amazonaws.com/${match[1]}/${match[3]}`;
     }
+  }
+
+  const rawS3Match = normalized.match(/^https?:\/\/s3\.[^/]+\.amazonaws\.com\/minichat\.social\/([^?]+)$/);
+  if (rawS3Match) {
+    normalized = `${apiRoot}/api/upload/media/${rawS3Match[1]}`;
+  } else {
+    normalized = normalized
+      .replace('http://127.0.0.1:8000', apiRoot)
+      .replace('http://localhost:8000', apiRoot)
+      .replace('http://10.0.2.2:8000', apiRoot);
   }
 
   return normalized;

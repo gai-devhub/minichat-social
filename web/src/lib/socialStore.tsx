@@ -91,7 +91,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (user?.avatar_url) {
       void preloadImage(user.avatar_url);
     }
-  }, [user?.avatar_url]);
+    if (user?.cover_url) {
+      void preloadImage(user.cover_url);
+    }
+  }, [user?.avatar_url, user?.cover_url]);
 
   useEffect(() => {
     if (!conversations.length) return;

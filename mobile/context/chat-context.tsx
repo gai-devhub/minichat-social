@@ -299,7 +299,10 @@ export function ChatProvider({ children }: PropsWithChildren) {
     if (user?.avatarUrl) {
       void preloadImage(user.avatarUrl);
     }
-  }, [user?.avatarUrl]);
+    if (user?.coverUrl) {
+      void preloadImage(user.coverUrl);
+    }
+  }, [user?.avatarUrl, user?.coverUrl]);
 
   useEffect(() => {
     if (!conversations.length) return;

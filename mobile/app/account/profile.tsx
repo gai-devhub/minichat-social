@@ -1,13 +1,13 @@
 import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -590,7 +590,9 @@ export default function HubProfilePage() {
             <Image
               source={{ uri: normalizeServerMediaUrl(profile.coverUrl) || profile.coverUrl }}
               style={StyleSheet.absoluteFill}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
             />
           ) : (
             <LinearGradient
@@ -1366,7 +1368,9 @@ export default function HubProfilePage() {
                   <Image
                     source={{ uri: normalizeServerMediaUrl(editForm.coverUrl) || editForm.coverUrl }}
                     style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={0}
                   />
                 ) : (
                   <LinearGradient

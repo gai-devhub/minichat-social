@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Image } from 'expo-image';
 import {
   Alert,
-  Image,
   Linking,
   Modal,
   Pressable,
@@ -326,7 +326,9 @@ export function UserProfileModal({
               <Image
                 source={{ uri: coverUri }}
                 style={StyleSheet.absoluteFill}
-                resizeMode="cover"
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={0}
               />
             ) : (
               <LinearGradient

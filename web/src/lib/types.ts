@@ -5,6 +5,7 @@ export interface User {
   full_name: string;
   phone?: string | null;
   avatar_url?: string | null;
+  cover_url?: string | null;
   location?: string | null;
   timezone?: string | null;
   bio?: string | null;
@@ -34,6 +35,7 @@ export interface PublicProfile {
   username: string;
   full_name: string;
   avatar_url?: string | null;
+  cover_url?: string | null;
   location?: string | null;
   bio?: string | null;
   website?: string | null;

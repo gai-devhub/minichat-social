@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useState, useCallback } from 'react';
+import { Image } from 'expo-image';
 import {
-  Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+  Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
@@ -147,7 +148,9 @@ export default function HubSettingsPage() {
             <Image
               source={{ uri: coverUri }}
               style={StyleSheet.absoluteFill}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
             />
           ) : (
             <LinearGradient
