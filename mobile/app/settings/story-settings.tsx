@@ -687,7 +687,7 @@ export default function StatusSettingsScreen() {
               onClose={() => setActiveModal(null)}
             />
 
-            <View style={styles.modalBody}>
+            <View style={[styles.modalBody, { paddingHorizontal: 20 }]}>
               {activeModal === 'muted' && (
                 <View style={styles.optionsList}>
                   {contacts.length === 0 ? (
@@ -1107,11 +1107,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 16,
-    paddingBottom: 36,
-    paddingHorizontal: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 0,
+    paddingBottom: 32,
+    paddingHorizontal: 0,
   },
   modalHeader: {
     flexDirection: 'row',
