@@ -920,8 +920,8 @@ export function ChatProvider({ children }: PropsWithChildren) {
               });
             }
 
-            // Handle incoming real-time Status events (likes, comments, views, stories)
-            if (data.type?.startsWith('status_')) {
+            // Handle incoming real-time Status & Channel membership events
+            if (data.type?.startsWith('status_') || data.type === 'channel_membership_updated') {
               statusListenersRef.current.forEach((listener) => {
                 try {
                   listener(data);

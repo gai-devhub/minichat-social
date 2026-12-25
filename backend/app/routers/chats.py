@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, database, models, schemas
 from ..storage import delete_file
-from ..ws_manager import connected_clients, send_many_concurrent
+from ..ws_manager import (
+    broadcast_all,
+    connected_clients,
+    schedule_targeted_broadcast,
+    send_many_concurrent,
+)
 
 router = APIRouter(prefix="/api/chats", tags=["Chats & Messaging"])
 
@@ -2070,6 +2075,35 @@ def generate_community_invite_link(
     }
 
 
+def _broadcast_community_membership(db: Session, conv: models.Conversation) -> None:
+    """Broadcast updated subscriber/member count in real time to connected clients."""
+    try:
+        count = (
+            db.query(func.count(models.ConversationMember.id))
+            .filter(models.ConversationMember.conversation_id == conv.id)
+            .scalar()
+            or 0
+        )
+        payload = {
+            "type": "channel_membership_updated",
+            "conversation_id": str(conv.id),
+            "member_count": int(count),
+        }
+        if conv.is_public:
+            broadcast_all(payload)
+        else:
+            member_keys = [
+                str(row.user_id)
+                for row in db.query(models.ConversationMember.user_id)
+                .filter(models.ConversationMember.conversation_id == conv.id)
+                .all()
+            ]
+            if member_keys:
+                schedule_targeted_broadcast(member_keys, payload)
+    except Exception:
+        pass
+
+
 @router.post("/join/{invite_code}", response_model=schemas.ConversationOut)
 def join_by_invite_code(
     invite_code: str,
@@ -2106,6 +2140,7 @@ def join_by_invite_code(
         db.add(existing)
         db.commit()
         db.refresh(conv)
+        _broadcast_community_membership(db, conv)
     return _serialize_conversation_summary(conv, current_user.id, existing)
 
 
@@ -2137,6 +2172,7 @@ def subscribe_or_join_community(
         db.add(existing)
         db.commit()
         db.refresh(conv)
+        _broadcast_community_membership(db, conv)
     return _serialize_conversation_summary(conv, current_user.id, existing)
 
 
@@ -2156,6 +2192,9 @@ def leave_community(
         raise HTTPException(status_code=404, detail="You are not a member of this conversation.")
     db.delete(membership)
     db.commit()
+    conv = db.query(models.Conversation).filter_by(id=conversation_id).first()
+    if conv:
+        _broadcast_community_membership(db, conv)
     return {"left": True, "conversation_id": str(conversation_id)}
 
 
