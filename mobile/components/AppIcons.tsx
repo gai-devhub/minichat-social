@@ -19,7 +19,13 @@ export type AppIconId =
   | 'aurora'
   | 'gold_noir'
   | 'minimal_light'
-  | 'cyber_neon';
+  | 'cyber_neon'
+  | 'sakura'
+  | 'midnight_violet'
+  | 'crimson_carbon'
+  | 'frosted_glass'
+  | 'amber_bronze'
+  | 'mint_matcha';
 
 export type ConcreteAppIconId = Exclude<AppIconId, 'auto'>;
 
@@ -49,6 +55,12 @@ export const APP_ICON_CATALOG: AppIconOption[] = [
   { id: 'gold_noir', name: 'Gold Noir', category: 'style', source: require('@/assets/images/icons/gold_noir.png') },
   { id: 'minimal_light', name: 'Pearl Light', category: 'style', source: require('@/assets/images/icons/minimal_light.png') },
   { id: 'cyber_neon', name: 'Cyber Neon', category: 'style', source: require('@/assets/images/icons/cyber_neon.png') },
+  { id: 'sakura', name: 'Sakura', category: 'style', source: require('@/assets/images/icons/sakura.png') },
+  { id: 'midnight_violet', name: 'Royal Violet', category: 'style', source: require('@/assets/images/icons/midnight_violet.png') },
+  { id: 'crimson_carbon', name: 'Crimson Carbon', category: 'style', source: require('@/assets/images/icons/crimson_carbon.png') },
+  { id: 'frosted_glass', name: 'Frosted Ice', category: 'style', source: require('@/assets/images/icons/frosted_glass.png') },
+  { id: 'amber_bronze', name: 'Amber Honey', category: 'style', source: require('@/assets/images/icons/amber_bronze.png') },
+  { id: 'mint_matcha', name: 'Matcha', category: 'style', source: require('@/assets/images/icons/mint_matcha.png') },
 ];
 
 export function resolveAppIconId(

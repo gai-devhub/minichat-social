@@ -89,13 +89,45 @@ export function discoverPeople(query = '', limit = 30): Promise<PublicProfile[]>
   return request(`/contacts/discover?${params.toString()}`);
 }
 
-export async function matchPhoneContacts(phones: string[]): Promise<Record<string, PublicProfile>> {
+const PHONE_MATCH_CACHE_TTL_MS = 5 * 60 * 1000;
+let phoneMatchCache: { key: string; expiresAt: number; data: Record<string, PublicProfile> } | null = null;
+let phoneMatchInFlight: { key: string; promise: Promise<Record<string, PublicProfile>> } | null = null;
+
+export async function matchPhoneContacts(
+  phones: string[],
+  options?: { force?: boolean },
+): Promise<Record<string, PublicProfile>> {
   if (!phones.length) return {};
-  const data = await request<{ matches?: Record<string, PublicProfile> }>('/contacts/match-phones', {
+  const normalizedKey = Array.from(new Set(phones.map((p) => p.replace(/\D+/g, '')).filter((d) => d.length >= 7)))
+    .sort()
+    .join(',');
+  if (!normalizedKey) return {};
+
+  const now = Date.now();
+  if (!options?.force && phoneMatchCache && phoneMatchCache.key === normalizedKey && phoneMatchCache.expiresAt > now) {
+    return phoneMatchCache.data;
+  }
+  if (!options?.force && phoneMatchInFlight && phoneMatchInFlight.key === normalizedKey) {
+    return phoneMatchInFlight.promise;
+  }
+
+  const promise = request<{ matches?: Record<string, PublicProfile> }>('/contacts/match-phones', {
     method: 'POST',
     body: JSON.stringify({ phones }),
-  });
-  return data?.matches || {};
+  })
+    .then((data) => {
+      const matches = data?.matches || {};
+      phoneMatchCache = { key: normalizedKey, expiresAt: Date.now() + PHONE_MATCH_CACHE_TTL_MS, data: matches };
+      return matches;
+    })
+    .finally(() => {
+      if (phoneMatchInFlight?.key === normalizedKey) {
+        phoneMatchInFlight = null;
+      }
+    });
+
+  phoneMatchInFlight = { key: normalizedKey, promise };
+  return promise;
 }
 
 export function getOrCreateSavedMessages(): Promise<{ id: string; name: string }> {

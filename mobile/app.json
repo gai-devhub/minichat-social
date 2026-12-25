@@ -66,7 +66,13 @@
           { "name": "Aurora", "ios": "./assets/images/icons/aurora.png", "android": { "foregroundImage": "./assets/images/icons/aurora.png", "backgroundColor": "#312E81" } },
           { "name": "GoldNoir", "ios": "./assets/images/icons/gold_noir.png", "android": { "foregroundImage": "./assets/images/icons/gold_noir.png", "backgroundColor": "#1C1917" } },
           { "name": "MinimalLight", "ios": "./assets/images/icons/minimal_light.png", "android": { "foregroundImage": "./assets/images/icons/minimal_light.png", "backgroundColor": "#F8FAFC" } },
-          { "name": "CyberNeon", "ios": "./assets/images/icons/cyber_neon.png", "android": { "foregroundImage": "./assets/images/icons/cyber_neon.png", "backgroundColor": "#09090B" } }
+          { "name": "CyberNeon", "ios": "./assets/images/icons/cyber_neon.png", "android": { "foregroundImage": "./assets/images/icons/cyber_neon.png", "backgroundColor": "#09090B" } },
+          { "name": "Sakura", "ios": "./assets/images/icons/sakura.png", "android": { "foregroundImage": "./assets/images/icons/sakura.png", "backgroundColor": "#3B1528" } },
+          { "name": "MidnightViolet", "ios": "./assets/images/icons/midnight_violet.png", "android": { "foregroundImage": "./assets/images/icons/midnight_violet.png", "backgroundColor": "#271447" } },
+          { "name": "CrimsonCarbon", "ios": "./assets/images/icons/crimson_carbon.png", "android": { "foregroundImage": "./assets/images/icons/crimson_carbon.png", "backgroundColor": "#141418" } },
+          { "name": "FrostedGlass", "ios": "./assets/images/icons/frosted_glass.png", "android": { "foregroundImage": "./assets/images/icons/frosted_glass.png", "backgroundColor": "#1E2F42" } },
+          { "name": "AmberBronze", "ios": "./assets/images/icons/amber_bronze.png", "android": { "foregroundImage": "./assets/images/icons/amber_bronze.png", "backgroundColor": "#2A180D" } },
+          { "name": "MintMatcha", "ios": "./assets/images/icons/mint_matcha.png", "android": { "foregroundImage": "./assets/images/icons/mint_matcha.png", "backgroundColor": "#1A3327" } }
         ]
       ]
     ],

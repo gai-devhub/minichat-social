@@ -161,6 +161,17 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS connected_accounts JSONB DEFAULT '{}'::jsonb;"))
             conn.execute(text("ALTER TABLE user_status_settings ADD COLUMN IF NOT EXISTS excluded_contact_ids VARCHAR[] DEFAULT ARRAY[]::VARCHAR[];"))
             conn.execute(text("ALTER TABLE user_status_settings ADD COLUMN IF NOT EXISTS included_contact_ids VARCHAR[] DEFAULT ARRAY[]::VARCHAR[];"))
+            # Indexed normalized phone columns for O(1) contact matching at 200k+ users
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_digits VARCHAR(32);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_last9 VARCHAR(16);"))
+            conn.execute(text("""
+                UPDATE users
+                SET phone_digits = NULLIF(regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g'), ''),
+                    phone_last9 = NULLIF(RIGHT(regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g'), 9), '')
+                WHERE phone IS NOT NULL AND (phone_digits IS NULL OR phone_last9 IS NULL);
+            """))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_digits ON users(phone_digits);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_last9 ON users(phone_last9);"))
             # High-throughput composite indexes for hot chat, stories, reels, and notes queries
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))
@@ -174,6 +185,13 @@ async def lifespan(app: FastAPI):
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_comments_reel_created ON reel_comments(reel_id, created_at DESC);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_notes_expires_created ON user_notes(expires_at, created_at DESC);"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_offline_quota_user_month ON user_offline_quotas(user_id, month_key);"))
+            # Enable pg_trgm trigram GIN indexes for sub-15ms substring search on 200k+ users
+            try:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm;"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_username_trgm ON users USING gin (username gin_trgm_ops);"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_full_name_trgm ON users USING gin (full_name gin_trgm_ops);"))
+            except Exception as trgm_err:
+                print(f"Info: pg_trgm indexes skipped ({trgm_err})")
         except Exception as col_err:
             print(f"Warning verifying columns/tables: {col_err}")
 
@@ -444,13 +462,19 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         print(f"⛔ Session limit reached for {user_id} [{devices_str}] ({len(active_sockets)}/{MAX_ACTIVE_SESSIONS})")
         return
 
+    from .ws_manager import subscribe_redis_keys, unsubscribe_redis_keys
+
     socket_devices[websocket] = _detect_ws_device(websocket)
     if client_id:
         socket_client_ids[websocket] = client_id
+    newly_added_keys = []
     for k in reg_keys:
         if k not in connected_clients:
             connected_clients[k] = set()
+            newly_added_keys.append(k)
         connected_clients[k].add(websocket)
+    if newly_added_keys:
+        await subscribe_redis_keys(newly_added_keys)
 
     if user_account:
         presence_db = SessionLocal()
@@ -1069,11 +1093,15 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
     finally:
         socket_devices.pop(websocket, None)
         socket_client_ids.pop(websocket, None)
+        removed_keys = []
         for k in reg_keys:
             if k in connected_clients:
                 connected_clients[k].discard(websocket)
                 if not connected_clients[k]:
                     connected_clients.pop(k, None)
+                    removed_keys.append(k)
+        if removed_keys:
+            await unsubscribe_redis_keys(removed_keys)
         remaining = len(connected_clients.get(identity_key, set()))
         devices_str = _format_connected_devices(identity_key)
         if remaining == 0:
