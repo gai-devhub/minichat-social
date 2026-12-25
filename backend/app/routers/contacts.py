@@ -342,17 +342,31 @@ def match_phone_contacts(
     )
 
     matches: Dict[str, Any] = {}
+    added_any = False
     for digits in set(normalized_inputs):
         for candidate in candidates:
             if candidate.id in blocked_me:
                 continue
             if _phones_match(candidate.phone, digits):
+                if candidate.id not in contact_ids:
+                    db.add(
+                        models.Contact(
+                            user_id=current_user.id,
+                            contact_user_id=candidate.id,
+                        )
+                    )
+                    contact_ids.add(candidate.id)
+                    added_any = True
                 matches[digits] = _serialize_public_profile(
                     candidate, current_user.id, contact_ids, blocked_by_me
                 ).model_dump()
                 break
 
-    return {"matches": matches}
+    if added_any:
+        current_user.people_connected_count = len(contact_ids)
+        db.commit()
+
+    return {"matches": matches, "contacts_count": len(contact_ids)}
 
 
 @router.get("/blocked", response_model=List[schemas.PublicProfileOut])

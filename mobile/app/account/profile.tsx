@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Contacts from 'expo-contacts/legacy';
 import * as ImagePicker from 'expo-image-picker';
 
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
@@ -35,6 +36,7 @@ import {
 import { normalizeServerMediaUrl, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { detectDeviceLocation } from '@/services/locationService';
+import { matchPhoneContacts } from '@/services/socialService';
 import {
   deleteStoryHighlight,
   fetchStoryHighlights,
@@ -180,6 +182,48 @@ export default function HubProfilePage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
+  const [onAppContactsCount, setOnAppContactsCount] = useState<number | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web') return;
+      let cancelled = false;
+      (async () => {
+        try {
+          const perm = await Contacts.getPermissionsAsync();
+          if (perm.status !== 'granted') return;
+          const { data } = await Contacts.getContactsAsync({
+            fields: [Contacts.Fields.PhoneNumbers],
+          });
+          const numbers = Array.from(
+            new Set(
+              (data || [])
+                .flatMap((c) => (c.phoneNumbers || []).map((p) => (p.number || '').trim()))
+                .filter(Boolean),
+            ),
+          );
+          if (numbers.length === 0) {
+            if (!cancelled) setOnAppContactsCount(0);
+            return;
+          }
+          const matched = await matchPhoneContacts(numbers);
+          const uniqueUserIds = new Set(
+            Object.values(matched || {})
+              .map((u) => u?.id)
+              .filter(Boolean),
+          );
+          if (!cancelled) {
+            setOnAppContactsCount(uniqueUserIds.size);
+          }
+        } catch {
+          // ignore
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   // Education draft inputs inside Edit Modal
   const [showEduForm, setShowEduForm] = useState(false);
@@ -817,7 +861,7 @@ export default function HubProfilePage() {
         >
           <View style={styles.statCell}>
             <Text style={[styles.statNumber, { color: colors.foreground }]}>
-              {user?.peopleConnectedCount ?? 0}
+              {Math.max(onAppContactsCount ?? 0, user?.peopleConnectedCount ?? 0)}
             </Text>
             <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Contacts</Text>
           </View>
