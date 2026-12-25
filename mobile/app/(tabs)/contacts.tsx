@@ -420,21 +420,6 @@ export default function ContactsScreen() {
       }
     }
 
-    if (q && globalMatches.length > 0) {
-      const savedUserIds = new Set(contacts.map((c) => c.user.id));
-      const extraUsers = globalMatches.filter((p) => !savedUserIds.has(p.id));
-      if (extraUsers.length > 0) {
-        rows.push({
-          kind: 'section',
-          id: '__global_search_header__',
-          title: `MINICHAT USERS (${extraUsers.length})`,
-        });
-        for (const person of extraUsers) {
-          rows.push({ kind: 'global', id: `global_${person.id}`, item: person });
-        }
-      }
-    }
-
     const filteredPhone = (q
       ? phoneContacts.filter((p) => {
           const pDigits = normalizePhoneDigits(p.phone);
@@ -451,6 +436,28 @@ export default function ContactsScreen() {
         })
       : [...phoneContacts]
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
+    if (q && globalMatches.length > 0) {
+      const savedUserIds = new Set(contacts.map((c) => c.user.id));
+      const shownPhoneUserIds = new Set(
+        filteredPhone
+          .map((p) => p.matchedUser?.id)
+          .filter((id): id is string => Boolean(id)),
+      );
+      const extraUsers = globalMatches.filter(
+        (p) => !savedUserIds.has(p.id) && !shownPhoneUserIds.has(p.id),
+      );
+      if (extraUsers.length > 0) {
+        rows.push({
+          kind: 'section',
+          id: '__global_search_header__',
+          title: `MINICHAT USERS (${extraUsers.length})`,
+        });
+        for (const person of extraUsers) {
+          rows.push({ kind: 'global', id: `global_${person.id}`, item: person });
+        }
+      }
+    }
 
     if (filteredPhone.length > 0) {
       rows.push({ kind: 'section', id: '__phone_contacts_header__', title: `${t('contacts.phoneContacts')} (${filteredPhone.length})` });
