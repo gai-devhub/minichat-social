@@ -311,7 +311,7 @@ export default function MessagesScreen() {
       <View style={[styles.header, colors.compactUi && { paddingHorizontal: 12, paddingVertical: 6 }]}>
         <View>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>
-            {activeOccasion ? activeOccasion.greeting.toUpperCase() : 'YOUR SPACE'}
+            {activeOccasion ? activeOccasion.greeting.toUpperCase() : t('messages.eyebrow')}
           </Text>
           <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
             {t('messages.title')}
@@ -386,7 +386,7 @@ export default function MessagesScreen() {
       {/* Recent Conversations Header */}
       <View style={[styles.filterSection, colors.compactUi && { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2 }]}>
         <Text style={[styles.filterSectionLabel, { color: colors.mutedForeground }]}>
-          RECENT CONVERSATIONS
+          {t('messages.recentConversations')}
         </Text>
       </View>
 

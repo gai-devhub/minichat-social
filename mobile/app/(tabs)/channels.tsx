@@ -255,7 +255,7 @@ export default function ChannelsScreen() {
         <View>
           <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>{t('channels.title')}</Text>
           <Text style={[styles.subtitle, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]}>
-            Broadcast channels &amp; updates
+            {t('channels.subtitle')}
           </Text>
         </View>
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
@@ -314,10 +314,10 @@ export default function ChannelsScreen() {
                 <Ionicons name="megaphone" size={30} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                {query.trim() ? 'No Channels Found' : 'No Channels Yet'}
+                {query.trim() ? t('channels.notFoundTitle') : t('channels.emptyTitle')}
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
-                Tap the icons above to create or join a channel
+                {t('channels.emptySubtitle')}
               </Text>
             </View>
           }
@@ -357,7 +357,7 @@ export default function ChannelsScreen() {
                   </Text>
                   <Text style={[styles.cardMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
                     {item.handle ? `@${item.handle} · ` : ''}
-                    {item.member_count} {item.conversation_type === 'channel' ? 'subscribers' : 'members'}
+                    {item.member_count} {item.conversation_type === 'channel' ? t('channels.subscribers') : t('channels.members')}
                   </Text>
                 </View>
                 {!item.is_member && (

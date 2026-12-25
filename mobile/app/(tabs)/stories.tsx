@@ -533,8 +533,8 @@ export default function StoriesScreen() {
             <View style={styles.tunedLeft}>
               <Text style={[styles.tunedText, { color: colors.mutedForeground }, compact && { fontSize: 10.5 }]} numberOfLines={1}>
                 {topTopics.length > 0
-                  ? topTopics.slice(0, 3).map((t) => `#${t}`).join(' ')
-                  : 'For you'}
+                  ? topTopics.slice(0, 3).map((topic) => `#${topic}`).join(' ')
+                  : t('stories.forYou')}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -544,7 +544,7 @@ export default function StoriesScreen() {
                   style={[styles.inlineSearchInput, { color: colors.foreground }, compact && { fontSize: 11.5 }]}
                   value={storySearch}
                   onChangeText={setStorySearch}
-                  placeholder="Search..."
+                  placeholder={t('common.search')}
                   placeholderTextColor={colors.mutedForeground}
                   returnKeyType="search"
                 />
@@ -556,10 +556,10 @@ export default function StoriesScreen() {
               </View>
               <SegmentedFilter<FeedTab>
                 options={[
-                  { label: 'For You', key: 'for_you' },
-                  { label: 'Following', key: 'following' },
-                  { label: 'Followers', key: 'followers' },
-                  { label: 'Reels', key: 'reels' },
+                  { label: t('stories.forYou'), key: 'for_you' },
+                  { label: t('stories.following'), key: 'following' },
+                  { label: t('stories.followers'), key: 'followers' },
+                  { label: t('stories.reels'), key: 'reels' },
                 ]}
                 value={feedTab}
                 align="right"
@@ -679,10 +679,10 @@ export default function StoriesScreen() {
                 <Ionicons name="sparkles-outline" size={30} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                No Stories Yet
+                {t('stories.emptyTitle')}
               </Text>
               <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-                Tap + above to share a photo, video, or voice note
+                {t('stories.emptySubtitle')}
               </Text>
             </View>
           )}
