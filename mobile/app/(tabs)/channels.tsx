@@ -18,7 +18,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
@@ -59,7 +59,7 @@ const CHANNEL_CATEGORIES = [
 export default function ChannelsScreen() {
   const colors = useColors();
   const { t } = useTranslation();
-  const { refreshChatsFromDatabase } = useChat();
+  const { refreshChatsFromDatabase, registerStatusListener } = useChat();
   const { systemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const resolvedAppIcon = resolveAppIconId(
@@ -198,6 +198,33 @@ export default function ChannelsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void discoverCommunities(query, 'channel')
+        .then((data) => {
+          const channelsOnly = data.filter((item) => item.conversation_type === 'channel');
+          setItems(channelsOnly);
+        })
+        .catch(() => {});
+    }, [query]),
+  );
+
+  useEffect(() => {
+    return registerStatusListener((event) => {
+      if (event?.type === 'channel_membership_updated' && event.conversation_id) {
+        const targetId = String(event.conversation_id);
+        const nextCount = Number(event.member_count);
+        if (!Number.isNaN(nextCount)) {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === targetId ? { ...item, member_count: nextCount } : item,
+            ),
+          );
+        }
+      }
+    });
+  }, [registerStatusListener]);
 
   const handleJoin = async (item: DiscoverCommunity) => {
     if (item.is_member) {
@@ -381,7 +408,14 @@ export default function ChannelsScreen() {
                   </Text>
                   <Text style={[styles.cardMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
                     {item.handle ? `@${item.handle} · ` : ''}
-                    {item.member_count} {item.conversation_type === 'channel' ? t('channels.subscribers') : t('channels.members')}
+                    {item.member_count}{' '}
+                    {item.conversation_type === 'channel'
+                      ? item.member_count === 1
+                        ? 'subscriber'
+                        : t('channels.subscribers')
+                      : item.member_count === 1
+                        ? 'member'
+                        : t('channels.members')}
                   </Text>
                 </View>
                 {!item.is_member && (
