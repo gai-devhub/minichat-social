@@ -112,29 +112,20 @@ export default function ChangePasswordScreen() {
         </Text>
 
         {step === 'email' && (
-          <>
-            <View style={styles.formGroup}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>Email Address</Text>
-              <View style={[styles.inputWrapper, { borderBottomColor: colors.border }]}>
-                <TextInput
-                  style={[styles.input, { color: colors.foreground }]}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  placeholderTextColor={colors.mutedForeground}
-                  placeholder="you@company.com"
-                />
-              </View>
+          <View style={styles.formGroup}>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>Email Address</Text>
+            <View style={[styles.inputWrapper, { borderBottomColor: colors.border }]}>
+              <TextInput
+                style={[styles.input, { color: colors.foreground }]}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholderTextColor={colors.mutedForeground}
+                placeholder="you@company.com"
+              />
             </View>
-            <Pressable
-              disabled={submitting}
-              onPress={() => void handleSendCode()}
-              style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: submitting ? 0.6 : 1 }]}
-            >
-              <Text style={styles.primaryBtnText}>{submitting ? 'Sending…' : 'Send Verification Code'}</Text>
-            </Pressable>
-          </>
+          </View>
         )}
 
         {step === 'code' && (
@@ -182,19 +173,6 @@ export default function ChangePasswordScreen() {
                 />
               </View>
             </View>
-            <Pressable
-              disabled={submitting || code.length < 6}
-              onPress={() => void handleVerifyCode()}
-              style={[
-                styles.primaryBtn,
-                {
-                  backgroundColor: colors.primary,
-                  opacity: submitting || code.length < 6 ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Text style={styles.primaryBtnText}>{submitting ? 'Verifying…' : 'Verify Code'}</Text>
-            </Pressable>
             <View style={styles.secondaryActions}>
               <Pressable disabled={submitting} onPress={() => void handleSendCode()} hitSlop={8}>
                 <Text style={[styles.linkText, { color: colors.primary }]}>Resend Code</Text>
@@ -247,10 +225,21 @@ export default function ChangePasswordScreen() {
       </ScrollView>
 
       <FloatingSaveButton
-        visible={step === 'password'}
+        visible={step === 'email' ? email.trim().length > 0 : step === 'code' ? code.length === 6 : true}
         loading={submitting}
-        onPress={() => void handleSavePassword()}
-        accessibilityLabel="Save password"
+        icon={step === 'password' ? 'checkmark' : 'arrow-forward'}
+        onPress={() => {
+          if (step === 'email') void handleSendCode();
+          else if (step === 'code') void handleVerifyCode();
+          else void handleSavePassword();
+        }}
+        accessibilityLabel={
+          step === 'email'
+            ? 'Send verification code'
+            : step === 'code'
+              ? 'Verify code'
+              : 'Save password'
+        }
       />
     </KeyboardAvoidingView>
   );

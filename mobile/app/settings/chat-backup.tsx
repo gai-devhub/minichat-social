@@ -909,7 +909,7 @@ export default function ChatBackupScreen() {
                     >
                       <Ionicons name={p.icon} size={22} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 15.5, color: colors.foreground }}>{p.label}</Text>
+                        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 15.5, color: colors.foreground }}>{p.label}</Text>
                         <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>{p.subtitle}</Text>
                       </View>
                       {selected && <Ionicons name="checkmark" size={22} color={colors.primary} />}
@@ -955,7 +955,7 @@ export default function ChatBackupScreen() {
                         { backgroundColor: pressed ? colors.card : 'transparent' },
                       ]}
                     >
-                      <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 15.5, color: colors.foreground, flex: 1 }}>{f.label}</Text>
+                      <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 15.5, color: colors.foreground, flex: 1 }}>{f.label}</Text>
                       {selected && <Ionicons name="checkmark" size={22} color={colors.primary} />}
                     </Pressable>
                     {idx < FREQUENCIES.length - 1 && (
