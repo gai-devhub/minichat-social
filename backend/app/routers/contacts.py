@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, database, models, schemas
@@ -275,13 +275,27 @@ def discover_people(
 
     if term:
         like = f"%{term}%"
-        query = query.filter(
-            or_(
-                models.UserAccount.username.ilike(like),
-                models.UserAccount.full_name.ilike(like),
-                (models.UserAccount.phone.ilike(like)) & (models.UserAccount.phone_privacy == "Everybody"),
+        conditions = [
+            models.UserAccount.username.ilike(like),
+            models.UserAccount.full_name.ilike(like),
+            and_(
+                models.UserAccount.phone.isnot(None),
+                models.UserAccount.phone_privacy != "Nobody",
+                models.UserAccount.phone.ilike(like),
+            ),
+        ]
+        term_digits = _normalize_phone_digits(term)
+        if len(term_digits) >= 5:
+            digits_core = term_digits.lstrip("0")
+            digits_pattern = digits_core if len(digits_core) >= 5 else term_digits
+            conditions.append(
+                and_(
+                    models.UserAccount.phone.isnot(None),
+                    models.UserAccount.phone_privacy != "Nobody",
+                    func.regexp_replace(models.UserAccount.phone, "[^0-9]", "", "g").ilike(f"%{digits_pattern}%"),
+                )
             )
-        )
+        query = query.filter(or_(*conditions))
 
     users = query.order_by(models.UserAccount.is_online.desc(), models.UserAccount.full_name.asc()).limit(limit).all()
     return [
