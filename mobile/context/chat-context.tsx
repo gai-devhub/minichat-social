@@ -170,7 +170,7 @@ export type ChatContextValue = {
   updateTeamPolicies: (conversationId: string, policies: TeamPolicies) => Promise<void>;
   updateConversationSettings: (
     conversationId: string,
-    settings: { isMuted: boolean; disappearingSeconds: 0 | 86400 | 604800 },
+    settings: { isMuted: boolean; disappearingSeconds?: 0 | 86400 | 604800 },
   ) => Promise<void>;
   addTeamMember: (conversationId: string, member: TeamMember) => Promise<void>;
   promoteToAdmin: (conversationId: string, memberId: string) => Promise<void>;
@@ -1359,6 +1359,13 @@ export function ChatProvider({ children }: PropsWithChildren) {
     const token = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
     if (!token) throw new Error('You must be signed in to update chat settings.');
 
+    const existingDisappearing =
+      (conversations.find((c) => c.id === conversationId)?.disappearingSeconds ?? 0) as
+        | 0
+        | 86400
+        | 604800;
+    const resolvedDisappearing = settings.disappearingSeconds ?? existingDisappearing;
+
     const response = await fetch(`${getApiBaseUrl()}/chats/${conversationId}/settings`, {
       method: 'PATCH',
       headers: {
@@ -1367,7 +1374,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
       },
       body: JSON.stringify({
         is_muted: settings.isMuted,
-        disappearing_seconds: settings.disappearingSeconds,
+        disappearing_seconds: resolvedDisappearing,
       }),
     });
     if (!response.ok) {
@@ -1381,7 +1388,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
           ? {
             ...conversation,
             isMuted: settings.isMuted,
-            disappearingSeconds: settings.disappearingSeconds,
+            disappearingSeconds: resolvedDisappearing,
           }
           : conversation,
       ),

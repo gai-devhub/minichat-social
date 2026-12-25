@@ -799,7 +799,8 @@ def update_conversation_settings(
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
     member.is_muted = settings_in.is_muted
-    conversation.disappearing_seconds = settings_in.disappearing_seconds
+    if settings_in.disappearing_seconds is not None:
+        conversation.disappearing_seconds = settings_in.disappearing_seconds
     db.commit()
     return {
         "is_muted": member.is_muted,

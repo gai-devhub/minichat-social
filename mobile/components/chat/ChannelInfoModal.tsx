@@ -91,7 +91,7 @@ export function ChannelInfoModal({
 
   const members = useMemo(() => conversation.teamMembers ?? [], [conversation.teamMembers]);
   const admins = useMemo(
-    () => members.filter((m) => m.role === 'admin' || m.role === 'owner'),
+    () => members.filter((m) => m.role === 'admin' || (m.role as string) === 'owner'),
     [members],
   );
   const isAdmin = useMemo(() => {
@@ -142,7 +142,10 @@ export function ChannelInfoModal({
     const next = !muted;
     setMuted(next);
     try {
-      await updateConversationSettings(conversation.id, { isMuted: next });
+      await updateConversationSettings(conversation.id, {
+        isMuted: next,
+        disappearingSeconds: (conversation.disappearingSeconds ?? 0) as 0 | 86400 | 604800,
+      });
     } catch {
       setMuted(!next);
     }
@@ -560,7 +563,7 @@ export function ChannelInfoModal({
                         )}
                       </View>
                       <Text style={[styles.roleBadge, { color: colors.primary }]}>
-                        {admin.role === 'owner' ? 'Owner' : 'Admin'}
+                        {(admin.role as string) === 'owner' ? 'Owner' : 'Admin'}
                       </Text>
                     </View>
                     {idx < admins.length - 1 && (
