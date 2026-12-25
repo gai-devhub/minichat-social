@@ -398,51 +398,47 @@ export function GroupProfileModal({
               </View>
 
               {inviteUrl ? (
-                <View style={{ gap: 8 }}>
-                  <Text
-                    style={{ fontSize: 13, fontWeight: '500', color: colors.primary }}
-                    numberOfLines={1}
-                    ellipsizeMode="middle"
-                  >
-                    {inviteUrl}
-                  </Text>
+                <View style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <Text
+                      style={{ flex: 1, fontSize: 13.5, fontWeight: '500', color: colors.primary }}
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
+                      {inviteUrl}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+                      <Pressable
+                        onPress={() => void handleCopyInviteLink()}
+                        hitSlop={8}
+                        accessibilityLabel="Copy invite link"
+                        style={({ pressed }) => ({
+                          padding: 4,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                      >
+                        <Ionicons
+                          name={copiedLink ? 'checkmark' : 'copy-outline'}
+                          size={18}
+                          color={copiedLink ? '#10B981' : colors.foreground}
+                        />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handleShareInviteLink()}
+                        hitSlop={8}
+                        accessibilityLabel="Share invite link"
+                        style={({ pressed }) => ({
+                          padding: 4,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                      >
+                        <Ionicons name="share-social-outline" size={18} color={colors.foreground} />
+                      </Pressable>
+                    </View>
+                  </View>
                   <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
                     Visible to all {isChannel ? 'subscribers' : 'members'}. Anyone with this link can join this {communityKindLabel.toLowerCase()}.
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 2 }}>
-                    <Pressable
-                      onPress={() => void handleCopyInviteLink()}
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        opacity: pressed ? 0.6 : 1,
-                      })}
-                    >
-                      <Ionicons
-                        name={copiedLink ? 'checkmark' : 'copy-outline'}
-                        size={15}
-                        color={copiedLink ? '#10B981' : colors.foreground}
-                      />
-                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: copiedLink ? '#10B981' : colors.foreground }}>
-                        {copiedLink ? 'Copied' : 'Copy link'}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleShareInviteLink()}
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        opacity: pressed ? 0.6 : 1,
-                      })}
-                    >
-                      <Ionicons name="share-outline" size={15} color={colors.foreground} />
-                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.foreground }}>
-                        Share
-                      </Text>
-                    </Pressable>
-                  </View>
                 </View>
               ) : (
                 <Text style={{ fontSize: 12.5, color: colors.mutedForeground }}>

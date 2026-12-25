@@ -377,49 +377,71 @@ export function ChannelInfoModal({
               <View style={styles.detailRow}>
                 <View style={styles.inviteHeaderRow}>
                   <Text style={[styles.detailLabel, { color: colors.mutedForeground }]}>Invite Link</Text>
-                  {copiedNotice && (
-                    <Text style={[styles.copiedTag, { color: colors.primary }]}>Copied</Text>
-                  )}
+                  <View style={styles.inviteHeaderRight}>
+                    {copiedNotice && (
+                      <Text style={[styles.copiedTag, { color: colors.primary }]}>Copied</Text>
+                    )}
+                    {isAdmin && (
+                      <Pressable
+                        onPress={() => void handleGenerateInvite()}
+                        disabled={generatingLink}
+                        hitSlop={8}
+                        style={({ pressed }) => [
+                          styles.regenBtn,
+                          { opacity: pressed || generatingLink ? 0.6 : 1 },
+                        ]}
+                      >
+                        {generatingLink ? (
+                          <ActivityIndicator size="small" color={colors.primary} />
+                        ) : (
+                          <>
+                            <Ionicons name="refresh-outline" size={14} color={colors.primary} />
+                            <Text style={[styles.regenBtnText, { color: colors.primary }]}>
+                              {inviteCode ? 'Regenerate' : 'Generate'}
+                            </Text>
+                          </>
+                        )}
+                      </Pressable>
+                    )}
+                  </View>
                 </View>
-                <Text style={[styles.detailLink, { color: colors.primary }]} numberOfLines={1}>
-                  {inviteUrl || 'No invite link generated yet'}
-                </Text>
-                <View style={styles.inviteBtnRow}>
+                <View style={styles.inviteLinkLine}>
+                  <Text
+                    style={[styles.detailLink, { color: colors.primary, flex: 1 }]}
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                  >
+                    {inviteUrl || 'No invite link generated yet'}
+                  </Text>
                   {Boolean(inviteUrl) && (
-                    <Pressable
-                      onPress={handleCopyInvite}
-                      style={[styles.pillAction, { backgroundColor: colors.card, borderColor: colors.border }]}
-                    >
-                      <Ionicons name="copy-outline" size={14} color={colors.foreground} />
-                      <Text style={[styles.pillActionText, { color: colors.foreground }]}>Copy</Text>
-                    </Pressable>
-                  )}
-                  {Boolean(inviteUrl) && (
-                    <Pressable
-                      onPress={() => void handleShareChannel()}
-                      style={[styles.pillAction, { backgroundColor: colors.card, borderColor: colors.border }]}
-                    >
-                      <Ionicons name="share-social-outline" size={14} color={colors.foreground} />
-                      <Text style={[styles.pillActionText, { color: colors.foreground }]}>Share</Text>
-                    </Pressable>
-                  )}
-                  {isAdmin && (
-                    <Pressable
-                      onPress={() => void handleGenerateInvite()}
-                      disabled={generatingLink}
-                      style={[styles.pillAction, { backgroundColor: `${colors.primary}18`, borderColor: `${colors.primary}40` }]}
-                    >
-                      {generatingLink ? (
-                        <ActivityIndicator size="small" color={colors.primary} />
-                      ) : (
-                        <>
-                          <Ionicons name="refresh-outline" size={14} color={colors.primary} />
-                          <Text style={[styles.pillActionText, { color: colors.primary }]}>
-                            {inviteCode ? 'Regenerate' : 'Generate'}
-                          </Text>
-                        </>
-                      )}
-                    </Pressable>
+                    <View style={styles.inviteIconRow}>
+                      <Pressable
+                        onPress={handleCopyInvite}
+                        hitSlop={8}
+                        accessibilityLabel="Copy invite link"
+                        style={({ pressed }) => [
+                          styles.inviteIconBtn,
+                          { opacity: pressed ? 0.6 : 1 },
+                        ]}
+                      >
+                        <Ionicons
+                          name={copiedNotice ? 'checkmark' : 'copy-outline'}
+                          size={18}
+                          color={copiedNotice ? '#10B981' : colors.foreground}
+                        />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handleShareChannel()}
+                        hitSlop={8}
+                        accessibilityLabel="Share invite link"
+                        style={({ pressed }) => [
+                          styles.inviteIconBtn,
+                          { opacity: pressed ? 0.6 : 1 },
+                        ]}
+                      >
+                        <Ionicons name="share-social-outline" size={18} color={colors.foreground} />
+                      </Pressable>
+                    </View>
                   )}
                 </View>
               </View>
@@ -672,28 +694,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  inviteHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  regenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  regenBtnText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+  },
   copiedTag: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 11.5,
   },
-  inviteBtnRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 8,
-  },
-  pillAction: {
+  inviteLinkLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 2,
   },
-  pillActionText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12.5,
+  inviteIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flexShrink: 0,
+  },
+  inviteIconBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
