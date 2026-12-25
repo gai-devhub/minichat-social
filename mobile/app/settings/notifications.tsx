@@ -8,6 +8,7 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { useTranslation } from '@/i18n/translations';
 
 const STORAGE_KEY = '@minichat_notification_settings_v1';
 
@@ -59,6 +60,7 @@ type PickerType = 'vibration' | 'sound' | 'preview_mode' | null;
 
 export default function NotificationsScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [activePicker, setActivePicker] = useState<PickerType>(null);
@@ -164,36 +166,36 @@ export default function NotificationsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: 'Notifications and Sounds' }} />
+      <Stack.Screen options={{ title: t('notifications.title') }} />
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         {/* Message Notifications */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>MESSAGE NOTIFICATIONS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.messages')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
-              label="Private Chats"
+              label={t('notifications.privateChats')}
               value={prefs.messages_enabled}
               onValueChange={(v) => void updatePref({ messages_enabled: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="Groups"
+              label={t('notifications.groups')}
               value={prefs.groups_enabled}
               onValueChange={(v) => void updatePref({ groups_enabled: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="Channels & Stories"
+              label={t('notifications.channelsStories')}
               value={prefs.stories_enabled}
               onValueChange={(v) => void updatePref({ stories_enabled: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowLink
-              label="Notification Preview"
+              label={t('notifications.preview')}
               value={prefs.preview_mode}
               colors={colors}
               onPress={() => setActivePicker('preview_mode')}
@@ -203,24 +205,24 @@ export default function NotificationsScreen() {
 
         {/* In-App Notifications */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>IN-APP NOTIFICATIONS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.inApp')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
-              label="In-App Sounds"
+              label={t('notifications.inAppSounds')}
               value={prefs.in_app_sounds}
               onValueChange={(v) => void updatePref({ in_app_sounds: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="In-App Vibrate"
+              label={t('notifications.inAppVibrate')}
               value={prefs.in_app_vibrate}
               onValueChange={(v) => void updatePref({ in_app_vibrate: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="In-App Preview"
+              label={t('notifications.inAppPreview')}
               value={prefs.in_app_preview}
               onValueChange={(v) => void updatePref({ in_app_preview: v })}
               colors={colors}
@@ -230,24 +232,24 @@ export default function NotificationsScreen() {
 
         {/* Calls */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>CALLS & TONES</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.calls')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
-              label="Call Notifications"
+              label={t('notifications.callNotifications')}
               value={prefs.calls_enabled}
               onValueChange={(v) => void updatePref({ calls_enabled: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowLink
-              label="Vibrate"
+              label={t('notifications.vibrate')}
               value={prefs.vibration}
               colors={colors}
               onPress={() => setActivePicker('vibration')}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowLink
-              label="Ringtone"
+              label={t('notifications.ringtone')}
               value={prefs.sound}
               colors={colors}
               onPress={() => setActivePicker('sound')}
@@ -257,17 +259,17 @@ export default function NotificationsScreen() {
 
         {/* Badge Counter */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>BADGE COUNTER</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.badge')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
-              label="Include Muted Chats"
+              label={t('notifications.includeMuted')}
               value={prefs.include_muted_badge}
               onValueChange={(v) => void updatePref({ include_muted_badge: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="Count Unread Messages"
+              label={t('notifications.countUnread')}
               value={prefs.count_unread_messages}
               onValueChange={(v) => void updatePref({ count_unread_messages: v })}
               colors={colors}
@@ -277,17 +279,17 @@ export default function NotificationsScreen() {
 
         {/* Events */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>EVENTS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.events')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
-              label="Contact Joined"
+              label={t('notifications.contactJoined')}
               value={prefs.contact_joined}
               onValueChange={(v) => void updatePref({ contact_joined: v })}
               colors={colors}
             />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
             <RowToggle
-              label="Pinned Messages"
+              label={t('notifications.pinnedMessages')}
               value={prefs.pinned_messages}
               onValueChange={(v) => void updatePref({ pinned_messages: v })}
               colors={colors}
@@ -298,7 +300,7 @@ export default function NotificationsScreen() {
         {/* Reset */}
         <View style={styles.sectionWrap}>
           <View style={styles.listContainer}>
-            <RowLink label="Reset All Notifications" colors={colors} isDestructive onPress={handleResetAll} />
+            <RowLink label={t('notifications.resetAll')} colors={colors} isDestructive onPress={handleResetAll} />
           </View>
           <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
             Undo all custom notification settings for all your contacts, groups and channels.

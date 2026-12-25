@@ -24,6 +24,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 import { preloadStoryMedia } from '@/services/mediaPreload';
 import {
   deleteMyNote,
@@ -41,6 +42,7 @@ type FeedTab = 'for_you' | 'following' | 'followers' | 'reels';
 
 export default function StoriesScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const compact = colors.compactUi;
   const { user } = useAuth();
   const { registerStatusListener, conversations } = useChat();
@@ -283,8 +285,8 @@ export default function StoriesScreen() {
       {/* Top Header with 4-Bar SegmentedFilter + Create Button */}
       <View style={[styles.header, { paddingTop: topInset, paddingBottom: compact ? 2 : 4 }]}>
         <View>
-          <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>DISCOVER &amp; MOMENTS</Text>
-          <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>Stories</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>{t('stories.eyebrow')}</Text>
+          <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>{t('stories.title')}</Text>
         </View>
         <View style={[styles.headerRight, compact && { gap: 8 }]}>
           <Pressable
@@ -357,7 +359,7 @@ export default function StoriesScreen() {
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
                     >
-                      {myNote ? `${myNote.emoji ? `${myNote.emoji} ` : ''}${myNote.text}` : 'Drop a note…'}
+                      {myNote ? `${myNote.emoji ? `${myNote.emoji} ` : ''}${myNote.text}` : t('stories.dropNote')}
                     </Text>
                   </View>
                   <View style={styles.thoughtDotsCol}>
@@ -420,7 +422,7 @@ export default function StoriesScreen() {
                 </Pressable>
 
                 <Text style={[styles.ringLabel, { color: colors.foreground }]} numberOfLines={1}>
-                  Your story
+                  {t('stories.yourStory')}
                 </Text>
               </View>
 

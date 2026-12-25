@@ -22,6 +22,7 @@ import { Text } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { UserAvatar } from '@/components/UserAvatar';
 import { buildPublicProfileUrl } from '@/utils/shareProfile';
@@ -75,6 +76,7 @@ type ContactListRow =
 
 export default function ContactsScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { refreshChatsFromDatabase } = useChat();
   const [tab, setTab] = useState<'contacts' | 'discover'>('contacts');
@@ -370,7 +372,7 @@ export default function ContactsScreen() {
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
     if (filteredPhone.length > 0) {
-      rows.push({ kind: 'section', id: '__phone_contacts_header__', title: `PHONE CONTACTS (${filteredPhone.length})` });
+      rows.push({ kind: 'section', id: '__phone_contacts_header__', title: `${t('contacts.phoneContacts')} (${filteredPhone.length})` });
       const groupedPhone = new Map<string, PhoneContactItem[]>();
       for (const item of filteredPhone) {
         const letter = getLetterKey(item.name);
@@ -427,10 +429,10 @@ export default function ContactsScreen() {
       <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomWidth: 0 }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]}>
-            Me (Saved Messages)
+            {t('contacts.savedTitle')}
           </Text>
           <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
-            Message yourself · Notes &amp; files
+            {t('contacts.savedSubtitle')}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={compact ? 16 : 18} color={colors.mutedForeground} />
@@ -441,7 +443,7 @@ export default function ContactsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
-        <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Contacts</Text>
+        <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>{t('contacts.title')}</Text>
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
           <Pressable
             style={[
@@ -481,7 +483,7 @@ export default function ContactsScreen() {
             onChangeText={setQuery}
             placeholder={
               tab === 'contacts'
-                ? 'Search your contacts'
+                ? t('contacts.searchPlaceholder')
                 : 'Search by @username, name, or phone'
             }
             placeholderTextColor={colors.mutedForeground}

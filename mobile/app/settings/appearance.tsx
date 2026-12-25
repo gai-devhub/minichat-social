@@ -22,6 +22,7 @@ import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMed
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { APP_LANGUAGES, getLanguageLabel } from '@/app/settings/language';
+import { useTranslation } from '@/i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 
@@ -48,6 +49,7 @@ type SystemTabId = typeof SYSTEM_TABS[number]['id'];
 
 export default function AppearanceScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const {
     theme,
     setTheme,
@@ -253,7 +255,9 @@ export default function AppearanceScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
-          title: activeSystemTabMeta ? activeSystemTabMeta.label : 'Appearance',
+          title: activeSystemTabMeta
+            ? t(`appearance.${activeSystemTabMeta.id}` as any)
+            : t('appearance.title'),
           headerTitleStyle: { fontFamily: colors.systemFontFamilyBold },
         }}
       />
@@ -274,7 +278,7 @@ export default function AppearanceScreen() {
         <View style={[styles.sectionWrap, styles.previewSection]}>
           <View style={styles.previewHeader}>
             <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
-              CHAT PREVIEW
+              {t('appearance.chatPreview')}
             </Text>
           </View>
           <Pressable
@@ -446,7 +450,7 @@ export default function AppearanceScreen() {
         {/* System Preferences Vertical List (Navigates to Dedicated Sub-Pages) */}
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
-            SYSTEM PREFERENCES
+            {t('appearance.systemPreferences')}
           </Text>
           <View style={styles.listContainer}>
             {SYSTEM_TABS.map((tab, idx) => (
@@ -467,10 +471,10 @@ export default function AppearanceScreen() {
                     />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.rowLabel, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        {tab.label}
+                        {t(`appearance.${tab.id}` as any)}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
-                        {tab.subtitle}
+                        {t(`appearance.${tab.id}Sub` as any)}
                       </Text>
                     </View>
                   </View>
@@ -500,10 +504,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="text-outline" size={20} color={colors.primary} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        System UI Font
+                        {t('appearance.systemUiFont')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Global typeface for navigation, headers, and UI
+                        {t('appearance.systemUiFontSub')}
                       </Text>
                     </View>
                   </View>
@@ -531,10 +535,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="language-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Language
+                        {t('appearance.language')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        App display language across chats &amp; menus
+                        {t('appearance.languageSub')}
                       </Text>
                     </View>
                   </View>
@@ -554,10 +558,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="time-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Follow Device Schedule
+                        {t('appearance.followSchedule')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Auto-switch theme at sunrise and sunset
+                        {t('appearance.followScheduleSub')}
                       </Text>
                     </View>
                   </View>
@@ -578,10 +582,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="contrast-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        True Black OLED Mode
+                        {t('appearance.trueBlackOled')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Deep pure black for battery saving on OLED
+                        {t('appearance.trueBlackOledSub')}
                       </Text>
                     </View>
                   </View>
@@ -601,10 +605,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="phone-portrait-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Compact Message Bubbles
+                        {t('appearance.compactBubbles')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Tighter padding for high-density chats
+                        {t('appearance.compactBubblesSub')}
                       </Text>
                     </View>
                   </View>
@@ -1097,10 +1101,10 @@ export default function AppearanceScreen() {
             <View style={styles.sheetHeader}>
               <View>
                 <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  Select Language
+                  {t('appearance.selectLanguage')}
                 </Text>
                 <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  Choose your preferred display language
+                  {t('appearance.selectLanguageSub')}
                 </Text>
               </View>
               <ModalCloseButton onPress={() => setShowLanguageModal(false)} />
@@ -1111,7 +1115,7 @@ export default function AppearanceScreen() {
               <TextInput
                 value={languageSearch}
                 onChangeText={setLanguageSearch}
-                placeholder="Search languages..."
+                placeholder={t('appearance.searchLanguages')}
                 placeholderTextColor={colors.mutedForeground}
                 style={[styles.searchInput, { color: colors.foreground, fontFamily: colors.systemFontFamily }]}
                 autoCapitalize="none"

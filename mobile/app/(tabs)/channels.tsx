@@ -27,6 +27,7 @@ import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 import {
   createChannel,
   discoverCommunities,
@@ -57,6 +58,7 @@ const CHANNEL_CATEGORIES = [
 
 export default function ChannelsScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { refreshChatsFromDatabase } = useChat();
   const { systemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
@@ -251,7 +253,7 @@ export default function ChannelsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
         <View>
-          <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Channels</Text>
+          <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>{t('channels.title')}</Text>
           <Text style={[styles.subtitle, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]}>
             Broadcast channels &amp; updates
           </Text>
@@ -285,7 +287,7 @@ export default function ChannelsScreen() {
             style={[styles.searchInput, compact && { fontSize: 13 }, { color: colors.foreground }]}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search public channels"
+            placeholder={t('channels.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
           />
           {query.length > 0 && (

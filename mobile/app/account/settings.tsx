@@ -19,6 +19,7 @@ import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { useTranslation } from '@/i18n/translations';
 import {
   getOfflineSendMode,
   OFFLINE_MONTHLY_LIMIT,
@@ -37,6 +38,7 @@ const BACKUP_PROVIDER_LABELS: Record<string, string> = {
 
 export default function HubSettingsPage() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { theme, systemPrefs, setAppLanguage } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const resolvedAppIcon = resolveAppIconId(
@@ -125,10 +127,10 @@ export default function HubSettingsPage() {
   );
 
   const getThemeLabel = () => {
-    if (theme === 'system') return 'System';
-    if (theme === 'dark') return 'Dark';
-    if (theme === 'light') return 'Light';
-    return 'System';
+    if (theme === 'system') return t('common.system');
+    if (theme === 'dark') return t('common.dark');
+    if (theme === 'light') return t('common.light');
+    return t('common.system');
   };
 
   const getInitials = (name?: string) => {
@@ -266,7 +268,7 @@ export default function HubSettingsPage() {
 
         {/* 1. Account Section (List Format - Lines Only) */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>ACCOUNT</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.account')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
 
             <Pressable
@@ -281,7 +283,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="person-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>My Profile</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.myProfile')}</Text>
               </View>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -298,7 +300,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="qr-code-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Linked Devices</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.linkedDevices')}</Text>
               </View>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -315,7 +317,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="mail-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Notifications</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.notifications')}</Text>
               </View>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -333,7 +335,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="cloud-upload-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Chat Backup</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.chatBackup')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{backupProviderLabel}</Text>
             </Pressable>
@@ -342,7 +344,7 @@ export default function HubSettingsPage() {
 
         {/* 2. Preferences Section (Includes Appearance) */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>PREFERENCES</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.preferences')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
 
             <Pressable
@@ -357,7 +359,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="radio-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Story Settings</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.storySettings')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{statusExpiryText}</Text>
             </Pressable>
@@ -367,7 +369,7 @@ export default function HubSettingsPage() {
               <View style={[styles.rowLeft, { flex: 1, marginRight: 12 }]}>
                 <Ionicons name="cloud-offline-outline" size={19} color={offlineSendEnabled ? colors.primary : colors.mutedForeground} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowLabel, { color: colors.foreground }]}>Offline & Emergency Texts</Text>
+                  <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.offlineTexts')}</Text>
                   <Text
                     style={{
                       fontSize: 11.5,
@@ -405,7 +407,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="moon-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Appearance</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.appearance')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{getThemeLabel()}</Text>
             </Pressable>
@@ -414,7 +416,7 @@ export default function HubSettingsPage() {
 
         {/* 3. Privacy & Security Section (List Format - Lines Only) */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>PRIVACY & SECURITY</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.privacySecurity')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
             <Pressable
               onPress={() => {
@@ -428,7 +430,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="shield-checkmark-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Privacy Settings</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.privacySettings')}</Text>
               </View>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -446,7 +448,7 @@ export default function HubSettingsPage() {
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="share-social-outline" size={19} color={colors.mutedForeground} />
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Connected Accounts</Text>
+                <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.connectedAccounts')}</Text>
               </View>
             </Pressable>
           </View>
@@ -454,7 +456,7 @@ export default function HubSettingsPage() {
 
         {/* 4. Account Actions / Sign Out Section */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.destructive }]}>ACCOUNT ACTIONS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.destructive }]}>{t('settings.section.accountActions')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
             <Pressable
               onPress={handleSignOut}
@@ -467,7 +469,7 @@ export default function HubSettingsPage() {
               <View style={styles.rowLeft}>
                 <Ionicons name="log-out-outline" size={19} color={colors.destructive} />
                 <Text style={[styles.rowLabel, { color: colors.destructive, fontFamily: 'Inter_600SemiBold' }]}>
-                  Sign Out of Account
+                  {t('settings.signOut')}
                 </Text>
               </View>
             </Pressable>
@@ -512,7 +514,7 @@ export default function HubSettingsPage() {
               }}
             >
               <Ionicons name="person-outline" size={15} color={colors.foreground} />
-              <Text style={[styles.menuItemText, { color: colors.foreground }]}>View Profile</Text>
+              <Text style={[styles.menuItemText, { color: colors.foreground }]}>{t('settings.menu.viewProfile')}</Text>
             </Pressable>
             <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
@@ -520,7 +522,7 @@ export default function HubSettingsPage() {
               onPress={handleHelpAndSupport}
             >
               <Ionicons name="help-circle-outline" size={15} color={colors.foreground} />
-              <Text style={[styles.menuItemText, { color: colors.foreground }]}>Help & Support</Text>
+              <Text style={[styles.menuItemText, { color: colors.foreground }]}>{t('settings.menu.helpSupport')}</Text>
             </Pressable>
             <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
@@ -528,7 +530,7 @@ export default function HubSettingsPage() {
               onPress={handleSignOut}
             >
               <Ionicons name="log-out-outline" size={15} color="#EF4444" />
-              <Text style={[styles.menuItemText, { color: '#EF4444' }]}>Sign Out</Text>
+              <Text style={[styles.menuItemText, { color: '#EF4444' }]}>{t('settings.menu.signOut')}</Text>
             </Pressable>
           </Pressable>
         </Pressable>

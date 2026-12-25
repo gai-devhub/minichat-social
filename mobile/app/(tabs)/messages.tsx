@@ -19,6 +19,7 @@ import { TypingIndicator } from '@/components/chat/chat-helpers';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { computeChatStreak, parseEphemeralText } from '@/utils/chatEnhancements';
 import { useThemePreference } from '@/context/theme-context';
+import { useTranslation } from '@/i18n/translations';
 
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 export { Avatar, UserAvatar };
@@ -92,6 +93,7 @@ function formatTime(date: string) {
 
 export default function MessagesScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { systemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const insets = useSafeAreaInsets();
@@ -312,7 +314,7 @@ export default function MessagesScreen() {
             {activeOccasion ? activeOccasion.greeting.toUpperCase() : 'YOUR SPACE'}
           </Text>
           <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
-            Messages
+            {t('messages.title')}
           </Text>
         </View>
 
@@ -359,7 +361,7 @@ export default function MessagesScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search conversations"
+            placeholder={t('messages.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
           />
@@ -371,9 +373,9 @@ export default function MessagesScreen() {
         </View>
         <SegmentedFilter
           options={[
-            { key: 'all', label: 'All' },
-            { key: 'unread', label: 'Unread' },
-            { key: 'groups', label: 'Groups' },
+            { key: 'all', label: t('common.all') },
+            { key: 'unread', label: t('common.unread') },
+            { key: 'groups', label: t('common.groups') },
           ]}
           value={filter}
           onChange={setFilter}

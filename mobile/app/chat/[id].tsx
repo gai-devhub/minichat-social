@@ -25,6 +25,7 @@ import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment, VoicePreviewField } from '@/components/chat/ChatMediaAttachments';
 import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
+import { useTranslation } from '@/i18n/translations';
 import { ViewOnceBubble } from '@/components/chat/ViewOnceBubble';
 import { MessageTick } from '@/components/chat/MessageTick';
 import { encodeEphemeralText, parseEphemeralText, type EphemeralViewLimit } from '@/utils/chatEnhancements';
@@ -1793,6 +1794,7 @@ const themeColorOptions = [
 
 export default function ChatThreadScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const [networkState, setNetworkState] = useState<{ type?: string | null; isConnected?: boolean | null }>({});
   useEffect(() => {
     let active = true;
@@ -3442,7 +3444,7 @@ export default function ChatThreadScreen() {
                     ? 'Official announcements, release notes, and new features will appear here.'
                     : isChannel
                       ? 'Broadcast updates from this channel will appear here.'
-                      : 'Start the conversation with a quick message below.'}
+                      : t('messages.startConversation')}
                 </Text>
               </View>
             }
@@ -3746,7 +3748,7 @@ export default function ChatThreadScreen() {
                       ? 'Edit message...'
                       : selectedMedia
                       ? 'Add a caption...'
-                      : 'Write a message...'
+                      : t('messages.writePlaceholder')
                 }
                 placeholderTextColor={colors.mutedForeground}
                 style={[
