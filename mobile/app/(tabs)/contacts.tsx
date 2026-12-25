@@ -71,6 +71,7 @@ type ContactListRow =
   | { kind: 'letter'; id: string; groupKey: string; letter: string; count: number; collapsed: boolean }
   | { kind: 'contact'; id: string; item: ContactItem }
   | { kind: 'section'; id: string; title: string }
+  | { kind: 'global'; id: string; item: PublicProfile }
   | { kind: 'phone'; id: string; item: PhoneContactItem };
 
 export default function ContactsScreen() {
@@ -83,6 +84,7 @@ export default function ContactsScreen() {
   const [phoneContacts, setPhoneContacts] = useState<PhoneContactItem[]>([]);
   const [phonePermissionDenied, setPhonePermissionDenied] = useState(false);
   const [people, setPeople] = useState<PublicProfile[]>([]);
+  const [globalMatches, setGlobalMatches] = useState<PublicProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyPhoneId, setBusyPhoneId] = useState<string | null>(null);
   const [collapsedLetters, setCollapsedLetters] = useState<Record<string, boolean>>({});
@@ -174,11 +176,38 @@ export default function ContactsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [tab, query, loadPhoneContacts]);
+  }, [tab, tab === 'discover' ? query : '', loadPhoneContacts]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Also search MiniChat users globally when typing in the Contacts tab
+  useEffect(() => {
+    if (tab !== 'contacts') {
+      setGlobalMatches([]);
+      return;
+    }
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setGlobalMatches([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void discoverPeople(trimmed, 20)
+        .then((res) => {
+          if (!cancelled) setGlobalMatches(res);
+        })
+        .catch(() => {
+          if (!cancelled) setGlobalMatches([]);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [tab, query]);
 
   const openChat = async (person: PublicProfile) => {
     try {
@@ -309,7 +338,10 @@ export default function ContactsScreen() {
   );
 
   const contactRows = useMemo<ContactListRow[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().toLowerCase().replace(/^@/, '');
+    const qDigitsRaw = normalizePhoneDigits(query);
+    const qDigitsCore = qDigitsRaw.replace(/^0+/, '');
+    const qDigits = qDigitsCore.length >= 4 ? qDigitsCore : qDigitsRaw;
     const rows: ContactListRow[] = [];
 
     if (matchesSelfQuery(query)) {
@@ -317,12 +349,16 @@ export default function ContactsScreen() {
     }
 
     const filteredContacts = (q
-      ? contacts.filter(
-          (c) =>
+      ? contacts.filter((c) => {
+          const uname = (c.user.username || '').toLowerCase().replace(/^@/, '');
+          const phoneDigits = normalizePhoneDigits((c.user as any).phone);
+          return (
             (c.nickname || '').toLowerCase().includes(q) ||
             c.user.full_name.toLowerCase().includes(q) ||
-            c.user.username.toLowerCase().includes(q),
-        )
+            uname.includes(q) ||
+            (qDigits.length >= 4 && phoneDigits.includes(qDigits))
+          );
+        })
       : [...contacts]
     ).sort((a, b) =>
       (a.nickname || a.user.full_name).localeCompare(b.nickname || b.user.full_name, undefined, {
@@ -359,13 +395,35 @@ export default function ContactsScreen() {
       }
     }
 
+    if (q && globalMatches.length > 0) {
+      const savedUserIds = new Set(contacts.map((c) => c.user.id));
+      const extraUsers = globalMatches.filter((p) => !savedUserIds.has(p.id));
+      if (extraUsers.length > 0) {
+        rows.push({
+          kind: 'section',
+          id: '__global_search_header__',
+          title: `MINICHAT USERS (${extraUsers.length})`,
+        });
+        for (const person of extraUsers) {
+          rows.push({ kind: 'global', id: `global_${person.id}`, item: person });
+        }
+      }
+    }
+
     const filteredPhone = (q
-      ? phoneContacts.filter(
-          (p) =>
+      ? phoneContacts.filter((p) => {
+          const pDigits = normalizePhoneDigits(p.phone);
+          const matchedUname = (p.matchedUser?.username || '').toLowerCase().replace(/^@/, '');
+          const matchedName = (p.matchedUser?.full_name || '').toLowerCase();
+          return (
             p.name.toLowerCase().includes(q) ||
             (p.phone || '').toLowerCase().includes(q) ||
-            (p.email || '').toLowerCase().includes(q),
-        )
+            (qDigits.length >= 4 && pDigits.includes(qDigits)) ||
+            (p.email || '').toLowerCase().includes(q) ||
+            (matchedUname && matchedUname.includes(q)) ||
+            (matchedName && matchedName.includes(q))
+          );
+        })
       : [...phoneContacts]
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
@@ -400,7 +458,7 @@ export default function ContactsScreen() {
     }
 
     return rows;
-  }, [contacts, phoneContacts, matchesSelfQuery, query, collapsedLetters]);
+  }, [contacts, phoneContacts, globalMatches, matchesSelfQuery, query, collapsedLetters]);
 
   const showSelfInDiscover = useMemo(
     () => Boolean(query.trim()) && matchesSelfQuery(query),
@@ -599,6 +657,53 @@ export default function ContactsScreen() {
                       size={compact ? 12 : 14}
                       color={colors.mutedForeground}
                     />
+                  </View>
+                </Pressable>
+              );
+            }
+            if (row.kind === 'global') {
+              const p = row.item;
+              return (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.listRow,
+                    compact && { paddingHorizontal: 12, gap: 10 },
+                    { backgroundColor: pressed ? colors.card : 'transparent' },
+                  ]}
+                  onPress={() => void openChat(p)}
+                >
+                  <UserAvatar
+                    name={p.full_name}
+                    url={p.avatar_url}
+                    size={compact ? 36 : 44}
+                    showStatusDot={false}
+                  />
+                  <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
+                        {p.full_name}
+                      </Text>
+                      <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        @{p.username}{p.location ? ` · ${p.location}` : ''}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      {!p.is_contact && (
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            void handleAdd(p);
+                          }}
+                          hitSlop={8}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                        >
+                          <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.primary }]}>
+                            Add
+                          </Text>
+                        </Pressable>
+                      )}
+                      <Ionicons name="chatbubble-outline" size={18} color={colors.mutedForeground} />
+                    </View>
                   </View>
                 </Pressable>
               );
