@@ -18,6 +18,7 @@ import { useAuth } from '@/context/auth-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 
 type ProviderId = 'google' | 'apple' | 'linkedin' | 'github';
 
@@ -212,49 +213,54 @@ export default function ConnectedAccountsScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={connectTarget !== null} transparent animationType="fade" onRequestClose={() => setConnectTarget(null)}>
+      <Modal visible={connectTarget !== null} transparent animationType="slide" onRequestClose={() => setConnectTarget(null)}>
         <Pressable style={styles.modalOverlay} onPress={() => setConnectTarget(null)}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[
+              styles.modalCard,
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
+            ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              Connect {connectTarget ? PROVIDER_META[connectTarget].name : ''}
-            </Text>
-            <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
-              Enter the email or handle associated with your account.
-            </Text>
-            <TextInput
-              value={accountInput}
-              onChangeText={setAccountInput}
-              placeholder={connectTarget ? PROVIDER_META[connectTarget].placeholder : ''}
-              placeholderTextColor={colors.mutedForeground}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[
-                styles.modalInput,
-                { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground },
-              ]}
+            <ModalSheetHeader
+              eyebrow="CONNECTED ACCOUNTS"
+              title={`Connect ${connectTarget ? PROVIDER_META[connectTarget].name : ''}`}
+              subtitle="Enter the email or handle associated with your account."
+              onClose={() => setConnectTarget(null)}
             />
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: colors.muted }]}
-                onPress={() => setConnectTarget(null)}
-                disabled={saving}
-              >
-                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
-                onPress={() => void handleConfirmConnect()}
-                disabled={saving}
-              >
-                {saving ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <Text style={[styles.modalBtnText, { color: '#FFF' }]}>Connect</Text>
-                )}
-              </Pressable>
+            <View style={{ paddingHorizontal: 20 }}>
+              <TextInput
+                value={accountInput}
+                onChangeText={setAccountInput}
+                placeholder={connectTarget ? PROVIDER_META[connectTarget].placeholder : ''}
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[
+                  styles.modalInput,
+                  { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
+                ]}
+              />
+              <View style={styles.modalActions}>
+                <Pressable
+                  style={[styles.modalBtn, { backgroundColor: colors.muted }]}
+                  onPress={() => setConnectTarget(null)}
+                  disabled={saving}
+                >
+                  <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.modalBtn, { backgroundColor: colors.primary }]}
+                  onPress={() => void handleConfirmConnect()}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <Text style={[styles.modalBtnText, { color: '#FFF' }]}>Connect</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
           </Pressable>
         </Pressable>
@@ -277,17 +283,14 @@ const styles = StyleSheet.create({
   disconnectText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
   },
   modalCard: {
     width: '100%',
-    maxWidth: 340,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
   },
   modalTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, marginBottom: 4 },
   modalSub: { fontFamily: 'Inter_400Regular', fontSize: 13, marginBottom: 14 },

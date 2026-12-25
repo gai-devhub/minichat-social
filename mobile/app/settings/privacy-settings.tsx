@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -273,12 +274,13 @@ export default function PrivacySettingsScreen() {
       {/* Selection Modal */}
       <Modal visible={activeSetting !== null} animationType="slide" transparent={true} onRequestClose={() => setActiveSetting(null)}>
         <Pressable style={styles.modalOverlay} onPress={() => setActiveSetting(null)}>
-          <Pressable style={[styles.modalContent, { backgroundColor: colors.background }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>{getModalTitle()}</Text>
-              <ModalCloseButton onPress={() => setActiveSetting(null)} />
-            </View>
-            <View style={styles.modalBody}>
+          <Pressable style={[styles.modalContent, { backgroundColor: colors.background, paddingHorizontal: 0, paddingTop: 0 }]} onPress={(e) => e.stopPropagation()}>
+            <ModalSheetHeader
+              eyebrow="PRIVACY"
+              title={getModalTitle()}
+              onClose={() => setActiveSetting(null)}
+            />
+            <View style={[styles.modalBody, { paddingHorizontal: 20 }]}>
               <View style={styles.optionsContainer}>
                 {getOptions().map((opt, index) => (
                   <React.Fragment key={opt}>

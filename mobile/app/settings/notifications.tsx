@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { useTranslation } from '@/i18n/translations';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 
 const STORAGE_KEY = '@minichat_notification_settings_v1';
 
@@ -308,47 +309,63 @@ export default function NotificationsScreen() {
         </View>
       </ScrollView>
 
-      {/* SegmentedFilter-style Selection Popover */}
-      <Modal visible={activePicker !== null} transparent animationType="fade" onRequestClose={() => setActivePicker(null)}>
-        <Pressable style={styles.popoverOverlay} onPress={() => setActivePicker(null)}>
+      {/* Uniform System Bottom-Sheet Selection Modal */}
+      <Modal visible={activePicker !== null} transparent animationType="slide" onRequestClose={() => setActivePicker(null)}>
+        <Pressable style={styles.sheetOverlay} onPress={() => setActivePicker(null)}>
           <Pressable
-            style={[styles.popoverCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[
+              styles.sheetCard,
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
+            ]}
             onPress={(e) => e.stopPropagation()}
           >
-            {pickerOptions.map((opt, idx) => {
-              const selected = pickerCurrent === opt;
-              return (
-                <React.Fragment key={opt}>
-                  {idx > 0 && <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />}
-                  <Pressable
-                    style={({ pressed }) => [styles.popoverRow, pressed && { backgroundColor: colors.muted }]}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      if (activePicker === 'vibration') void updatePref({ vibration: opt });
-                      else if (activePicker === 'sound') void updatePref({ sound: opt });
-                      else if (activePicker === 'preview_mode') {
-                        void updatePref({
-                          preview_mode: opt,
-                          show_message_preview: opt !== 'No Preview',
-                        });
-                      }
-                      setActivePicker(null);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.popoverRowText,
-                        { color: selected ? colors.primary : colors.foreground },
-                        selected && { fontFamily: 'Inter_600SemiBold' },
-                      ]}
+            <ModalSheetHeader
+              eyebrow="NOTIFICATIONS"
+              title={
+                activePicker === 'vibration'
+                  ? t('notifications.vibrate')
+                  : activePicker === 'sound'
+                    ? t('notifications.ringtone')
+                    : t('notifications.preview')
+              }
+              onClose={() => setActivePicker(null)}
+            />
+            <View style={{ paddingHorizontal: 20 }}>
+              {pickerOptions.map((opt, idx) => {
+                const selected = pickerCurrent === opt;
+                return (
+                  <React.Fragment key={opt}>
+                    {idx > 0 && <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />}
+                    <Pressable
+                      style={({ pressed }) => [styles.sheetRow, pressed && { opacity: 0.7 }]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (activePicker === 'vibration') void updatePref({ vibration: opt });
+                        else if (activePicker === 'sound') void updatePref({ sound: opt });
+                        else if (activePicker === 'preview_mode') {
+                          void updatePref({
+                            preview_mode: opt,
+                            show_message_preview: opt !== 'No Preview',
+                          });
+                        }
+                        setActivePicker(null);
+                      }}
                     >
-                      {opt}
-                    </Text>
-                    {selected && <Ionicons name="checkmark" size={16} color={colors.primary} />}
-                  </Pressable>
-                </React.Fragment>
-              );
-            })}
+                      <Text
+                        style={[
+                          styles.sheetRowText,
+                          { color: selected ? colors.primary : colors.foreground },
+                          selected && { fontFamily: 'Inter_600SemiBold' },
+                        ]}
+                      >
+                        {opt}
+                      </Text>
+                      {selected && <Ionicons name="checkmark" size={20} color={colors.primary} />}
+                    </Pressable>
+                  </React.Fragment>
+                );
+              })}
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -426,38 +443,28 @@ const styles = StyleSheet.create({
   rowRight: { flexDirection: 'row', alignItems: 'center' },
   rowDesc: { fontFamily: 'Inter_400Regular', fontSize: 14 },
   helperText: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, marginTop: 8, paddingHorizontal: 12 },
-  popoverOverlay: {
+  sheetOverlay: {
     flex: 1,
-    backgroundColor: 'transparent',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
   },
-  popoverCard: {
+  sheetCard: {
     width: '100%',
-    maxWidth: 260,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 10,
   },
-  popoverRow: {
+  sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 13,
-    paddingHorizontal: 16,
+    paddingVertical: 15,
   },
-  popoverRowText: {
+  sheetRowText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 14.5,
+    fontSize: 15.5,
   },
-  popoverDivider: {
+  sheetDivider: {
     height: StyleSheet.hairlineWidth,
-    marginHorizontal: 12,
   },
 });
