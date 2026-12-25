@@ -11,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,7 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { Text, useThemePreference } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
 import { useActiveOccasion } from '@/components/SeasonalDecor';

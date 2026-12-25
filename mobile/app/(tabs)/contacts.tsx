@@ -10,7 +10,6 @@ import {
   SafeAreaView,
   Share,
   StyleSheet,
-  TextInput,
   UIManager,
   View,
 } from 'react-native';
@@ -18,7 +17,7 @@ import * as Contacts from 'expo-contacts/legacy';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Text } from '@/context/theme-context';
+import { Text, TextInput } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
