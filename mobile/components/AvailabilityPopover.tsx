@@ -129,15 +129,17 @@ export function AvailabilityPopover({
       >
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <View
+            onStartShouldSetResponder={() => true}
             style={[
               styles.popoverCard,
+              colors.compactUi && styles.popoverCardCompact,
               {
                 top: menuPos.top,
                 left: menuPos.left,
                 backgroundColor: colors.card,
                 borderColor: colors.border,
                 shadowColor: '#000000',
-                shadowOpacity: isDark ? 0.42 : 0.16,
+                shadowOpacity: isDark ? 0.36 : 0.14,
               },
             ]}
           >
@@ -151,35 +153,32 @@ export function AvailabilityPopover({
                       setOpen(false);
                       if (opt.value !== normalized) onChange(opt.value);
                     }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
                     style={({ pressed }) => [
                       styles.optionRow,
-                      selected && {
-                        backgroundColor: isDark
-                          ? `${colors.primary}26`
-                          : `${colors.primary}16`,
-                      },
-                      pressed && !selected && {
-                        backgroundColor: isDark
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'rgba(15,23,42,0.04)',
-                      },
+                      colors.compactUi && styles.optionRowCompact,
+                      pressed && { backgroundColor: colors.muted },
                     ]}
                   >
-                    <View style={[styles.dot, { backgroundColor: opt.color }]} />
-                    <Text
-                      style={[
-                        styles.optionText,
-                        {
-                          color: selected ? colors.primary : colors.foreground,
-                          fontWeight: selected ? '700' : '500',
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {opt.label}
-                    </Text>
+                    <View style={styles.optionLeft}>
+                      <View style={[styles.dot, { backgroundColor: opt.color }]} />
+                      <Text
+                        style={[
+                          styles.optionText,
+                          colors.compactUi && styles.optionTextCompact,
+                          {
+                            color: selected ? colors.primary : colors.foreground,
+                            fontFamily: selected ? 'Inter_600SemiBold' : 'Inter_500Medium',
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {opt.label}
+                      </Text>
+                    </View>
                     {selected && (
-                      <Ionicons name="checkmark" size={14} color={colors.primary} />
+                      <Ionicons name="checkmark" size={15} color={colors.primary} />
                     )}
                   </Pressable>
                   {idx < AVAILABILITY_OPTIONS.length - 1 && (
@@ -202,10 +201,6 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 4,
   },
-  optionDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 8,
-  },
   triggerText: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12.5,
@@ -217,27 +212,50 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   popoverCard: {
     position: 'absolute',
-    width: 186,
+    minWidth: 186,
+    paddingVertical: 4,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 5,
     shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 18,
-    elevation: 12,
+    shadowRadius: 16,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  popoverCardCompact: {
+    minWidth: 172,
+    borderRadius: 12,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  optionRowCompact: {
     paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+  },
+  optionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flexShrink: 1,
+  },
+  optionDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   optionText: {
-    flex: 1,
-    fontSize: 13,
+    fontSize: 13.5,
+    letterSpacing: -0.1,
+  },
+  optionTextCompact: {
+    fontSize: 12.5,
   },
 });
