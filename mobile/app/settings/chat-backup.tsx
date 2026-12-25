@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import {
@@ -574,23 +575,37 @@ export default function ChatBackupScreen() {
         </View>
       </View>
 
-      {/* E2E Backup Passcode / Password Setup & Management Modal */}
+      {/* E2E Backup Passcode / Password Setup & Management Modal (Uniform Bottom Sheet) */}
       <Modal
         visible={e2eModalMode !== null}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setE2eModalMode(null)}
       >
-        <Pressable style={styles.modalBackdropCenter} onPress={() => setE2eModalMode(null)}>
-          <Pressable style={[styles.dialogCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Pressable style={styles.modalOverlay} onPress={() => setE2eModalMode(null)}>
+          <Pressable
+            style={[
+              styles.modalContent,
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <ModalSheetHeader
+              eyebrow="CHAT BACKUP"
+              title={
+                e2eModalMode === 'manage'
+                  ? 'Encrypted Backup'
+                  : e2eModalMode === 'disable'
+                    ? 'Turn Off Protection'
+                    : e2eModalMode === 'change'
+                      ? 'Change Backup Lock'
+                      : 'Set Backup Protection'
+              }
+              onClose={() => setE2eModalMode(null)}
+            />
+            <View style={{ paddingHorizontal: 20, gap: 12 }}>
             {e2eModalMode === 'manage' ? (
               <>
-                <View style={styles.dialogHeaderRow}>
-                  <Ionicons name="shield-checkmark" size={24} color={colors.primary} />
-                  <Text style={[styles.modalTitle, { color: colors.foreground, marginBottom: 0 }]}>
-                    End-to-End Encrypted Backup
-                  </Text>
-                </View>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
                   Your backups are protected with a{' '}
                   <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold' }}>
@@ -803,6 +818,7 @@ export default function ChatBackupScreen() {
                 </View>
               </>
             )}
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -877,12 +893,11 @@ export default function ChatBackupScreen() {
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground, marginBottom: 0 }]}>
-                Choose Cloud Provider
-              </Text>
-              <ModalCloseButton onPress={() => setProviderModalOpen(false)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="CHAT BACKUP"
+              title="Choose Cloud Provider"
+              onClose={() => setProviderModalOpen(false)}
+            />
             <View style={[styles.optionsContainer, { borderTopColor: colors.border }]}>
               {PROVIDERS.map((p, idx) => {
                 const selected = meta?.provider === p.id;
@@ -926,12 +941,11 @@ export default function ChatBackupScreen() {
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground, marginBottom: 0 }]}>
-                Backup Schedule
-              </Text>
-              <ModalCloseButton onPress={() => setFreqModalOpen(false)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="CHAT BACKUP"
+              title="Backup Schedule"
+              onClose={() => setFreqModalOpen(false)}
+            />
             <View style={[styles.optionsContainer, { borderTopColor: colors.border }]}>
               {FREQUENCIES.map((f, idx) => {
                 const selected = meta?.auto_backup_frequency === f.id;

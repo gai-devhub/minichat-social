@@ -13,6 +13,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { applyMediaRetentionPeriod } from '@/services/downloadServices';
@@ -771,13 +772,14 @@ export default function DataSettingsScreen() {
       {/* Generic Modal Selector */}
       <Modal visible={activeModal !== null} animationType="slide" transparent onRequestClose={() => setActiveModal(null)}>
         <Pressable style={styles.modalOverlay} onPress={() => setActiveModal(null)}>
-          <Pressable style={[styles.modalContent, { backgroundColor: colors.background }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>{getModalTitle()}</Text>
-              <ModalCloseButton onPress={() => setActiveModal(null)} />
-            </View>
+          <Pressable style={[styles.modalContent, { backgroundColor: colors.background, paddingHorizontal: 0, paddingTop: 0 }]} onPress={(e) => e.stopPropagation()}>
+            <ModalSheetHeader
+              eyebrow="DATA & STORAGE"
+              title={getModalTitle()}
+              onClose={() => setActiveModal(null)}
+            />
 
-            <View style={styles.modalBody}>
+            <View style={[styles.modalBody, { paddingHorizontal: 20 }]}>
               <View style={styles.optionsContainer}>
                 {getModalOptions().map((opt, idx) => (
                   <React.Fragment key={opt.value}>
