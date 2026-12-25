@@ -173,6 +173,8 @@ export function createGroup(input: {
   description?: string;
   handle?: string;
   avatar_url?: string;
+  cover_url?: string;
+  avatar_tone?: string;
   is_public?: boolean;
   members_can_message?: boolean;
   media_sharing?: boolean;
@@ -190,6 +192,8 @@ export function createChannel(input: {
   description?: string;
   handle?: string;
   avatar_url?: string;
+  cover_url?: string;
+  avatar_tone?: string;
   is_public?: boolean;
   allow_comments?: boolean;
   media_sharing?: boolean;
@@ -213,7 +217,17 @@ export function discoverCommunities(
 }
 
 export function joinByInviteCode(inviteCode: string): Promise<Conversation> {
-  return apiFetch<Conversation>(`/chats/join/${encodeURIComponent(inviteCode)}`, { method: 'POST' });
+  let clean = inviteCode.trim();
+  if (clean.includes('/join/')) {
+    clean = clean.split('/join/').pop()?.split('?')[0]?.replace(/\/+$/, '') || clean;
+  }
+  return apiFetch<Conversation>(`/chats/join/${encodeURIComponent(clean)}`, { method: 'POST' });
+}
+
+export function generateCommunityInviteLink(
+  conversationId: string,
+): Promise<{ invite_code: string; invite_url: string }> {
+  return apiFetch(`/chats/${conversationId}/invite-link`, { method: 'POST' });
 }
 
 export function subscribeCommunity(conversationId: string): Promise<Conversation> {

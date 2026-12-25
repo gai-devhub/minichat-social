@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { fetchConversations } from '../services/chats';
+import { fetchConversations, markConversationRead } from '../services/chats';
 import { preloadImage, preloadImages } from '../services/mediaPreload';
 import { fetchNotifications } from '../services/notifications';
 import { realtime, type RealtimeEvent, type RawRealtimeMessage } from '../services/realtime';
@@ -98,7 +98,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!conversations.length) return;
-    preloadImages(conversations.map((conversation) => conversation.avatar_url), 48);
+    const urls: (string | null | undefined)[] = [];
+    for (const conversation of conversations) {
+      if (conversation.avatar_url) urls.push(conversation.avatar_url);
+      if (conversation.cover_url) urls.push(conversation.cover_url);
+      const recent = conversation.messages.slice(-6);
+      for (const msg of recent) {
+        if (msg.media_url && (!msg.media_type || msg.media_type === 'image')) {
+          urls.push(msg.media_url);
+        }
+      }
+    }
+    preloadImages(urls, 96);
   }, [conversations]);
 
   const loadConversations = useCallback(async () => {
@@ -228,12 +239,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             const existingIndex = conversation.messages.findIndex(
               (message) => message.id === incoming.id,
             );
+            const isViewingChat =
+              event.type === 'new_message' &&
+              !incoming.is_me &&
+              activeConversationRef.current === conversation.id;
+            const normalizedIncoming = isViewingChat
+              ? { ...incoming, status: 'read' as const }
+              : incoming;
             const messages =
               existingIndex >= 0
                 ? conversation.messages.map((message, index) =>
-                    index === existingIndex ? { ...message, ...incoming } : message,
+                    index === existingIndex ? { ...message, ...normalizedIncoming } : message,
                   )
-                : [...conversation.messages, incoming];
+                : [...conversation.messages, normalizedIncoming];
             const shouldCount =
               !incoming.is_me &&
               activeConversationRef.current !== conversation.id &&
@@ -248,7 +266,36 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             };
           }),
         );
-        if (!incoming.is_me) scheduleNotificationRefresh();
+        if (
+          event.type === 'new_message' &&
+          !incoming.is_me &&
+          activeConversationRef.current === event.conversation_id
+        ) {
+          void markConversationRead(event.conversation_id).catch(() => {});
+        }
+        if (!incoming.is_me && activeConversationRef.current !== event.conversation_id) {
+          scheduleNotificationRefresh();
+        }
+        return;
+      }
+
+      if (event.type === 'messages_read') {
+        const readByMe = event.reader_id === user.id;
+        setConversations((current) =>
+          current.map((conversation) => {
+            if (conversation.id !== event.conversation_id) return conversation;
+            return {
+              ...conversation,
+              unread_count: readByMe ? 0 : conversation.unread_count,
+              messages: conversation.messages.map((message) => {
+                if (message.status === 'blocked') return message;
+                if (readByMe && !message.is_me) return { ...message, status: 'read' };
+                if (!readByMe && message.is_me) return { ...message, status: 'read' };
+                return message;
+              }),
+            };
+          }),
+        );
         return;
       }
 

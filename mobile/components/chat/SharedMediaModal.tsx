@@ -421,13 +421,13 @@ export function SharedMediaModal({
             <ModalCloseButton onPress={onClose} />
           </View>
 
-        {/* Search Bar (Compact) */}
-        <View style={[styles.searchContainer, compact && styles.searchContainerCompact]}>
+        {/* Search Bar + Filter Tab (Flex Row) */}
+        <View style={[styles.searchContainer, compact && styles.searchContainerCompact, styles.searchFilterRow]}>
           <View
             style={[
               styles.searchBar,
               compact && styles.searchBarCompact,
-              { backgroundColor: colors.card, borderColor: colors.border },
+              { flex: 1, backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
             <Ionicons name="search" size={compact ? 14 : 15} color={colors.mutedForeground} />
@@ -455,9 +455,15 @@ export function SharedMediaModal({
               </Pressable>
             )}
           </View>
+          <SegmentedFilter
+            options={['all', 'media', 'files', 'links'] as const}
+            value={activeTab}
+            onChange={setActiveTab}
+            accessibilityLabel="Filter shared media"
+          />
         </View>
 
-        {/* Count & Inline Filter Pills */}
+        {/* Count Row */}
         <View style={[styles.sectionHeaderRow, compact && styles.sectionHeaderRowCompact]}>
           <Text style={[styles.sectionCount, compact && styles.sectionCountCompact, { color: colors.mutedForeground }]}>
             {activeTab === 'all'
@@ -468,12 +474,6 @@ export function SharedMediaModal({
               ? `${filteredFiles.length} ${filteredFiles.length === 1 ? 'FILE' : 'FILES SHARED'}`
               : `${filteredLinks.length} ${filteredLinks.length === 1 ? 'LINK' : 'LINKS SHARED'}`}
           </Text>
-          <SegmentedFilter
-            options={['all', 'media', 'files', 'links'] as const}
-            value={activeTab}
-            onChange={setActiveTab}
-            accessibilityLabel="Filter shared media"
-          />
         </View>
 
         {/* Content Tabs */}
@@ -631,122 +631,68 @@ export function SharedMediaModal({
                   <Text style={[styles.seeAllText, compact && styles.seeAllTextCompact, { color: colors.primary }]}>See all</Text>
                 </Pressable>
               </View>
-              <View style={[styles.linksList, compact && styles.linksListCompact]}>
-                {filteredLinks.slice(0, 3).map((link) => (
-                  <View
-                    key={link.id}
-                    style={[
-                      styles.linkCard,
-                      compact && styles.linkCardCompact,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={styles.linkHeaderRow}>
-                      <View
-                        style={[
-                          styles.linkDomainBadge,
-                          compact && styles.linkDomainBadgeCompact,
-                          {
-                            backgroundColor: `${colors.primary}20`,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name="globe-outline"
-                          size={compact ? 11.5 : 13}
-                          color={colors.primary}
+              <View style={styles.neatLinksList}>
+                {filteredLinks.slice(0, 3).map((link, idx, arr) => (
+                  <React.Fragment key={link.id}>
+                    <Pressable
+                      onPress={() => handleOpenLink(link.url)}
+                      style={({ pressed }) => [
+                        styles.neatLinkRow,
+                        compact && styles.neatLinkRowCompact,
+                        { opacity: pressed ? 0.72 : 1 },
+                      ]}
+                    >
+                      <View style={[styles.neatLinkIconBox, { borderColor: colors.border }]}>
+                        <Image
+                          source={{ uri: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.domain)}&sz=128` }}
+                          style={styles.neatLinkFavicon}
+                          contentFit="contain"
+                          cachePolicy="memory-disk"
                         />
+                      </View>
+                      <View style={styles.neatLinkBody}>
+                        <View style={styles.neatLinkTopRow}>
+                          <Text
+                            style={[styles.neatLinkDomain, compact && { fontSize: 12.5 }, { color: colors.foreground }]}
+                            numberOfLines={1}
+                          >
+                            {link.domain}
+                          </Text>
+                          <Text style={[styles.linkTimestamp, compact && styles.linkTimestampCompact, { color: colors.mutedForeground }]}>
+                            {link.timestamp}
+                          </Text>
+                        </View>
                         <Text
-                          style={[
-                            styles.linkDomainText,
-                            compact && styles.linkDomainTextCompact,
-                            { color: colors.primary },
-                          ]}
+                          style={[styles.neatLinkUrl, compact && { fontSize: 12 }, { color: colors.primary }]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
                         >
-                          {link.domain}
+                          {link.url}
                         </Text>
                       </View>
-                      <Text
-                        style={[
-                          styles.linkTimestamp,
-                          compact && styles.linkTimestampCompact,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        {link.timestamp}
-                      </Text>
-                    </View>
-                    <Text
-                      style={[styles.linkTitle, compact && styles.linkTitleCompact, { color: colors.foreground }]}
-                      numberOfLines={2}
-                    >
-                      {link.title}
-                    </Text>
-                    <View style={[styles.linkActionsRow, compact && styles.linkActionsRowCompact]}>
                       <Pressable
-                        onPress={() => handleOpenLink(link.url)}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleCopyLink(link.id);
+                        }}
+                        hitSlop={8}
                         style={({ pressed }) => [
-                          styles.linkPrimaryAction,
-                          compact && styles.linkPrimaryActionCompact,
-                          {
-                            backgroundColor: colors.primary,
-                            opacity: pressed ? 0.85 : 1,
-                          },
+                          styles.neatCopyBtn,
+                          { opacity: pressed ? 0.6 : 1 },
                         ]}
-                      >
-                        <Ionicons name="open-outline" size={compact ? 13 : 14} color="#FFFFFF" />
-                        <Text style={[styles.linkPrimaryActionText, compact && styles.linkPrimaryActionTextCompact]}>
-                          Open Link
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => handleCopyLink(link.id)}
-                        style={({ pressed }) => [
-                          styles.linkSecondaryAction,
-                          compact && styles.linkSecondaryActionCompact,
-                          {
-                            backgroundColor:
-                              copiedId === link.id
-                                ? '#10B981'
-                                : colors.background,
-                            borderColor: colors.border,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
+                        accessibilityLabel="Copy link"
                       >
                         <Ionicons
-                          name={
-                            copiedId === link.id
-                              ? 'checkmark'
-                              : 'copy-outline'
-                          }
-                          size={compact ? 13 : 14}
-                          color={
-                            copiedId === link.id
-                              ? '#FFFFFF'
-                              : colors.foreground
-                          }
+                          name={copiedId === link.id ? 'checkmark' : 'copy-outline'}
+                          size={17}
+                          color={copiedId === link.id ? '#10B981' : colors.mutedForeground}
                         />
-                        <Text
-                          style={[
-                            styles.linkSecondaryActionText,
-                            compact && styles.linkSecondaryActionTextCompact,
-                            {
-                              color:
-                                copiedId === link.id
-                                  ? '#FFFFFF'
-                                  : colors.foreground,
-                            },
-                          ]}
-                        >
-                          {copiedId === link.id ? 'Copied' : 'Copy'}
-                        </Text>
                       </Pressable>
-                    </View>
-                  </View>
+                    </Pressable>
+                    {idx < arr.length - 1 && (
+                      <View style={[styles.neatLinkDivider, { backgroundColor: colors.border }]} />
+                    )}
+                  </React.Fragment>
                 ))}
               </View>
             </View>
@@ -936,138 +882,68 @@ export function SharedMediaModal({
                 </Text>
               </View>
             ) : (
-              <View style={[styles.linksList, compact && styles.linksListCompact]}>
-                {filteredLinks.map((link) => (
-                  <View
-                    key={link.id}
-                    style={[
-                      styles.linkCard,
-                      compact && styles.linkCardCompact,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={styles.linkHeaderRow}>
-                      <View
-                        style={[
-                          styles.linkDomainBadge,
-                          compact && styles.linkDomainBadgeCompact,
-                          {
-                            backgroundColor: `${colors.primary}20`,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name="globe-outline"
-                          size={compact ? 11.5 : 13}
-                          color={colors.primary}
+              <View style={styles.neatLinksList}>
+                {filteredLinks.map((link, idx, arr) => (
+                  <React.Fragment key={link.id}>
+                    <Pressable
+                      onPress={() => handleOpenLink(link.url)}
+                      style={({ pressed }) => [
+                        styles.neatLinkRow,
+                        compact && styles.neatLinkRowCompact,
+                        { opacity: pressed ? 0.72 : 1 },
+                      ]}
+                    >
+                      <View style={[styles.neatLinkIconBox, { borderColor: colors.border }]}>
+                        <Image
+                          source={{ uri: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.domain)}&sz=128` }}
+                          style={styles.neatLinkFavicon}
+                          contentFit="contain"
+                          cachePolicy="memory-disk"
                         />
+                      </View>
+                      <View style={styles.neatLinkBody}>
+                        <View style={styles.neatLinkTopRow}>
+                          <Text
+                            style={[styles.neatLinkDomain, compact && { fontSize: 12.5 }, { color: colors.foreground }]}
+                            numberOfLines={1}
+                          >
+                            {link.domain}
+                          </Text>
+                          <Text style={[styles.linkTimestamp, compact && styles.linkTimestampCompact, { color: colors.mutedForeground }]}>
+                            {link.timestamp}
+                          </Text>
+                        </View>
                         <Text
-                          style={[
-                            styles.linkDomainText,
-                            compact && styles.linkDomainTextCompact,
-                            { color: colors.primary },
-                          ]}
+                          style={[styles.neatLinkUrl, compact && { fontSize: 12 }, { color: colors.primary }]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
                         >
-                          {link.domain}
+                          {link.url}
                         </Text>
                       </View>
-                      <Text
-                        style={[
-                          styles.linkTimestamp,
-                          compact && styles.linkTimestampCompact,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        {link.timestamp}
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={[styles.linkTitle, compact && styles.linkTitleCompact, { color: colors.foreground }]}
-                      numberOfLines={2}
-                    >
-                      {link.title}
-                    </Text>
-
-                    {link.description && (
-                      <Text
-                        style={[
-                          styles.linkDescription,
-                          compact && styles.linkDescriptionCompact,
-                          { color: colors.mutedForeground },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {link.description}
-                      </Text>
-                    )}
-
-                    <View style={[styles.linkActionsRow, compact && styles.linkActionsRowCompact]}>
                       <Pressable
-                        onPress={() => handleOpenLink(link.url)}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleCopyLink(link.id);
+                        }}
+                        hitSlop={8}
                         style={({ pressed }) => [
-                          styles.linkPrimaryAction,
-                          compact && styles.linkPrimaryActionCompact,
-                          {
-                            backgroundColor: colors.primary,
-                            opacity: pressed ? 0.85 : 1,
-                          },
+                          styles.neatCopyBtn,
+                          { opacity: pressed ? 0.6 : 1 },
                         ]}
-                      >
-                        <Ionicons name="open-outline" size={compact ? 13 : 14} color="#FFFFFF" />
-                        <Text style={[styles.linkPrimaryActionText, compact && styles.linkPrimaryActionTextCompact]}>
-                          Open Link
-                        </Text>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => handleCopyLink(link.id)}
-                        style={({ pressed }) => [
-                          styles.linkSecondaryAction,
-                          compact && styles.linkSecondaryActionCompact,
-                          {
-                            backgroundColor:
-                              copiedId === link.id
-                                ? '#10B981'
-                                : colors.background,
-                            borderColor: colors.border,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
+                        accessibilityLabel="Copy link"
                       >
                         <Ionicons
-                          name={
-                            copiedId === link.id
-                              ? 'checkmark'
-                              : 'copy-outline'
-                          }
-                          size={compact ? 13 : 14}
-                          color={
-                            copiedId === link.id
-                              ? '#FFFFFF'
-                              : colors.foreground
-                          }
+                          name={copiedId === link.id ? 'checkmark' : 'copy-outline'}
+                          size={17}
+                          color={copiedId === link.id ? '#10B981' : colors.mutedForeground}
                         />
-                        <Text
-                          style={[
-                            styles.linkSecondaryActionText,
-                            compact && styles.linkSecondaryActionTextCompact,
-                            {
-                              color:
-                                copiedId === link.id
-                                  ? '#FFFFFF'
-                                  : colors.foreground,
-                            },
-                          ]}
-                        >
-                          {copiedId === link.id ? 'Copied' : 'Copy'}
-                        </Text>
                       </Pressable>
-                    </View>
-                  </View>
+                    </Pressable>
+                    {idx < arr.length - 1 && (
+                      <View style={[styles.neatLinkDivider, { backgroundColor: colors.border }]} />
+                    )}
+                  </React.Fragment>
                 ))}
               </View>
             )}
@@ -1601,5 +1477,69 @@ const styles = StyleSheet.create({
   },
   emptyTextCompact: {
     fontSize: 13.5,
+  },
+  searchFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  neatLinksList: {
+    gap: 0,
+  },
+  neatLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingVertical: 10,
+  },
+  neatLinkRowCompact: {
+    gap: 9,
+    paddingVertical: 8,
+  },
+  neatLinkIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
+    flexShrink: 0,
+  },
+  neatLinkFavicon: {
+    width: '100%',
+    height: '100%',
+  },
+  neatLinkBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  neatLinkTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  neatLinkDomain: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  neatLinkUrl: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  neatCopyBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  neatLinkDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 49,
   },
 });

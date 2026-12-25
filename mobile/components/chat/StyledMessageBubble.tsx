@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { ClipPath, Defs, Image as SvgImage, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text, type ChatBubbleStyle, type ChatTickStyle } from '@/context/theme-context';
+import { LinkifiedMessageText } from '@/components/chat/LinkPreviewCard';
 import { MessageTick } from '@/components/chat/MessageTick';
 import { useColors } from '@/hooks/useColors';
 
@@ -34,6 +35,18 @@ function shiftHexColor(hex: string, amount: number): string {
   const g = Math.min(255, Math.max(0, ((num >> 8) & 255) + amount));
   const b = Math.min(255, Math.max(0, (num & 255) + amount));
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function blendHex(fgHex: string, bgHex: string, ratio: number): string {
+  const f = fgHex.replace('#', '');
+  const b = bgHex.replace('#', '');
+  if (f.length !== 6 || b.length !== 6) return fgHex;
+  const fn = parseInt(f, 16);
+  const bn = parseInt(b, 16);
+  const r = Math.round(((fn >> 16) & 255) * ratio + ((bn >> 16) & 255) * (1 - ratio));
+  const g = Math.round(((fn >> 8) & 255) * ratio + ((bn >> 8) & 255) * (1 - ratio));
+  const bl = Math.round((fn & 255) * ratio + (bn & 255) * (1 - ratio));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1)}`;
 }
 
 const TAIL_PROTRUSION = 7;
@@ -214,7 +227,9 @@ export function StyledBubbleFrame({
   }
 
   const receivedSurface = isDark ? '#232A34' : '#FFFFFF';
-  const subtleSurface = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.07)';
+  const subtleSurface = isDark ? '#262E3A' : '#EEF1F5';
+  const solidTintMine = (lightRatio: number, darkRatio: number) =>
+    blendHex(accentColor, isDark ? '#1B212A' : '#FFFFFF', isDark ? darkRatio : lightRatio);
 
   let fill = mine ? accentColor : receivedSurface;
   let strokeWidth = 0;
@@ -223,10 +238,11 @@ export function StyledBubbleFrame({
   let useGradient = false;
   let topTail = false;
   let useShadow = true;
+  let sideStripeColor: string | null = null;
 
   switch (bubbleStyle) {
     case 'outlined':
-      fill = mine ? `${accentColor}14` : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.86)');
+      fill = mine ? solidTintMine(0.12, 0.22) : receivedSurface;
       strokeWidth = 1.25;
       strokeColor = mine ? accentColor : colors.border;
       cornerRadius = 16;
@@ -238,18 +254,14 @@ export function StyledBubbleFrame({
       cornerRadius = 16;
       break;
     case 'glass':
-      fill = mine
-        ? `${accentColor}${isDark ? '38' : '24'}`
-        : (isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.72)');
+      fill = mine ? solidTintMine(0.18, 0.28) : receivedSurface;
       strokeWidth = 1;
-      strokeColor = mine
-        ? `${accentColor}55`
-        : (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.92)');
+      strokeColor = mine ? solidTintMine(0.45, 0.5) : colors.border;
       cornerRadius = 16;
       useShadow = false;
       break;
     case 'minimal':
-      fill = mine ? `${accentColor}${isDark ? '2E' : '1B'}` : subtleSurface;
+      fill = mine ? solidTintMine(0.16, 0.26) : subtleSurface;
       cornerRadius = 18;
       useShadow = false;
       break;
@@ -268,6 +280,7 @@ export function StyledBubbleFrame({
       fill = receivedSurface;
       strokeWidth = StyleSheet.hairlineWidth;
       strokeColor = colors.border;
+      sideStripeColor = mine ? accentColor : colors.mutedForeground;
       cornerRadius = 12;
       break;
     case 'bubble':
@@ -335,7 +348,15 @@ export function StyledBubbleFrame({
             </Svg>
           </View>
         )}
-        {children}
+        {sideStripeColor ? (
+          <View style={styles.elevatedInner}>
+            {!mine && <View style={[styles.sideStripe, { backgroundColor: sideStripeColor }]} />}
+            <View style={{ flexShrink: 1 }}>{children}</View>
+            {mine && <View style={[styles.sideStripe, { backgroundColor: sideStripeColor }]} />}
+          </View>
+        ) : (
+          children
+        )}
       </View>
     </View>
   );
@@ -434,9 +455,11 @@ export function StyledMessageBubble({
     );
   }
 
-  // Compute palette & geometry per bubble style
+  // Compute palette & geometry per bubble style (solid opaque fills so background doodles stay behind cards)
   const receivedSurface = isDark ? '#232A34' : '#FFFFFF';
-  const subtleSurface = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.07)';
+  const subtleSurface = isDark ? '#262E3A' : '#EEF1F5';
+  const solidTintMine = (lightRatio: number, darkRatio: number) =>
+    blendHex(accentColor, isDark ? '#1B212A' : '#FFFFFF', isDark ? darkRatio : lightRatio);
 
   let fill = mine ? accentColor : receivedSurface;
   let textColor = mine ? '#FFFFFF' : colors.foreground;
@@ -452,7 +475,7 @@ export function StyledMessageBubble({
 
   switch (bubbleStyle) {
     case 'outlined': {
-      fill = mine ? `${accentColor}14` : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.86)');
+      fill = mine ? solidTintMine(0.12, 0.22) : receivedSurface;
       textColor = colors.foreground;
       timeColor = colors.mutedForeground;
       tickColor = accentColor;
@@ -472,22 +495,18 @@ export function StyledMessageBubble({
       break;
     }
     case 'glass': {
-      fill = mine
-        ? `${accentColor}${isDark ? '38' : '24'}`
-        : (isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.72)');
+      fill = mine ? solidTintMine(0.18, 0.28) : receivedSurface;
       textColor = colors.foreground;
       timeColor = colors.mutedForeground;
       tickColor = accentColor;
       strokeWidth = 1;
-      strokeColor = mine
-        ? `${accentColor}55`
-        : (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.92)');
+      strokeColor = mine ? solidTintMine(0.45, 0.5) : colors.border;
       cornerRadius = 16;
       useShadow = false;
       break;
     }
     case 'minimal': {
-      fill = mine ? `${accentColor}${isDark ? '2E' : '1B'}` : subtleSurface;
+      fill = mine ? solidTintMine(0.16, 0.26) : subtleSurface;
       textColor = colors.foreground;
       timeColor = mine ? (isDark ? 'rgba(255,255,255,0.72)' : accentColor) : colors.mutedForeground;
       tickColor = accentColor;
@@ -620,11 +639,16 @@ export function StyledMessageBubble({
                 </View>
               );
 
+              const resolvedLinkColor =
+                textColor === '#FFFFFF' ? '#FFFFFF' : accentColor;
+
               if (isShortSingleLine) {
                 return (
                   <View style={styles.singleLineRow}>
-                    <Text
-                      {...({ preserveFont: true } as any)}
+                    <LinkifiedMessageText
+                      text={text}
+                      isDeleted={isDeleted}
+                      linkColor={resolvedLinkColor}
                       style={[
                         styles.msgText,
                         {
@@ -636,9 +660,7 @@ export function StyledMessageBubble({
                           opacity: isDeleted ? 0.65 : 1,
                         },
                       ]}
-                    >
-                      {text}
-                    </Text>
+                    />
                     {metaNode}
                   </View>
                 );
@@ -646,8 +668,10 @@ export function StyledMessageBubble({
 
               return (
                 <View style={styles.stackedCol}>
-                  <Text
-                    {...({ preserveFont: true } as any)}
+                  <LinkifiedMessageText
+                    text={text}
+                    isDeleted={isDeleted}
+                    linkColor={resolvedLinkColor}
                     style={[
                       styles.msgText,
                       {
@@ -660,9 +684,7 @@ export function StyledMessageBubble({
                         opacity: isDeleted ? 0.65 : 1,
                       },
                     ]}
-                  >
-                    {text}
-                  </Text>
+                  />
                   {metaNode}
                 </View>
               );

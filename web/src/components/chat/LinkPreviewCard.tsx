@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Globe } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import { getApiBaseUrl } from '../../lib/api';
 
 export interface LinkPreviewData {
@@ -76,6 +76,58 @@ async function fetchLinkPreview(url: string): Promise<LinkPreviewData | null> {
   return promise;
 }
 
+const URL_SPLIT_REGEX = /(https?:\/\/[^\s<>()]+)/gi;
+
+export function LinkifiedMessageText({ text }: { text: string }) {
+  const trimmed = text.trim();
+  const singleMatch = trimmed.match(/https?:\/\/[^\s<>()]+/i);
+  const isPureLink = Boolean(singleMatch && singleMatch[0] === trimmed);
+
+  if (isPureLink) {
+    const clean = trimmed.replace(/[.,!?;:)\]]+$/, '');
+    return (
+      <a
+        href={clean}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="chat-link-anchor chat-link-anchor--clamp"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {clean}
+      </a>
+    );
+  }
+
+  const parts = text.split(URL_SPLIT_REGEX);
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (!part) return null;
+        if (/^https?:\/\//i.test(part)) {
+          const clean = part.replace(/[.,!?;:)\]]+$/, '');
+          const trailing = part.slice(clean.length);
+          const display = clean.length > 66 ? `${clean.slice(0, 65)}…` : clean;
+          return (
+            <span key={`u-${idx}`}>
+              <a
+                href={clean}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="chat-link-anchor"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {display}
+              </a>
+              {trailing}
+            </span>
+          );
+        }
+        return <span key={`t-${idx}`}>{part}</span>;
+      })}
+    </>
+  );
+}
+
 export function LinkPreviewCard({
   url,
   mine = false,
@@ -99,6 +151,14 @@ export function LinkPreviewCard({
 
   if (!data) return null;
 
+  const hasBanner = Boolean(data.image) && !imgError;
+  const smallThumbUrl =
+    !hasBanner && data.favicon
+      ? data.favicon
+      : !hasBanner && data.domain
+        ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.domain)}&sz=128`
+        : null;
+
   return (
     <a
       href={data.url}
@@ -107,38 +167,40 @@ export function LinkPreviewCard({
       className={`link-preview-card${mine ? ' is-mine' : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {data.image && !imgError && (
+      <div className={smallThumbUrl ? 'link-preview-card__compact' : 'link-preview-card__body'}>
+        <div className="link-preview-card__text">
+          <div className="link-preview-card__site">
+            <Globe size={12} />
+            <span>{data.site_name || data.domain}</span>
+          </div>
+          <div className="link-preview-card__title">{data.title}</div>
+          {data.description && (
+            <div className="link-preview-card__desc">{data.description}</div>
+          )}
+        </div>
+        {smallThumbUrl && (
+          <div className="link-preview-card__small-thumb">
+            <img
+              src={smallThumbUrl}
+              alt=""
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget.parentElement as HTMLElement | null)?.remove();
+              }}
+            />
+          </div>
+        )}
+      </div>
+      {hasBanner && (
         <div className="link-preview-card__thumb">
           <img
-            src={data.image}
+            src={data.image!}
             alt={data.title}
             loading="lazy"
             onError={() => setImgError(true)}
           />
         </div>
       )}
-      <div className="link-preview-card__body">
-        <div className="link-preview-card__site">
-          {data.favicon ? (
-            <img
-              src={data.favicon}
-              alt=""
-              className="link-preview-card__favicon"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          ) : (
-            <Globe size={12} />
-          )}
-          <span>{data.site_name || data.domain}</span>
-          <ExternalLink size={11} className="link-preview-card__ext" />
-        </div>
-        <div className="link-preview-card__title">{data.title}</div>
-        {data.description && (
-          <div className="link-preview-card__desc">{data.description}</div>
-        )}
-      </div>
     </a>
   );
 }

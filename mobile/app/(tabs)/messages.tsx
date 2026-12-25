@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChat, Conversation } from '@/context/chat-context';
 import { UserProfileModal, UserProfileData } from '@/components/chat/UserProfileModal';
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
-import { NewThreadModal, ContactItem } from '@/components/chat/NewThreadModal';
 import { CreateGroupModal } from '@/components/chat/CreateGroupModal';
 import { MinimizedCallPill } from '@/components/call';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
@@ -108,28 +107,15 @@ export default function MessagesScreen() {
   } = useChat();
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread' | 'teams'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'groups'>('all');
   const [selectedUser, setSelectedUser] = useState<Conversation | null>(null);
   const [selectedCustomProfile, setSelectedCustomProfile] = useState<Partial<UserProfileData> | null>(null);
 
   // Long-press Action Sheet Modal State
   const [actionModalConversation, setActionModalConversation] = useState<Conversation | null>(null);
 
-  // New Chat Modal State
-  const [newChatModalVisible, setNewChatModalVisible] = useState(false);
-  const [createTeamModalVisible, setCreateTeamModalVisible] = useState(false);
-  const [popoverVisible, setPopoverVisible] = useState(false);
-  const [popoverPos, setPopoverPos] = useState<{ bottom: number; right: number }>({ bottom: 0, right: 0 });
-  const addBtnRef = useRef<View>(null);
-
-  const handleAddPress = () => {
-    Haptics.selectionAsync();
-    addBtnRef.current?.measureInWindow((x, y, w) => {
-      const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
-      setPopoverPos({ bottom: screenHeight - y + 10, right: screenWidth - x - w });
-      setPopoverVisible(true);
-    });
-  };
+  // Create Group Modal State
+  const [createGroupModalVisible, setCreateGroupModalVisible] = useState(false);
 
   const filteredConversations = useMemo(() => {
     let list = conversations.filter(
@@ -142,8 +128,8 @@ export default function MessagesScreen() {
       list = list.filter((c) =>
         !c.isBlocked && c.messages.some((m) => m.sender === 'them' && m.status !== 'read')
       );
-    } else if (filter === 'teams') {
-      list = list.filter((c) => !c.isBlocked && Boolean(c.isTeam));
+    } else if (filter === 'groups') {
+      list = list.filter((c) => !c.isBlocked && (Boolean(c.isTeam) || c.conversationType === 'group'));
     }
 
     if (!search.trim()) return list;
@@ -159,67 +145,6 @@ export default function MessagesScreen() {
       );
     });
   }, [conversations, filter, search]);
-
-  const handleOpenUserProfile = (person: ContactItem) => {
-    Haptics.selectionAsync();
-    setNewChatModalVisible(false);
-
-    setSelectedCustomProfile({
-      name: person.name,
-      handle: person.username,
-      avatarUrl: person.avatarUrl,
-      role: person.role,
-      department: person.department,
-      team: person.team,
-      bio: person.bio,
-      email: person.email,
-      phone: person.phone,
-      location: person.location,
-      skills: person.skills,
-      joined: person.joined,
-      reportsTo: person.reportsTo,
-    });
-
-    const existing = conversations.find(
-      (c) =>
-        c.name.toLowerCase() === person.name.toLowerCase() ||
-        (person.username && c.username?.toLowerCase() === person.username.toLowerCase())
-    );
-
-    if (existing) {
-      setSelectedUser(existing);
-    } else {
-      setSelectedUser({
-        id: person.name.toLowerCase().replace(/\s+/g, '-'),
-        name: person.name,
-        username: person.username,
-        initials: person.name.slice(0, 2).toUpperCase(),
-        avatarUrl: person.avatarUrl,
-        avatarTone: person.avatarTone || 'coral',
-        online: true,
-        isTeam: person.isTeam,
-        messages: [],
-      });
-    }
-  };
-
-  const handleOpenConversation = (person: { name: string; username?: string }) => {
-    Haptics.selectionAsync();
-    setNewChatModalVisible(false);
-
-    const existing = conversations.find(
-      (c) =>
-        c.name.toLowerCase() === person.name.toLowerCase() ||
-        (person.username && c.username?.toLowerCase() === person.username.toLowerCase())
-    );
-
-    if (existing) {
-      router.push(`/chat/${existing.id}` as any);
-    } else {
-      const newConv = createConversation(person.name, undefined, person.username);
-      router.push(`/chat/${newConv.id}` as any);
-    }
-  };
 
   const handleRowLongPress = (item: Conversation) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -278,22 +203,11 @@ export default function MessagesScreen() {
           onLongPress={() => handleRowLongPress(item)}
           hitSlop={8}
         >
-          {item.conversationType === 'saved' ? (
-            <View
-              style={{
-                width: colors.compactUi ? 40 : 48,
-                height: colors.compactUi ? 40 : 48,
-                borderRadius: (colors.compactUi ? 40 : 48) / 2,
-                backgroundColor: colors.primary + '22',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="bookmark" size={colors.compactUi ? 18 : 22} color={colors.primary} />
-            </View>
-          ) : (
-            <Avatar conversation={item} size={colors.compactUi ? 40 : 48} />
-          )}
+          <Avatar
+            conversation={item}
+            size={colors.compactUi ? 40 : 48}
+            showStatusDot={item.conversationType !== 'saved'}
+          />
         </Pressable>
 
         <View
@@ -426,13 +340,19 @@ export default function MessagesScreen() {
         </View>
       </View>
 
-      {/* Search Bar */}
-      <View style={[styles.searchWrap, colors.compactUi && { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 4 }]}>
+      {/* Search Bar + Filter (Flex Row) */}
+      <View
+        style={[
+          styles.searchWrap,
+          { flexDirection: 'row', alignItems: 'center', gap: 10 },
+          colors.compactUi && { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 4 },
+        ]}
+      >
         <View
           style={[
             styles.searchBar,
             colors.compactUi && { height: 36, borderRadius: 11, paddingHorizontal: 10 },
-            { backgroundColor: colors.card, borderColor: colors.border },
+            { flex: 1, backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
           <Ionicons name="search-outline" size={colors.compactUi ? 16 : 18} color={colors.mutedForeground} />
@@ -449,20 +369,23 @@ export default function MessagesScreen() {
             </Pressable>
           )}
         </View>
-      </View>
-
-      {/* Recent Conversations Bar with Segmented Filter: All | Unread | Teams */}
-      <View style={[styles.filterSection, colors.compactUi && { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2 }]}>
-        <Text style={[styles.filterSectionLabel, { color: colors.mutedForeground }]}>
-          RECENT CONVERSATIONS
-        </Text>
-
         <SegmentedFilter
-          options={['all', 'unread', 'teams'] as const}
+          options={[
+            { key: 'all', label: 'All' },
+            { key: 'unread', label: 'Unread' },
+            { key: 'groups', label: 'Groups' },
+          ]}
           value={filter}
           onChange={setFilter}
           accessibilityLabel="Filter conversations"
         />
+      </View>
+
+      {/* Recent Conversations Header */}
+      <View style={[styles.filterSection, colors.compactUi && { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2 }]}>
+        <Text style={[styles.filterSectionLabel, { color: colors.mutedForeground }]}>
+          RECENT CONVERSATIONS
+        </Text>
       </View>
 
       {/* Conversation List */}
@@ -485,8 +408,8 @@ export default function MessagesScreen() {
             <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
               {filter === 'unread'
                 ? 'No Unread Messages'
-                : filter === 'teams'
-                  ? 'No Team Conversations'
+                : filter === 'groups'
+                  ? 'No Group Conversations'
                   : 'No Messages Found'}
             </Text>
             <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
@@ -494,15 +417,35 @@ export default function MessagesScreen() {
                 ? 'Try a different search term'
                 : filter === 'unread'
                   ? "You're all caught up with your conversations"
-                  : filter === 'teams'
-                    ? 'Start or join a team channel'
-                    : 'Start a new conversation with your team'}
+                  : filter === 'groups'
+                    ? 'Tap + to create a new group chat'
+                    : 'Tap + to start a new chat or group'}
             </Text>
           </View>
         }
       />
 
       <View style={styles.floatingActions}>
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync();
+            setCreateGroupModalVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.aiBtn,
+            colors.compactUi && { width: 38, height: 38, borderRadius: 19 },
+            {
+              backgroundColor: colors.card,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.border,
+              opacity: pressed ? 0.72 : 1,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Create new group"
+        >
+          <Ionicons name="people-outline" size={colors.compactUi ? 19 : 21} color={colors.primary} />
+        </Pressable>
         <Pressable
           onPress={() => {
             Haptics.selectionAsync();
@@ -560,7 +503,7 @@ export default function MessagesScreen() {
                       {actionModalConversation.username || `@${actionModalConversation.name.toLowerCase().replace(/\s+/g, '.')}`}
                     </Text>
                     <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }}>
-                      {' · ' + (actionModalConversation.isTeam ? 'Team Channel' : actionModalConversation.isBlocked ? 'Blocked' : 'Active')}
+                      {' · ' + (actionModalConversation.isTeam || actionModalConversation.conversationType === 'group' ? 'Group' : actionModalConversation.isBlocked ? 'Blocked' : 'Active')}
                     </Text>
                   </Text>
                 </View>
@@ -695,77 +638,13 @@ export default function MessagesScreen() {
         )
       )}
 
-      {/* New Thread Modal */}
-      <NewThreadModal
-        visible={newChatModalVisible}
-        onClose={() => setNewChatModalVisible(false)}
-        onOpenUserProfile={handleOpenUserProfile}
-        onOpenConversation={handleOpenConversation}
-      />
-
-      {/* Create Team Modal */}
+      {/* Create Group Modal */}
       <CreateGroupModal
-        visible={createTeamModalVisible}
-        onClose={() => setCreateTeamModalVisible(false)}
+        visible={createGroupModalVisible}
+        onClose={() => setCreateGroupModalVisible(false)}
         conversations={conversations}
         createTeam={createTeam}
       />
-
-      {/* Floating Popover: New Chat | New Team */}
-      <Modal
-        visible={popoverVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPopoverVisible(false)}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => setPopoverVisible(false)} />
-        <View
-          style={[
-            styles.popover,
-            { bottom: popoverPos.bottom, right: popoverPos.right, backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          {/* Arrow tip pointing down toward the + button */}
-          <View style={[styles.popoverArrow, { borderTopColor: colors.border }]} />
-          <View style={[styles.popoverArrowInner, { borderTopColor: colors.card }]} />
-
-          <Pressable
-            onPress={() => {
-              Haptics.selectionAsync();
-              setPopoverVisible(false);
-              setTimeout(() => setNewChatModalVisible(true), 150);
-            }}
-            style={({ pressed }) => [
-              styles.popoverItem,
-              { backgroundColor: pressed ? colors.primary + '18' : 'transparent' },
-            ]}
-          >
-            <View style={[styles.popoverItemIcon, { backgroundColor: colors.primary + '20' }]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.primary} />
-            </View>
-            <Text style={[styles.popoverItemText, { color: colors.foreground }]}>New Chat</Text>
-          </Pressable>
-
-          {/* <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} /> */}
-
-          <Pressable
-            onPress={() => {
-              Haptics.selectionAsync();
-              setPopoverVisible(false);
-              setTimeout(() => setCreateTeamModalVisible(true), 150);
-            }}
-            style={({ pressed }) => [
-              styles.popoverItem,
-              { backgroundColor: pressed ? '#10B981' + '18' : 'transparent' },
-            ]}
-          >
-            <View style={[styles.popoverItemIcon, { backgroundColor: '#10B98125' }]}>
-              <Ionicons name="people-outline" size={15} color="#10B981" />
-            </View>
-            <Text style={[styles.popoverItemText, { color: colors.foreground }]}>New Team</Text>
-          </Pressable>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -986,16 +865,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 144,
+    minWidth: 156,
     overflow: 'visible',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.14,
     shadowRadius: 16,
-    elevation: 12,
-    paddingVertical: 5,
-    paddingHorizontal: 5,
-    gap: 2,
+    elevation: 10,
+    paddingVertical: 4,
   },
   popoverArrow: {
     position: 'absolute',
@@ -1024,10 +901,9 @@ const styles = StyleSheet.create({
   popoverItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 10,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   popoverItemIcon: {
     width: 28,
@@ -1038,12 +914,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   popoverItemText: {
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
   },
   popoverDivider: {
     height: StyleSheet.hairlineWidth,
-    marginHorizontal: 8,
+    marginHorizontal: 12,
   },
   // Long-press Action Sheet Bottom Sheet (Matches NewThreadModal design)
   actionModalOverlay: {

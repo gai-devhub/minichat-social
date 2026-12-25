@@ -478,35 +478,37 @@ export default function HubSettingsPage() {
           <Pressable
             style={[
               styles.menuCard,
-              { top: topInset + 40, backgroundColor: colors.background, borderColor: colors.border },
+              { top: topInset + 46, backgroundColor: colors.card, borderColor: colors.border },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
             <Pressable
-              style={styles.menuItem}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
               onPress={() => {
                 setMenuVisible(false);
                 router.push('/account/profile' as any);
               }}
             >
-              <Ionicons name="person-outline" size={18} color={colors.foreground} />
+              <Ionicons name="person-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>View Profile</Text>
             </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
-              style={styles.menuItem}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
               onPress={() => {
                 setMenuVisible(false);
                 Alert.alert('Help & Support', 'Mini-Chat version 1.2.0 is up to date.');
               }}
             >
-              <Ionicons name="help-circle-outline" size={18} color={colors.foreground} />
+              <Ionicons name="help-circle-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>Help & Support</Text>
             </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
-              style={styles.menuItem}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
               onPress={handleSignOut}
             >
-              <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+              <Ionicons name="log-out-outline" size={15} color="#EF4444" />
               <Text style={[styles.menuItemText, { color: '#EF4444' }]}>Sign Out</Text>
             </Pressable>
           </Pressable>
@@ -690,20 +692,25 @@ const styles = StyleSheet.create({
   /* Action Sheet Menu */
   menuOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'transparent',
   },
   menuCard: {
     position: 'absolute',
     right: 16,
     borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 6,
-    minWidth: 170,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
+    minWidth: 168,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   menuItem: {
     flexDirection: 'row',

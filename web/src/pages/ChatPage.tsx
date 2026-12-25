@@ -15,7 +15,7 @@ import { StartConversationDrawer } from '../components/chat/StartConversationDra
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
 import { ChatDateJump, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
 import { MarkdownText } from '../components/chat/MarkdownText';
-import { LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
+import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
 import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
 import { MessageTick } from '../components/chat/MessageTick';
@@ -1508,6 +1508,8 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                       </>
                     ) : (
                       <>
+                    {selected.conversation_type !== 'saved' && selected.conversation_type !== 'channel' && (
+                      <>
                     <button
                       type="button"
                       className="chat__head-btn chat__head-btn--call"
@@ -1552,6 +1554,8 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                         <path d="m16 10.2 4.3-2.5a1.1 1.1 0 0 1 1.7.95v6.7a1.1 1.1 0 0 1-1.7.95L16 13.8Z" />
                       </svg>
                     </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="chat__head-btn chat__head-btn--more"
@@ -2568,8 +2572,10 @@ function MessageBubble({
                   )}
                   {showText && (
                     <>
-                      <div className="bubble-clean__text">{parsedEphemeral.cleanText}</div>
                       {firstUrl && <LinkPreviewCard url={firstUrl} mine={mine} />}
+                      <div className="bubble-clean__text">
+                        <LinkifiedMessageText text={parsedEphemeral.cleanText} />
+                      </div>
                     </>
                   )}
                 </>

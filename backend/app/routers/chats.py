@@ -456,10 +456,21 @@ def get_user_conversations(
                 display_avatar = peer_member.user.avatar_url or c.avatar_url
                 peer_user_id = peer_member.user_id
                 profile_role = peer_member.user.bio
-                peer_online = bool(connected_clients.get(peer_member.user.username.lower()))
+                peer_avail = (peer_member.user.availability_status or "Show Active").strip()
+                peer_online = (
+                    False
+                    if peer_avail.lower() == "appear offline"
+                    else bool(connected_clients.get(str(peer_member.user_id)) or connected_clients.get(peer_member.user.username.lower()))
+                )
 
         is_blocked = bool(peer_user_id and peer_user_id in blocked_user_ids)
         my_membership = next((m for m in c.members if m.user_id == current_user.id), None)
+
+        if conv_type == "saved":
+            display_name = "Me"
+            display_avatar = current_user.avatar_url or c.avatar_url
+            display_username = f"@{current_user.username.lstrip('@')}" if current_user.username else None
+            peer_online = True
 
         c_dict = {
             "id": c.id,
@@ -467,9 +478,15 @@ def get_user_conversations(
             "username": display_username or (f"@{c.handle}" if c.handle else None),
             "handle": c.handle,
             "avatar_url": display_avatar,
+            "cover_url": c.cover_url,
             "peer_user_id": peer_user_id,
             "profile_role": profile_role,
             "online": peer_online,
+            "availability_status": (
+                peer_member.user.availability_status
+                if not c.is_team and peer_member and peer_member.user
+                else None
+            ),
             "avatar_tone": c.avatar_tone or "coral",
             "conversation_type": conv_type,
             "is_team": c.is_team,
@@ -658,6 +675,7 @@ def create_conversation(
         "username": conv.username,
         "handle": conv.handle,
         "avatar_url": conv.avatar_url,
+        "cover_url": conv.cover_url,
         "avatar_tone": conv.avatar_tone or "coral",
         "conversation_type": conv.conversation_type,
         "is_team": conv.is_team,
@@ -900,7 +918,14 @@ async def send_message(
     db.add(conv)
 
     # Create notifications for all other participants in the conversation (batch existing lookup)
-    notify_members = [om for om in other_members if not blocked_by_recipient and not om.is_muted]
+    # Respect both per-chat mute AND user-level Do Not Disturb availability status.
+    notify_members = [
+        om
+        for om in other_members
+        if not blocked_by_recipient
+        and not om.is_muted
+        and not (om.user and (om.user.availability_status or "").strip().lower() == "do not disturb")
+    ]
     if notify_members:
         notify_user_ids = [om.user_id for om in notify_members]
         existing_notifs: dict[str, models.Notification] = {
@@ -1445,21 +1470,54 @@ async def delete_message(
 
 
 @router.post("/{conversation_id}/read", status_code=status.HTTP_200_OK)
-def mark_conversation_read(
+async def mark_conversation_read(
     conversation_id: UUID,
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> dict:
     """
-    Mark all unread messages as read in conversation.
+    Mark all unread messages as read in conversation and notify participants in real time
+    so senders immediately see read receipts and other sessions clear unread badges.
     """
-    db.query(models.Message).filter(
-        models.Message.conversation_id == conversation_id,
-        models.Message.sender_id != current_user.id,
-        models.Message.status.notin_(["read", "blocked"]),
-    ).update({"status": "read"})
+    updated = (
+        db.query(models.Message)
+        .filter(
+            models.Message.conversation_id == conversation_id,
+            models.Message.sender_id != current_user.id,
+            models.Message.status.notin_(["read", "blocked"]),
+        )
+        .update({"status": "read"}, synchronize_session=False)
+    )
+    # Also clear unread message notifications for this chat so the notification badge
+    # never reappears after reading messages in an open conversation.
+    db.query(models.Notification).filter(
+        models.Notification.user_id == current_user.id,
+        models.Notification.action_route == f"/chat/{conversation_id}",
+        models.Notification.is_read.is_(False),
+    ).update({"is_read": True}, synchronize_session=False)
     db.commit()
-    return {"status": "ok"}
+
+    if updated > 0:
+        member_ids = [
+            row.user_id
+            for row in db.query(models.ConversationMember.user_id)
+            .filter_by(conversation_id=conversation_id)
+            .all()
+        ]
+        payload = {
+            "type": "messages_read",
+            "conversation_id": str(conversation_id),
+            "reader_id": str(current_user.id),
+        }
+        flat_deliveries = [
+            (socket, payload)
+            for member_id in member_ids
+            for socket in list(connected_clients.get(str(member_id), set()))
+        ]
+        if flat_deliveries:
+            asyncio.create_task(send_many_concurrent(flat_deliveries))
+
+    return {"status": "ok", "updated": updated}
 
 
 @router.put("/{conversation_id}/policies", status_code=status.HTTP_200_OK)
@@ -1726,6 +1784,7 @@ def _serialize_conversation_summary(
         "username": conv.username or (f"@{conv.handle}" if conv.handle else None),
         "handle": conv.handle,
         "avatar_url": conv.avatar_url,
+        "cover_url": conv.cover_url,
         "avatar_tone": conv.avatar_tone or "coral",
         "conversation_type": conv.conversation_type or ("group" if conv.is_team else "direct"),
         "is_team": bool(conv.is_team),
@@ -1772,10 +1831,16 @@ def get_or_create_saved_messages(
         .first()
     )
     if existing:
+        if existing.name != "Me" or existing.avatar_url != current_user.avatar_url:
+            existing.name = "Me"
+            existing.avatar_url = current_user.avatar_url
+            db.commit()
+            db.refresh(existing)
         return _serialize_conversation_summary(existing, current_user.id)
 
     conv = models.Conversation(
-        name="Saved Messages",
+        name="Me",
+        avatar_url=current_user.avatar_url,
         description="Your private cloud notes, links, and forwarded messages.",
         conversation_type="saved",
         is_team=False,
@@ -1815,6 +1880,7 @@ def create_group(
         handle=clean_handle,
         description=payload.description,
         avatar_url=payload.avatar_url,
+        cover_url=payload.cover_url,
         avatar_tone=payload.avatar_tone or "coral",
         conversation_type="group",
         is_team=True,
@@ -1862,6 +1928,7 @@ def create_channel(
         handle=clean_handle,
         description=payload.description,
         avatar_url=payload.avatar_url,
+        cover_url=payload.cover_url,
         avatar_tone=payload.avatar_tone or "blue",
         conversation_type="channel",
         is_team=True,
@@ -1945,14 +2012,37 @@ def discover_communities(
     return results
 
 
+@router.post("/{conversation_id}/invite-link", status_code=status.HTTP_200_OK)
+def generate_community_invite_link(
+    conversation_id: UUID,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> dict:
+    """
+    Generate or regenerate a working invite link for a group or channel (admin only).
+    The resulting link is visible to all members of the group or channel.
+    """
+    conv = require_team_admin(db, conversation_id, current_user)
+    conv.invite_code = secrets.token_urlsafe(8)
+    db.commit()
+    db.refresh(conv)
+    return {
+        "invite_code": conv.invite_code,
+        "invite_url": f"https://minichat.social/join/{conv.invite_code}",
+    }
+
+
 @router.post("/join/{invite_code}", response_model=schemas.ConversationOut)
 def join_by_invite_code(
     invite_code: str,
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> Any:
-    """Join a group or subscribe to a channel using an invite code or public @handle."""
-    clean = invite_code.strip().lstrip("@")
+    """Join a group or subscribe to a channel using an invite code, invite URL, or public @handle."""
+    raw = invite_code.strip()
+    if "/join/" in raw:
+        raw = raw.rsplit("/join/", 1)[-1].split("?", 1)[0].strip("/")
+    clean = raw.lstrip("@")
     conv = (
         db.query(models.Conversation)
         .options(selectinload(models.Conversation.members).selectinload(models.ConversationMember.user))

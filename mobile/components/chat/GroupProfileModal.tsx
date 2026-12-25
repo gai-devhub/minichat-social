@@ -1,9 +1,23 @@
 import { Text } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useMemo, useState } from 'react';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal, Platform, Pressable, ScrollView, StyleSheet, View, Alert, Dimensions } from 'react-native';
+  ActivityIndicator,
+  Alert,
+  Clipboard,
+  Dimensions,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Conversation, useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
@@ -11,6 +25,7 @@ import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
+import { generateCommunityInviteLink } from '@/services/socialService';
 
 interface GroupProfileModalProps {
   visible: boolean;
@@ -26,14 +41,85 @@ export function GroupProfileModal({
   const colors = useColors();
   const compact = colors.compactUi;
   const insets = useSafeAreaInsets();
-  const { promoteToAdmin, removeTeamMember, blockTeamMember } = useChat();
+  const {
+    promoteToAdmin,
+    removeTeamMember,
+    blockTeamMember,
+    updateTeamPolicies,
+    refreshChatsFromDatabase,
+  } = useChat();
   const { user } = useAuth();
   const [selectedMember, setSelectedMember] = useState<any>(null);
   const [profileMember, setProfileMember] = useState<any>(null);
   const [popoverPos, setPopoverPos] = useState({ top: 0, right: 0 });
+  const [inviteCode, setInviteCode] = useState<string | undefined>(conversation?.inviteCode);
+  const [generatingLink, setGeneratingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  const teamName = conversation?.name || 'Team';
+  useEffect(() => {
+    setInviteCode(conversation?.inviteCode);
+  }, [conversation?.inviteCode, conversation?.id]);
+
+  const isChannel = conversation?.conversationType === 'channel';
+  const communityKindLabel = isChannel ? 'Channel' : 'Group';
+  const teamName = conversation?.name || communityKindLabel;
   const teamAbout = conversation?.teamAbout || 'No description provided.';
+  const inviteUrl = inviteCode ? `https://minichat.social/join/${inviteCode}` : '';
+
+  const handleGenerateInviteLink = async () => {
+    if (!conversation?.id || generatingLink) return;
+    setGeneratingLink(true);
+    Haptics.selectionAsync();
+    try {
+      const res = await generateCommunityInviteLink(conversation.id);
+      setInviteCode(res.invite_code);
+      await refreshChatsFromDatabase();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      Alert.alert('Could not generate link', err?.message || 'Only admins can generate invite links.');
+    } finally {
+      setGeneratingLink(false);
+    }
+  };
+
+  const handleCopyInviteLink = () => {
+    if (!inviteUrl) return;
+    Haptics.selectionAsync();
+    Clipboard.setString(inviteUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const handleShareInviteLink = async () => {
+    if (!inviteUrl) return;
+    Haptics.selectionAsync();
+    try {
+      await Share.share({
+        message: `Join ${teamName} on MiniChat: ${inviteUrl}`,
+        url: inviteUrl,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
+  const handleTogglePolicy = async (
+    key: 'membersCanMessage' | 'mediaSharing' | 'requireAdminApproval',
+    val: boolean,
+  ) => {
+    if (!conversation?.id || !isAdmin) return;
+    Haptics.selectionAsync();
+    const current = conversation.teamPolicies || {
+      membersCanMessage: !isChannel,
+      mediaSharing: true,
+      requireAdminApproval: false,
+    };
+    try {
+      await updateTeamPolicies(conversation.id, { ...current, [key]: val });
+    } catch (err: any) {
+      Alert.alert('Permissions', err?.message || 'Could not update permissions.');
+    }
+  };
   
   // Date created - we can guess from the first message
   const dateCreated = useMemo(() => {
@@ -147,69 +233,127 @@ export function GroupProfileModal({
             compact && styles.sheetCompact,
             {
               backgroundColor: colors.background,
-              paddingTop: Platform.OS === 'android' ? insets.top : 0,
+              paddingTop: 0,
               borderColor: colors.border,
+              overflow: 'hidden',
             },
           ]}
         >
-          {/* Header Bar */}
-          <View style={[styles.topBar, compact && styles.topBarCompact]}>
-            <View style={{ width: compact ? 30 : 36 }} />
-
-            <Text style={[styles.modalTitle, compact && styles.modalTitleCompact, { color: colors.foreground }]}>
-              Team Profile
-            </Text>
-
-            <ModalCloseButton onPress={onClose} />
-          </View>
-
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              compact && styles.scrollContentCompact,
-              { paddingBottom: Math.max(insets.bottom, compact ? 16 : 24) + (compact ? 14 : 20) },
-            ]}
+            contentContainerStyle={{
+              paddingBottom: Math.max(insets.bottom, compact ? 16 : 24) + (compact ? 14 : 20),
+            }}
           >
-            {/* Hero Profile Banner Card */}
-            <View
-              style={[
-                styles.heroCard,
-                compact && styles.heroCardCompact,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.heroRow}>
-                {conversation && (
-                  <View style={{ marginRight: compact ? 12 : 16 }}>
-                    <Avatar conversation={conversation as Conversation} size={compact ? 56 : 70} showStatusDot={false} />
-                  </View>
+            {/* Full-Bleed Cover Image Banner + Floating Close + Overlapping Squircle Avatar */}
+            <View style={{ marginBottom: 14 }}>
+              <View style={{ height: 152, width: '100%', position: 'relative', overflow: 'hidden' }}>
+                {conversation?.coverUrl ? (
+                  <>
+                    <Image
+                      source={{ uri: conversation.coverUrl }}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                      transition={0}
+                    />
+                    <LinearGradient
+                      colors={['rgba(0,0,0,0.44)', 'rgba(0,0,0,0.08)', 'rgba(0,0,0,0.36)']}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </>
+                ) : (
+                  <LinearGradient
+                    colors={
+                      colors.scheme === 'dark'
+                        ? [`${colors.primary}40`, '#132028']
+                        : [`${colors.primary}2E`, '#EFEAE2']
+                    }
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
                 )}
-                <View style={styles.heroInfo}>
-                  <Text style={[styles.heroName, compact && styles.heroNameCompact, { color: colors.foreground }]}>
-                    {teamName}
-                  </Text>
+
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: Platform.OS === 'android' ? insets.top + 10 : 14,
+                    left: 16,
+                    right: 16,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
                   <Text
                     style={[
-                      styles.heroRole,
-                      compact && styles.heroRoleCompact,
-                      { color: colors.mutedForeground, marginTop: compact ? 2 : 4 },
+                      styles.modalTitle,
+                      compact && styles.modalTitleCompact,
+                      { color: conversation?.coverUrl ? '#FFFFFF' : colors.foreground },
                     ]}
                   >
-                    {members.length} member{members.length !== 1 && 's'}
+                    {isChannel ? 'Channel Info' : 'Group Info'}
                   </Text>
-                  <Text
-                    style={[
-                      styles.heroRole,
-                      compact && styles.heroRoleCompact,
-                      { color: colors.mutedForeground, marginTop: compact ? 1 : 2 },
-                    ]}
-                  >
-                    Created {dateCreated}
-                  </Text>
+                  <ModalCloseButton onPress={onClose} />
                 </View>
               </View>
+
+              <View style={{ paddingHorizontal: 18, marginTop: -36 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                  {conversation && (
+                    <View
+                      style={{
+                        borderRadius: 20,
+                        borderWidth: 3,
+                        borderColor: colors.background,
+                        backgroundColor: colors.card,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <Avatar conversation={conversation as Conversation} size={compact ? 62 : 74} showStatusDot={false} />
+                    </View>
+                  )}
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      backgroundColor: colors.card,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: colors.border,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.mutedForeground }}>
+                      {conversation?.isPublic ? 'Public' : 'Private'} {communityKindLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.heroName, compact && styles.heroNameCompact, { color: colors.foreground, marginTop: 10 }]}>
+                  {teamName}
+                </Text>
+                <Text
+                  style={[
+                    styles.heroRole,
+                    compact && styles.heroRoleCompact,
+                    { color: colors.mutedForeground, marginTop: 3 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {[
+                    conversation?.handle ? `@${conversation.handle}` : null,
+                    `${members.length} ${isChannel ? (members.length === 1 ? 'subscriber' : 'subscribers') : (members.length === 1 ? 'member' : 'members')}`,
+                    `Created ${dateCreated}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
             </View>
+
+            <View style={[styles.scrollContent, compact && styles.scrollContentCompact, { paddingTop: 0 }]}>
 
             {/* About Section */}
             <View style={[styles.card, compact && styles.cardCompact, { borderColor: colors.border }]}>
@@ -219,6 +363,153 @@ export function GroupProfileModal({
               <Text style={[styles.bodyText, compact && styles.bodyTextCompact, { color: colors.mutedForeground }]}>
                 {teamAbout}
               </Text>
+            </View>
+
+            {/* Invite Link Section (Publicly accessible to all members; admins can generate/regenerate) */}
+            <View style={[styles.card, compact && styles.cardCompact, { borderColor: colors.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={[styles.cardTitle, compact && styles.cardTitleCompact, { color: colors.foreground, marginBottom: 0 }]}>
+                  Invite Link
+                </Text>
+                {isAdmin && (
+                  <Pressable
+                    onPress={() => void handleGenerateInviteLink()}
+                    disabled={generatingLink}
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      opacity: pressed || generatingLink ? 0.6 : 1,
+                    })}
+                  >
+                    {generatingLink ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <>
+                        <Ionicons name="refresh-outline" size={14} color={colors.primary} />
+                        <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.primary }}>
+                          {inviteUrl ? 'Regenerate' : 'Generate'}
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+              </View>
+
+              {inviteUrl ? (
+                <View style={{ gap: 8 }}>
+                  <Text
+                    style={{ fontSize: 13, fontWeight: '500', color: colors.primary }}
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                  >
+                    {inviteUrl}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
+                    Visible to all {isChannel ? 'subscribers' : 'members'}. Anyone with this link can join this {communityKindLabel.toLowerCase()}.
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 2 }}>
+                    <Pressable
+                      onPress={() => void handleCopyInviteLink()}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Ionicons
+                        name={copiedLink ? 'checkmark' : 'copy-outline'}
+                        size={15}
+                        color={copiedLink ? '#10B981' : colors.foreground}
+                      />
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: copiedLink ? '#10B981' : colors.foreground }}>
+                        {copiedLink ? 'Copied' : 'Copy link'}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void handleShareInviteLink()}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Ionicons name="share-outline" size={15} color={colors.foreground} />
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.foreground }}>
+                        Share
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Text style={{ fontSize: 12.5, color: colors.mutedForeground }}>
+                  {isAdmin
+                    ? `Tap Generate above to create a working invite link for this ${communityKindLabel.toLowerCase()}.`
+                    : 'No invite link has been generated by an admin yet.'}
+                </Text>
+              )}
+            </View>
+
+            {/* Permissions Section */}
+            <View style={[styles.card, compact && styles.cardCompact, { borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, compact && styles.cardTitleCompact, { color: colors.foreground }]}>
+                Permissions
+              </Text>
+              {!isChannel && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.foreground }}>
+                      Members can send messages
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
+                      {conversation?.teamPolicies?.membersCanMessage !== false ? 'All members can chat' : 'Only admins can post'}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={conversation?.teamPolicies?.membersCanMessage !== false}
+                    disabled={!isAdmin}
+                    onValueChange={(v) => void handleTogglePolicy('membersCanMessage', v)}
+                    trackColor={{ false: colors.border, true: colors.primary }}
+                  />
+                </View>
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.foreground }}>
+                    Allow media &amp; file sharing
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
+                    {conversation?.teamPolicies?.mediaSharing !== false ? 'Photos, videos & files enabled' : 'Text only'}
+                  </Text>
+                </View>
+                <Switch
+                  value={conversation?.teamPolicies?.mediaSharing !== false}
+                  disabled={!isAdmin}
+                  onValueChange={(v) => void handleTogglePolicy('mediaSharing', v)}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              </View>
+              {!isChannel && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.foreground }}>
+                      Admin approval to join
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
+                      {conversation?.teamPolicies?.requireAdminApproval ? 'Admins approve join requests' : 'Open via invite link'}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={Boolean(conversation?.teamPolicies?.requireAdminApproval)}
+                    disabled={!isAdmin}
+                    onValueChange={(v) => void handleTogglePolicy('requireAdminApproval', v)}
+                    trackColor={{ false: colors.border, true: colors.primary }}
+                  />
+                </View>
+              )}
             </View>
 
             {/* Members Section */}
@@ -283,6 +574,7 @@ export function GroupProfileModal({
                 </View>
               ))}
             </View>
+            </View>
           </ScrollView>
         </View>
       </View>
@@ -299,7 +591,7 @@ export function GroupProfileModal({
                 styles.actionMenu,
                 compact && styles.actionMenuCompact,
                 { 
-                  backgroundColor: colors.background, 
+                  backgroundColor: colors.card, 
                   borderColor: colors.border,
                   position: 'absolute',
                   top: popoverPos.top,
@@ -317,16 +609,21 @@ export function GroupProfileModal({
               >
                 {selectedMember.name}
               </Text>
+              <View style={[styles.actionMenuDivider, { backgroundColor: colors.border }]} />
               
               <Pressable 
-                style={[styles.actionMenuItem, compact && styles.actionMenuItemCompact]} 
+                style={({ pressed }) => [
+                  styles.actionMenuItem,
+                  compact && styles.actionMenuItemCompact,
+                  pressed && { backgroundColor: colors.muted },
+                ]} 
                 onPress={() => {
                   Haptics.selectionAsync();
                   setSelectedMember(null);
                   setProfileMember(selectedMember);
                 }}
               >
-                <Ionicons name="person-outline" size={compact ? 14 : 16} color={colors.foreground} />
+                <Ionicons name="person-outline" size={compact ? 14 : 15} color={colors.foreground} />
                 <Text
                   style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: colors.foreground }]}
                 >
@@ -335,49 +632,70 @@ export function GroupProfileModal({
               </Pressable>
 
               {isAdmin && !isCurrentMember(selectedMember) && selectedMember.role !== 'admin' && (
-                <Pressable 
-                  style={[styles.actionMenuItem, compact && styles.actionMenuItemCompact]} 
-                  onPress={() => {
-                    setSelectedMember(null);
-                    handleMakeAdmin(selectedMember.id, selectedMember.name);
-                  }}
-                >
-                  <Ionicons name="shield-outline" size={compact ? 14 : 16} color={colors.primary} />
-                  <Text
-                    style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: colors.primary }]}
+                <>
+                  <View style={[styles.actionMenuDivider, { backgroundColor: colors.border }]} />
+                  <Pressable 
+                    style={({ pressed }) => [
+                      styles.actionMenuItem,
+                      compact && styles.actionMenuItemCompact,
+                      pressed && { backgroundColor: colors.muted },
+                    ]} 
+                    onPress={() => {
+                      setSelectedMember(null);
+                      handleMakeAdmin(selectedMember.id, selectedMember.name);
+                    }}
                   >
-                    Make Admin
-                  </Text>
-                </Pressable>
+                    <Ionicons name="shield-outline" size={compact ? 14 : 15} color={colors.primary} />
+                    <Text
+                      style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: colors.primary }]}
+                    >
+                      Make Admin
+                    </Text>
+                  </Pressable>
+                </>
               )}
 
               {isAdmin && !isCurrentMember(selectedMember) && selectedMember.role !== 'admin' && (
-                <Pressable 
-                  style={[styles.actionMenuItem, compact && styles.actionMenuItemCompact]} 
-                  onPress={() => {
-                    setSelectedMember(null);
-                    handleRemoveMember(selectedMember.id, selectedMember.name);
-                  }}
-                >
-                  <Ionicons name="person-remove-outline" size={compact ? 14 : 16} color="#EF4444" />
-                  <Text style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: '#EF4444' }]}>
-                    Remove
-                  </Text>
-                </Pressable>
+                <>
+                  <View style={[styles.actionMenuDivider, { backgroundColor: colors.border }]} />
+                  <Pressable 
+                    style={({ pressed }) => [
+                      styles.actionMenuItem,
+                      compact && styles.actionMenuItemCompact,
+                      pressed && { backgroundColor: colors.muted },
+                    ]} 
+                    onPress={() => {
+                      setSelectedMember(null);
+                      handleRemoveMember(selectedMember.id, selectedMember.name);
+                    }}
+                  >
+                    <Ionicons name="person-remove-outline" size={compact ? 14 : 15} color="#EF4444" />
+                    <Text style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: '#EF4444' }]}>
+                      Remove
+                    </Text>
+                  </Pressable>
+                </>
               )}
               {isAdmin && !isCurrentMember(selectedMember) && selectedMember.role !== 'admin' && (
-                <Pressable
-                  style={[styles.actionMenuItem, compact && styles.actionMenuItemCompact]}
-                  onPress={() => {
-                    setSelectedMember(null);
-                    handleBlockMember(selectedMember);
-                  }}
-                >
-                  <Ionicons name="ban-outline" size={compact ? 14 : 16} color="#EF4444" />
-                  <Text style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: '#EF4444' }]}>
-                    Block and Remove
-                  </Text>
-                </Pressable>
+                <>
+                  <View style={[styles.actionMenuDivider, { backgroundColor: colors.border }]} />
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.actionMenuItem,
+                      compact && styles.actionMenuItemCompact,
+                      pressed && { backgroundColor: colors.muted },
+                    ]}
+                    onPress={() => {
+                      setSelectedMember(null);
+                      handleBlockMember(selectedMember);
+                    }}
+                  >
+                    <Ionicons name="ban-outline" size={compact ? 14 : 15} color="#EF4444" />
+                    <Text style={[styles.actionMenuText, compact && styles.actionMenuTextCompact, { color: '#EF4444' }]}>
+                      Block and Remove
+                    </Text>
+                  </Pressable>
+                </>
               )}
             </Pressable>
           </Pressable>
@@ -548,34 +866,37 @@ const styles = StyleSheet.create({
   },
   menuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.2)', // Add a very subtle dimming if preferred, or transparent
+    backgroundColor: 'transparent',
   },
   actionMenu: {
-    width: 160,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 8,
+    minWidth: 168,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
     elevation: 10,
+    overflow: 'hidden',
   },
   actionMenuTitle: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 12,
-    letterSpacing: 0.5,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 11.5,
+    letterSpacing: 0.3,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   actionMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginHorizontal: 4,
-    borderRadius: 8,
+    paddingHorizontal: 14,
     gap: 10,
+  },
+  actionMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   actionMenuText: {
     flex: 1,

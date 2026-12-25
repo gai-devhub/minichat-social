@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } from '@/context/chat-context';
 import { BackButton } from '@/components/BackButton';
-import { isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/ChatDoodleBackground';
+import { ChatDoodleBackground, DOODLE_PRESET_ACCENT, isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/ChatDoodleBackground';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
@@ -22,9 +22,9 @@ import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
 import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
-import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment } from '@/components/chat/ChatMediaAttachments';
+import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment, VoicePreviewField } from '@/components/chat/ChatMediaAttachments';
 import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
-import { LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
+import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
 import { ViewOnceBubble } from '@/components/chat/ViewOnceBubble';
 import { MessageTick } from '@/components/chat/MessageTick';
 import { encodeEphemeralText, parseEphemeralText, type EphemeralViewLimit } from '@/utils/chatEnhancements';
@@ -1004,9 +1004,33 @@ function Bubble({
               resolvedUri ? (
                 <VoiceMessageAttachment
                   uri={resolvedUri}
-                  autoDownload={autoDownloadMedia && mediaLoadingPolicy.voice}
                   accentColor={activeColor}
                   audioWaveform={message.audioWaveform}
+                  audioDuration={message.audioDuration}
+                  onColoredBubble={isLightTextMediaBubble}
+                  timestampSlot={
+                    !message.text ? (
+                      <>
+                        <Text
+                          style={[
+                            styles.bubbleTimeClean,
+                            { color: isLightTextMediaBubble ? 'rgba(255,255,255,0.85)' : colors.mutedForeground },
+                          ]}
+                        >
+                          {mediaTimeLabel}
+                        </Text>
+                        {mine && (
+                          <MessageTick
+                            status={message.status}
+                            tickStyle={chatTickStyle}
+                            accentColor={isLightTextMediaBubble ? '#FFFFFF' : activeColor}
+                            mutedColor={isLightTextMediaBubble ? 'rgba(255,255,255,0.85)' : colors.mutedForeground}
+                            size={13}
+                          />
+                        )}
+                      </>
+                    ) : undefined
+                  }
                 />
               ) : (
                 <View style={[styles.docBubbleCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -1071,7 +1095,7 @@ function Bubble({
                 </Text>
               </View>
             )}
-            {Boolean(message.text || isDoc || isContact || isAudio) && (
+            {Boolean(message.text || isDoc || isContact || (isAudio && !resolvedUri)) && (
               <View
                 style={[
                   styles.bubbleMetaClean,
@@ -1153,7 +1177,7 @@ function Bubble({
     const isLightTextBubble =
       mine && (chatBubbleStyle === 'bubble' || chatBubbleStyle === 'gradient' || chatBubbleStyle === 'leaf' || chatBubbleStyle === 'neo');
     const firstUrl = !message.isDeleted && !parsedEph.maxViews ? extractFirstUrl(parsedEph.cleanText) : null;
-    const effectiveFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(13, chatFontSize - 1) : chatFontSize;
+    const effectiveFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(11, chatFontSize - 1) : chatFontSize;
     const headerNode = (
       <>
         {conversationIsTeam && (mine || Boolean(message.senderUsername)) && (
@@ -1237,8 +1261,16 @@ function Bubble({
           tickStyle={chatTickStyle}
           status={message.status}
           isDeleted={message.isDeleted}
-          headerSlot={headerNode}
-          footerSlot={firstUrl ? <LinkPreviewCard url={firstUrl} mine={mine} /> : undefined}
+          headerSlot={
+            headerNode || firstUrl ? (
+              <>
+                {headerNode}
+                {firstUrl ? (
+                  <LinkPreviewCard url={firstUrl} mine={mine} onColoredBubble={isLightTextBubble} />
+                ) : null}
+              </>
+            ) : undefined
+          }
           maxWidth={compactActionLayout ? '100%' : '84%'}
         />
       </View>
@@ -1287,12 +1319,26 @@ function Bubble({
               );
             }
             const firstUrl = !message.isDeleted ? extractFirstUrl(parsedEph.cleanText) : null;
+            const lineFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(11, chatFontSize - 1) : chatFontSize;
             return (
               <>
-                <Text {...({ preserveFont: true } as any)} style={[styles.bubbleTextClean, (colors.compactBubbles || colors.compactUi) && { fontSize: 14, lineHeight: 19 }, message.isDeleted && styles.deletedMessageText, { color: colors.foreground, textAlign: mine ? 'right' : 'left', fontFamily: colors.chatFontFamily }]}>
-                  {parsedEph.cleanText}
-                </Text>
-                {firstUrl && <LinkPreviewCard url={firstUrl} mine={mine} />}
+                {firstUrl && <LinkPreviewCard url={firstUrl} mine={mine} onColoredBubble={false} />}
+                <LinkifiedMessageText
+                  text={parsedEph.cleanText}
+                  isDeleted={message.isDeleted}
+                  linkColor={activeColor}
+                  style={[
+                    styles.bubbleTextClean,
+                    message.isDeleted && styles.deletedMessageText,
+                    {
+                      fontSize: lineFontSize,
+                      lineHeight: Math.round(lineFontSize * 1.4),
+                      color: colors.foreground,
+                      textAlign: mine ? 'right' : 'left',
+                      fontFamily: colors.chatFontFamily,
+                    },
+                  ]}
+                />
               </>
             );
           })()}
@@ -1749,18 +1795,23 @@ export default function ChatThreadScreen() {
       setNetworkState({});
       return () => { active = false; };
     }
-    void import('expo-network').then(async (network) => {
-      const initialState = await network.getNetworkStateAsync();
-      if (active) setNetworkState(initialState);
-      subscription = network.addNetworkStateListener((state) => {
+    try {
+      // Static require avoids Metro async-chunk stale module ID errors on Fast Refresh.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const network = require('expo-network');
+      void Promise.resolve(network.getNetworkStateAsync?.())
+        .then((initialState: any) => {
+          if (active && initialState) setNetworkState(initialState);
+        })
+        .catch(() => {
+          if (active) setNetworkState({});
+        });
+      subscription = network.addNetworkStateListener?.((state: any) => {
         if (active) setNetworkState(state);
       });
-    }).catch(() => {
-      // Existing development builds may not contain ExpoNetwork yet. Unknown
-      // connectivity still allows cellular-enabled downloads; Wi-Fi-only rules
-      // remain paused until a rebuilt app can report the connection type.
+    } catch {
       if (active) setNetworkState({});
-    });
+    }
     return () => {
       active = false;
       subscription?.remove();
@@ -1775,6 +1826,7 @@ export default function ChatThreadScreen() {
     getConversation,
     sendMessage,
     markRead,
+    setActiveConversationId,
     updateConversationSettings,
     updateTeamPolicies,
     editMessage: saveMessageEdit,
@@ -1835,11 +1887,16 @@ export default function ChatThreadScreen() {
       })()
     : '';
 
-  useEffect(() => {
-    if (id) {
-      markRead(id);
-    }
-  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return undefined;
+      setActiveConversationId(id);
+      void markRead(id);
+      return () => {
+        setActiveConversationId(null);
+      };
+    }, [id, setActiveConversationId]),
+  );
 
   const [replyingTo, setReplyingTo] = useState<ReplyTarget | null>(null);
   const [messageActionTarget, setMessageActionTarget] = useState<Message | null>(null);
@@ -1884,6 +1941,11 @@ export default function ChatThreadScreen() {
   const [agendaModalVisible, setAgendaModalVisible] = useState(false);
   const [emojiModalVisible, setEmojiModalVisible] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [pendingVoiceNote, setPendingVoiceNote] = useState<{
+    uri: string;
+    waveform: number[];
+    duration: number;
+  } | null>(null);
   const voiceRecorderRef = useRef<any>(null);
   const voiceWaveformRef = useRef<number[]>([]);
   useEffect(() => () => {
@@ -2797,15 +2859,18 @@ export default function ChatThreadScreen() {
       const recorder = voiceRecorderRef.current;
       try {
         const durationMillis = recorder?.getStatus?.()?.durationMillis ?? (recorder?.currentTime ? recorder.currentTime * 1000 : 0);
-        const audioDuration = Math.max(1, Math.ceil(durationMillis / 1000));
+        const audioDuration = Math.max(1, Math.round(durationMillis / 1000));
         await recorder?.stop();
         const uri = recorder?.uri;
         voiceRecorderRef.current = null;
         setIsRecordingVoice(false);
         await ExpoAudio?.setAudioModeAsync?.({ allowsRecording: false, playsInSilentMode: true });
         if (uri) {
-          await sendMessage(conversation.id, '', uri, 'audio', replyingTo || undefined, [...voiceWaveformRef.current], audioDuration);
-          setReplyingTo(null);
+          setPendingVoiceNote({
+            uri,
+            waveform: [...voiceWaveformRef.current],
+            duration: audioDuration,
+          });
         }
         voiceWaveformRef.current = [];
       } catch (error) {
@@ -2857,8 +2922,29 @@ export default function ChatThreadScreen() {
   const firstMsgDate = conversation.messages.length > 0 ? conversation.messages[0]?.createdAt : undefined;
   const chatStartDateFormatted = formatChatStartDate(firstMsgDate);
 
+  const handleSendPendingVoice = async () => {
+    if (!conversation || !pendingVoiceNote) return;
+    const note = pendingVoiceNote;
+    setPendingVoiceNote(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      await sendMessage(
+        conversation.id,
+        '',
+        note.uri,
+        'audio',
+        replyingTo || undefined,
+        note.waveform,
+        note.duration,
+      );
+      setReplyingTo(null);
+    } catch (error) {
+      console.warn('Could not send voice message:', error);
+    }
+  };
+
   const hasAvatar = Boolean(conversation.avatarUrl) && !imgError;
-  const canSend = Boolean(draft.trim() || selectedMedia);
+  const canSend = Boolean(draft.trim() || selectedMedia || pendingVoiceNote);
 
   const canvasBackground = colors.canvas;
   const composerBottomPadding = emojiModalVisible
@@ -2898,6 +2984,22 @@ export default function ChatThreadScreen() {
             hideComposer && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
           ]}
         >
+          {!isImageBg && rawChatBg !== 'none' && (
+            <ChatDoodleBackground
+              transparent
+              opacity={
+                rawChatBg === DOODLE_PRESET_ACCENT
+                  ? colors.scheme === 'dark'
+                    ? 0.11
+                    : 0.09
+                  : colors.scheme === 'dark'
+                    ? 0.095
+                    : 0.08
+              }
+              variant={rawChatBg === DOODLE_PRESET_ACCENT ? 'accent' : 'default'}
+              tintColor={presetTint?.glyph}
+            />
+          )}
           {isImageBg && (
             <>
               <Image
@@ -2967,7 +3069,11 @@ export default function ChatThreadScreen() {
                     <Ionicons name="megaphone" size={18} color={colors.primary} />
                   </View>
                 ) : (
-                  <Avatar conversation={conversation} size={36} />
+                  <Avatar
+                    conversation={conversation}
+                    size={36}
+                    showStatusDot={conversation.conversationType !== 'saved'}
+                  />
                 )}
               </View>
               <View style={styles.headerTitles}>
@@ -2986,9 +3092,11 @@ export default function ChatThreadScreen() {
                   >
                     {isChannel
                       ? channelSubtitle
-                      : conversation.isTeam
-                        ? teamMembersSubtitle
-                        : conversation.profileRole || ''}
+                      : conversation.conversationType === 'saved'
+                        ? (user?.username ? `@${user.username.replace(/^@/, '')}` : conversation.username || '')
+                        : conversation.isTeam
+                          ? teamMembersSubtitle
+                          : conversation.profileRole || ''}
                   </Text>
                 )}
               </View>
@@ -3052,7 +3160,7 @@ export default function ChatThreadScreen() {
                 </>
               ) : (
                 <>
-              {!isChannel && (
+              {!isChannel && conversation?.conversationType !== 'saved' && (
                 <>
               <Pressable
                 testID="audio-call-button"
@@ -3231,7 +3339,18 @@ export default function ChatThreadScreen() {
             ListFooterComponent={
               chatFeedItems.length > 0 ? (
                 <View style={styles.chatStartContainer}>
-                  <View style={[styles.chatStartAvatarCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View
+                    style={[
+                      styles.chatStartAvatarCard,
+                      {
+                        backgroundColor:
+                          colors.scheme === 'dark'
+                            ? 'rgba(28,33,40,0.76)'
+                            : 'rgba(255,255,255,0.68)',
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
                     <View style={{ marginBottom: 4 }}>
                       <Avatar conversation={conversation} size={60} showStatusDot={false} />
                     </View>
@@ -3275,9 +3394,11 @@ export default function ChatThreadScreen() {
                 <Text style={[styles.emptyThreadTitle, { color: colors.foreground, marginTop: isOfficialMiniChatChannel ? 10 : 0 }]}>
                   {isOfficialMiniChatChannel
                     ? 'MiniChat Updates'
-                    : isChannel
-                      ? conversation.name
-                      : `Say hello to ${conversation.name.split(' ')[0]}`}
+                    : conversation.conversationType === 'saved'
+                      ? 'Me'
+                      : isChannel
+                        ? conversation.name
+                        : `Say hello to ${conversation.name.split(' ')[0]}`}
                 </Text>
                 <Text style={[styles.emptyThreadCopy, { color: colors.mutedForeground }]}>
                   {isOfficialMiniChatChannel
@@ -3489,6 +3610,11 @@ export default function ChatThreadScreen() {
                   setInputHeight(44);
                   return;
                 }
+                if (pendingVoiceNote) {
+                  Haptics.selectionAsync();
+                  setPendingVoiceNote(null);
+                  return;
+                }
                 if (!canSendTeamMessages || !canShareTeamMedia) return;
                 if (emojiModalVisible) setEmojiModalVisible(false);
                 setMediaSheetVisible(true);
@@ -3505,10 +3631,10 @@ export default function ChatThreadScreen() {
               hitSlop={6}
             >
               <Ionicons
-                name={editingMessage ? 'close-outline' : 'attach-outline'}
+                name={pendingVoiceNote ? 'trash-outline' : editingMessage ? 'close-outline' : 'attach-outline'}
                 size={20}
-                color={selectedMedia ? '#FFFFFF' : colors.foreground}
-                style={!editingMessage ? { transform: [{ rotate: '40deg' }] } : undefined}
+                color={pendingVoiceNote ? '#E5484D' : selectedMedia ? '#FFFFFF' : colors.foreground}
+                style={!editingMessage && !pendingVoiceNote ? { transform: [{ rotate: '40deg' }] } : undefined}
               />
             </Pressable>
 
@@ -3525,6 +3651,13 @@ export default function ChatThreadScreen() {
             >
               {isRecordingVoice ? (
                 <LiveRecordingField recorder={voiceRecorderRef.current} samplesRef={voiceWaveformRef} />
+              ) : pendingVoiceNote ? (
+                <VoicePreviewField
+                  uri={pendingVoiceNote.uri}
+                  waveform={pendingVoiceNote.waveform}
+                  duration={pendingVoiceNote.duration}
+                  accentColor={activeAccent}
+                />
               ) : <TextInput
                 ref={inputRef}
                 testID="message-input"
@@ -3601,7 +3734,7 @@ export default function ChatThreadScreen() {
                 }}
               />}
 
-              {!isRecordingVoice && <Pressable
+              {!isRecordingVoice && !pendingVoiceNote && <Pressable
                 accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
                 accessibilityRole="button"
                 onPress={() => {
@@ -3637,8 +3770,14 @@ export default function ChatThreadScreen() {
             {/* Show one primary action: send drafted content or record a voice message. */}
             {canSend ? <Pressable
               testID="send-button"
-              accessibilityLabel={editingMessage ? 'Save edited message' : 'Send message'}
-              onPress={handleSend}
+              accessibilityLabel={
+                pendingVoiceNote
+                  ? 'Send voice message'
+                  : editingMessage
+                    ? 'Save edited message'
+                    : 'Send message'
+              }
+              onPress={pendingVoiceNote ? () => void handleSendPendingVoice() : handleSend}
               disabled={!canSendTeamMessages || (Boolean(selectedMedia) && !canShareTeamMedia)}
               style={({ pressed }) => [
                 styles.sendRoundBtn,
@@ -3929,7 +4068,7 @@ export default function ChatThreadScreen() {
                 styles.popoverCard,
                 {
                   top: topInset + 46,
-                  backgroundColor: colors.background,
+                  backgroundColor: colors.card,
                   borderColor: colors.border,
                 },
               ]}
@@ -3938,6 +4077,24 @@ export default function ChatThreadScreen() {
               {/* Menu options */}
               {isChannel ? (
                 <>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setMenuVisible(false);
+                      setProfileModalVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.popoverItem,
+                      { backgroundColor: pressed ? colors.muted : 'transparent' },
+                    ]}
+                  >
+                    <Ionicons name="information-circle-outline" size={15} color={colors.foreground} />
+                    <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
+                      Channel Info
+                    </Text>
+                  </Pressable>
+                  <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />
+
                   <Pressable
                     onPress={() => {
                       Haptics.selectionAsync();
@@ -3963,11 +4120,12 @@ export default function ChatThreadScreen() {
                       { backgroundColor: pressed ? colors.muted : 'transparent' },
                     ]}
                   >
-                    <Ionicons name="exit-outline" size={16} color={colors.foreground} />
+                    <Ionicons name="exit-outline" size={15} color={colors.foreground} />
                     <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
                       Leave Channel
                     </Text>
                   </Pressable>
+                  <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />
 
                   <Pressable
                     onPress={() => {
@@ -4014,11 +4172,12 @@ export default function ChatThreadScreen() {
                       { backgroundColor: pressed ? colors.muted : 'transparent' },
                     ]}
                   >
-                    <Ionicons name="person-outline" size={16} color={colors.foreground} />
+                    <Ionicons name="person-outline" size={15} color={colors.foreground} />
                     <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
                       View Profile
                     </Text>
                   </Pressable>
+                  <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />
 
                   <Pressable
                     onPress={() => {
@@ -4031,11 +4190,12 @@ export default function ChatThreadScreen() {
                       { backgroundColor: pressed ? colors.muted : 'transparent' },
                     ]}
                   >
-                    <Ionicons name="images-outline" size={16} color={colors.foreground} />
+                    <Ionicons name="images-outline" size={15} color={colors.foreground} />
                     <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
                       Shared Media
                     </Text>
                   </Pressable>
+                  <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />
 
                   {/* Settings Menu Option */}
                   <Pressable
@@ -4049,7 +4209,7 @@ export default function ChatThreadScreen() {
                       { backgroundColor: pressed ? colors.muted : 'transparent' },
                     ]}
                   >
-                    <Ionicons name="settings-outline" size={16} color={colors.foreground} />
+                    <Ionicons name="settings-outline" size={15} color={colors.foreground} />
                     <Text style={[styles.popoverItemText, { color: colors.foreground }]}>
                       Chat Settings
                     </Text>

@@ -628,20 +628,25 @@ export const styles = StyleSheet.create({
   // Popover Dropdown Styles
   popoverBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    backgroundColor: 'transparent',
   },
   popoverCard: {
     position: 'absolute',
     right: 14,
-    width: 190,
-    borderRadius: 16,
+    minWidth: 168,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 6,
+    paddingVertical: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.14,
     shadowRadius: 16,
-    elevation: 12,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  popoverDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   popoverHeaderRow: {
     flexDirection: 'row',
@@ -662,16 +667,14 @@ export const styles = StyleSheet.create({
   popoverItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginHorizontal: 4,
-    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     gap: 10,
   },
   popoverItemText: {
     flex: 1,
     fontFamily: 'Inter_500Medium',
-    fontSize: 13,
+    fontSize: 13.5,
   },
   miniMuteBadge: {
     paddingHorizontal: 6,
@@ -681,10 +684,6 @@ export const styles = StyleSheet.create({
   miniMuteText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 10,
-  },
-  popoverDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 4,
   },
   missing: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
   missingTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 20 },

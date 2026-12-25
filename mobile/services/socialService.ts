@@ -118,7 +118,13 @@ export function createGroup(payload: {
   name: string;
   description?: string;
   handle?: string;
+  avatar_url?: string;
+  cover_url?: string;
+  avatar_tone?: string;
   is_public?: boolean;
+  members_can_message?: boolean;
+  media_sharing?: boolean;
+  require_admin_approval?: boolean;
   participant_ids?: string[];
 }): Promise<{ id: string; name: string; invite_code?: string | null }> {
   return request('/chats/groups', { method: 'POST', body: JSON.stringify(payload) });
@@ -128,7 +134,11 @@ export function createChannel(payload: {
   name: string;
   description?: string;
   handle?: string;
+  avatar_url?: string;
+  cover_url?: string;
+  avatar_tone?: string;
   is_public?: boolean;
+  media_sharing?: boolean;
   allow_comments?: boolean;
   participant_ids?: string[];
 }): Promise<{ id: string; name: string; invite_code?: string | null }> {
@@ -143,8 +153,18 @@ export function discoverCommunities(query = '', type?: 'group' | 'channel'): Pro
   return request(`/chats/discover${qs ? `?${qs}` : ''}`);
 }
 
+export function generateCommunityInviteLink(
+  conversationId: string,
+): Promise<{ invite_code: string; invite_url: string }> {
+  return request(`/chats/${conversationId}/invite-link`, { method: 'POST' });
+}
+
 export function joinByInviteCode(code: string): Promise<{ id: string; name: string }> {
-  return request(`/chats/join/${encodeURIComponent(code.trim())}`, { method: 'POST' });
+  let clean = code.trim();
+  if (clean.includes('/join/')) {
+    clean = clean.split('/join/').pop()?.split('?')[0]?.replace(/\/+$/, '') || clean;
+  }
+  return request(`/chats/join/${encodeURIComponent(clean)}`, { method: 'POST' });
 }
 
 export function subscribeCommunity(conversationId: string): Promise<{ id: string; name: string }> {

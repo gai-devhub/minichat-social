@@ -15,6 +15,7 @@ import {
   subscribeCommunity,
 } from '../../services/chats';
 import { discoverPeople } from '../../services/contacts';
+import { resolveMediaUrl, uploadFile } from '../../services/upload';
 import type { DiscoverCommunity, PublicProfile } from '../../lib/types';
 
 interface CommunitiesDrawerProps {
@@ -33,6 +34,9 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
   const [communities, setCommunities] = useState<DiscoverCommunity[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   // Create Group / Channel form
   const [name, setName] = useState('');
@@ -97,6 +101,20 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
     }
   };
 
+  const handleUploadCommunityImage = async (file: File | undefined, kind: 'avatar' | 'cover') => {
+    if (!file) return;
+    setUploadingMedia(true);
+    try {
+      const res = await uploadFile(file, 'avatars');
+      if (kind === 'avatar') setAvatarUrl(res.url);
+      else setCoverUrl(res.url);
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -108,6 +126,8 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
               name: name.trim(),
               handle: handle.trim() || undefined,
               description: description.trim() || undefined,
+              avatar_url: avatarUrl || undefined,
+              cover_url: coverUrl || undefined,
               is_public: isPublic,
               allow_comments: allowComments,
               participant_ids: selectedIds,
@@ -116,6 +136,8 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
               name: name.trim(),
               handle: handle.trim() || undefined,
               description: description.trim() || undefined,
+              avatar_url: avatarUrl || undefined,
+              cover_url: coverUrl || undefined,
               is_public: isPublic,
               participant_ids: selectedIds,
             });
@@ -124,6 +146,8 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
       setName('');
       setHandle('');
       setDescription('');
+      setAvatarUrl('');
+      setCoverUrl('');
       setSelectedIds([]);
       onClose();
       navigate(`/messages/${conv.id}`);
@@ -258,6 +282,41 @@ export function CommunitiesDrawer({ open, onClose }: CommunitiesDrawerProps) {
 
           {(tab === 'group' || tab === 'channel') && (
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div
+                style={{
+                  position: 'relative',
+                  height: 112,
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  background: coverUrl
+                    ? `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.44)), url("${resolveMediaUrl(coverUrl)}") center/cover`
+                    : 'linear-gradient(135deg, rgba(240,90,71,0.18), rgba(59,130,246,0.14))',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'space-between',
+                  padding: 10,
+                }}
+              >
+                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                  <span>{uploadingMedia ? 'Uploading…' : avatarUrl ? 'Change photo' : 'Add photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => void handleUploadCommunityImage(e.target.files?.[0], 'avatar')}
+                  />
+                </label>
+                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                  <span>{coverUrl ? 'Edit cover' : 'Add cover'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => void handleUploadCommunityImage(e.target.files?.[0], 'cover')}
+                  />
+                </label>
+              </div>
+
               <label className="field">
                 <span className="field__label">{tab === 'channel' ? 'Channel name' : 'Group name'}</span>
                 <input

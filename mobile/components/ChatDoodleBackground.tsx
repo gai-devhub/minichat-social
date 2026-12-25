@@ -290,6 +290,7 @@ export function GlobalDoodleBackground() {
   const sub = segments[1];
   if (
     root === 'reels' ||
+    root === 'chat' ||
     (root === 'settings' && (sub === 'chat-style' || sub === 'app-icon'))
   ) {
     return null;

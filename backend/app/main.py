@@ -135,6 +135,7 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS invite_code VARCHAR(64);"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS description TEXT;"))
+            conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS cover_url VARCHAR(512);"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS allow_comments BOOLEAN NOT NULL DEFAULT TRUE;"))
             conn.execute(text("ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;"))
             conn.execute(text("ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;"))

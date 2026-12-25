@@ -417,16 +417,14 @@ export default function ContactsScreen() {
       ]}
       onPress={() => void openSaved()}
     >
-      <View
-        style={[
-          styles.savedIcon,
-          compact && { width: 36, height: 36, borderRadius: 18 },
-          { backgroundColor: colors.primary + '22' },
-        ]}
-      >
-        <Ionicons name="bookmark" size={compact ? 17 : 20} color={colors.primary} />
-      </View>
-      <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+      <UserAvatar
+        url={user?.avatarUrl}
+        name={user?.fullName || 'Me'}
+        size={compact ? 36 : 42}
+        shape="squircle"
+        showStatusDot={false}
+      />
+      <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomWidth: 0 }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]}>
             Me (Saved Messages)
@@ -615,8 +613,7 @@ export default function ContactsScreen() {
                     name={p.name}
                     url={p.matchedUser?.avatar_url || p.imageUri}
                     size={compact ? 36 : 44}
-                    showStatusDot={isOnMiniChat}
-                    isOnline={Boolean(p.matchedUser?.is_online)}
+                    showStatusDot={false}
                   />
                   <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
                     <View style={{ flex: 1, marginRight: 8 }}>
@@ -646,7 +643,7 @@ export default function ContactsScreen() {
                 ]}
                 onPress={() => void openChat(item.user)}
               >
-                <UserAvatar name={item.nickname || item.user.full_name} url={item.user.avatar_url} size={compact ? 36 : 44} />
+                <UserAvatar name={item.nickname || item.user.full_name} url={item.user.avatar_url} size={compact ? 36 : 44} showStatusDot={false} />
                 <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
@@ -697,7 +694,7 @@ export default function ContactsScreen() {
               ]}
               onPress={() => void openChat(item)}
             >
-              <UserAvatar name={item.full_name} url={item.avatar_url} size={compact ? 36 : 44} />
+              <UserAvatar name={item.full_name} url={item.avatar_url} size={compact ? 36 : 44} showStatusDot={false} />
               <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>

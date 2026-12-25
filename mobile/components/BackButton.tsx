@@ -53,6 +53,9 @@ export function BackButton({
     }
   };
 
+  const softSurface =
+    colors.scheme === 'dark' ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.62)';
+
   return (
     <Pressable
       testID={testID}
@@ -64,7 +67,7 @@ export function BackButton({
           width: effectiveSize,
           height: effectiveSize,
           borderRadius: effectiveRadius,
-          backgroundColor: backgroundColor ?? colors.card,
+          backgroundColor: backgroundColor ?? softSurface,
           opacity: pressed ? 0.7 : 1,
         },
         style,

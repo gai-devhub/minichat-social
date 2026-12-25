@@ -3,7 +3,6 @@ export * from './CreateGroupModal';
 export * from './EmojiKeyboardDrawer';
 export * from './MediaPreviewModal';
 export * from './MediaViewerModal';
-export * from './NewThreadModal';
 export * from './SharedMediaModal';
 export * from './GroupProfileModal';
 export * from './UserProfileModal';

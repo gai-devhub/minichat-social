@@ -156,7 +156,7 @@ export function ContactsDrawer({ open, onClose }: ContactsDrawerProps) {
             <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Bookmark size={18} style={{ color: 'var(--primary)' }} />
               <span className="list__body">
-                <span className="list__title">Saved Messages</span>
+                <span className="list__title">Me</span>
                 <span className="list__meta">Private cloud notes &amp; forwarded messages</span>
               </span>
             </span>

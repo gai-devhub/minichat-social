@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, Loader2, Plus, Trash2, Users } from 'lucide-react';
+import { Calendar, Check, Copy, Loader2, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
 import { useToast } from '../common/Toast';
 import { useAuth } from '../../lib/context';
 import type { Conversation, DirectoryEmployee } from '../../lib/types';
-import { addTeamMember, removeTeamMember } from '../../services/chats';
+import {
+  addTeamMember,
+  generateCommunityInviteLink,
+  removeTeamMember,
+  updateTeamPolicies,
+} from '../../services/chats';
 import { discoverPeople as fetchDirectory } from '../../services/contacts';
+import { resolveMediaUrl } from '../../services/upload';
 
 export function GroupProfileModal({
   open,
@@ -24,6 +30,13 @@ export function GroupProfileModal({
   const [addingOpen, setAddingOpen] = useState(false);
   const [directory, setDirectory] = useState<DirectoryEmployee[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState<string | null | undefined>(conversation?.invite_code);
+  const [generatingLink, setGeneratingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    setInviteCode(conversation?.invite_code);
+  }, [conversation?.invite_code, conversation?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +94,53 @@ export function GroupProfileModal({
     }
   };
 
+  const isChannel = conversation.conversation_type === 'channel';
+  const kindLabel = isChannel ? 'Channel' : 'Group';
+  const inviteUrl = inviteCode ? `https://minichat.social/join/${inviteCode}` : '';
+  const coverSrc = conversation.cover_url ? resolveMediaUrl(conversation.cover_url) : '';
+
+  const handleGenerateLink = async () => {
+    setGeneratingLink(true);
+    try {
+      const res = await generateCommunityInviteLink(conversation.id);
+      setInviteCode(res.invite_code);
+      await onRefresh?.();
+      notify('Invite link updated');
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not generate invite link');
+    } finally {
+      setGeneratingLink(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      notifyError('Could not copy link');
+    }
+  };
+
+  const handleTogglePolicy = async (
+    key: 'membersCanMessage' | 'mediaSharing' | 'requireAdminApproval',
+    val: boolean,
+  ) => {
+    if (!isCurrentUserAdmin) return;
+    try {
+      await updateTeamPolicies(conversation.id, {
+        membersCanMessage: key === 'membersCanMessage' ? val : (conversation.members_can_message ?? !isChannel),
+        mediaSharing: key === 'mediaSharing' ? val : (conversation.media_sharing ?? true),
+        requireAdminApproval: key === 'requireAdminApproval' ? val : Boolean(conversation.require_admin_approval),
+      });
+      await onRefresh?.();
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not update permissions');
+    }
+  };
+
   const existingIds = new Set(members.map((m) => m.user_id));
   const addable = directory.filter((p) => !existingIds.has(p.id));
 
@@ -89,21 +149,33 @@ export function GroupProfileModal({
       className="profile-drawer-backdrop notifications-drawer-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Team info"
+      aria-label={`${kindLabel} info`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <aside className="profile-drawer">
         <div className="profile-drawer__body">
-          <div className="profile-modal__hero">
+          <div
+            className="profile-modal__hero"
+            style={
+              coverSrc
+                ? {
+                    backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.58) 100%), url("${coverSrc}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    color: '#FFFFFF',
+                  }
+                : undefined
+            }
+          >
             <div className="profile-modal__hero-inner">
               <Avatar name={conversation.name} src={conversation.avatar_url} size="xl" />
               <div className="profile-modal__hero-text">
                 <h3>{conversation.name}</h3>
                 <span className="profile-modal__role">
                   <Users size={13} style={{ marginRight: 4, verticalAlign: '-2px' }} />
-                  {members.length} member{members.length === 1 ? '' : 's'}
+                  {members.length} {isChannel ? (members.length === 1 ? 'subscriber' : 'subscribers') : (members.length === 1 ? 'member' : 'members')}
                 </span>
                 <span className="profile-modal__role">
                   <Calendar size={13} style={{ marginRight: 4, verticalAlign: '-2px' }} />
@@ -116,8 +188,79 @@ export function GroupProfileModal({
           <section className="profile-drawer__block">
             <h4>About</h4>
             <p className="profile-modal__about">
-              {conversation.team_about || 'No team description provided.'}
+              {conversation.team_about || conversation.description || `No ${kindLabel.toLowerCase()} description provided.`}
             </p>
+          </section>
+
+          <section className="profile-drawer__block">
+            <div className="profile-modal__section-head">
+              <h4>Invite Link</h4>
+              {isCurrentUserAdmin && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={generatingLink}
+                  onClick={() => void handleGenerateLink()}
+                >
+                  <RefreshCw size={13} className={generatingLink ? 'btn-spin' : undefined} />
+                  <span>{inviteUrl ? 'Regenerate' : 'Generate'}</span>
+                </button>
+              )}
+            </div>
+            {inviteUrl ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 13, color: 'var(--primary)', wordBreak: 'break-all' }}>{inviteUrl}</div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleCopyLink()}>
+                    {copiedLink ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="profile-modal__about">
+                {isCurrentUserAdmin
+                  ? `Click Generate to create a working invite link for this ${kindLabel.toLowerCase()}.`
+                  : 'No invite link has been generated yet.'}
+              </p>
+            )}
+          </section>
+
+          <section className="profile-drawer__block">
+            <h4>Permissions</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {!isChannel && (
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span>Members can send messages</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isCurrentUserAdmin}
+                    checked={conversation.members_can_message !== false}
+                    onChange={(e) => void handleTogglePolicy('membersCanMessage', e.target.checked)}
+                  />
+                </label>
+              )}
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                <span>Allow media &amp; file sharing</span>
+                <input
+                  type="checkbox"
+                  disabled={!isCurrentUserAdmin}
+                  checked={conversation.media_sharing !== false}
+                  onChange={(e) => void handleTogglePolicy('mediaSharing', e.target.checked)}
+                />
+              </label>
+              {!isChannel && (
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span>Require admin approval to join</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isCurrentUserAdmin}
+                    checked={Boolean(conversation.require_admin_approval)}
+                    onChange={(e) => void handleTogglePolicy('requireAdminApproval', e.target.checked)}
+                  />
+                </label>
+              )}
+            </div>
           </section>
 
           <section className="profile-drawer__block">

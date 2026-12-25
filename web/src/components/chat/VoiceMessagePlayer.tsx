@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { ArrowDown, Loader2, Pause, Play } from 'lucide-react';
 
-export function formatAudioTime(seconds: number): string {
-  const safeSeconds = Math.max(0, Math.floor(seconds));
+const downloadedWebAudio = new Map<string, string>();
+
+export function formatAudioTime(seconds: number, round = false): string {
+  const safeSeconds = Math.max(0, round ? Math.round(seconds) : Math.floor(seconds));
   const minutes = Math.floor(safeSeconds / 60);
   const remainingSeconds = safeSeconds % 60;
-  return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`;
+  return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
 }
 
 export function getWaveformBarLevels(samples: number[], barCount: number): number[] {
@@ -42,26 +44,55 @@ export function VoiceMessagePlayer({
   initialDuration?: number | null;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const isLocal = src.startsWith('blob:') || src.startsWith('data:');
+  const [downloadedSrc, setDownloadedSrc] = useState<string | null>(() =>
+    isLocal ? src : (downloadedWebAudio.get(src) ?? null),
+  );
+  const [downloading, setDownloading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(Math.max(0, initialDuration || 0));
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    setDownloadedSrc(isLocal ? src : (downloadedWebAudio.get(src) ?? null));
+    setDownloading(false);
     setPlaying(false);
     setCurrentTime(0);
     setDuration(Math.max(0, initialDuration || 0));
     setError(false);
-  }, [src, initialDuration]);
+  }, [src, initialDuration, isLocal]);
 
   const bars = useMemo(() => {
     const levels = audioWaveform?.length
-      ? getWaveformBarLevels(audioWaveform, 34)
-      : fallbackWaveform(src, 34);
-    return levels.map((level) => 3 + level * 23);
+      ? getWaveformBarLevels(audioWaveform, 32)
+      : fallbackWaveform(src, 32);
+    return levels.map((level) => Math.max(3, Math.round(3 + level * 12)));
   }, [audioWaveform, src]);
 
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setError(false);
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error('Audio download failed');
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      downloadedWebAudio.set(src, objectUrl);
+      setDownloadedSrc(objectUrl);
+    } catch {
+      setError(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const togglePlayback = async () => {
+    if (!downloadedSrc) {
+      await handleDownload();
+      return;
+    }
     const audio = audioRef.current;
     if (!audio) return;
     if (playing) {
@@ -79,42 +110,53 @@ export function VoiceMessagePlayer({
   };
 
   const seekToRatio = (ratio: number) => {
+    if (!downloadedSrc) return;
     const audio = audioRef.current;
     if (!audio || !duration) return;
     audio.currentTime = Math.max(0, Math.min(1, ratio)) * duration;
     setCurrentTime(audio.currentTime);
   };
 
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const progress = duration > 0 && downloadedSrc ? Math.min(1, currentTime / duration) : 0;
 
   return (
     <div className="voice-card">
-      <audio
-        ref={audioRef}
-        src={src}
-        preload="metadata"
-        onLoadedMetadata={(event) => {
-          const nextDuration = event.currentTarget.duration;
-          if (Number.isFinite(nextDuration) && nextDuration > 0) {
-            setDuration(nextDuration);
-          }
-        }}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => {
-          setPlaying(false);
-          setCurrentTime(0);
-        }}
-        onError={() => setError(true)}
-      />
+      {downloadedSrc && (
+        <audio
+          ref={audioRef}
+          src={downloadedSrc}
+          preload="metadata"
+          onLoadedMetadata={(event) => {
+            const nextDuration = event.currentTarget.duration;
+            if (Number.isFinite(nextDuration) && nextDuration > 0) {
+              setDuration(nextDuration);
+            }
+          }}
+          onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => {
+            setPlaying(false);
+            setCurrentTime(0);
+          }}
+          onError={() => setError(true)}
+        />
+      )}
       <button
         type="button"
         className="voice-card__play"
         onClick={() => void togglePlayback()}
-        aria-label={playing ? 'Pause voice message' : 'Play voice message'}
+        aria-label={!downloadedSrc ? 'Download voice message' : playing ? 'Pause voice message' : 'Play voice message'}
       >
-        {playing ? <Pause size={16} /> : <Play size={16} style={{ marginLeft: 2 }} />}
+        {downloading ? (
+          <Loader2 size={16} className="btn-spin" />
+        ) : !downloadedSrc ? (
+          <ArrowDown size={16} />
+        ) : playing ? (
+          <Pause size={16} />
+        ) : (
+          <Play size={16} style={{ marginLeft: 2 }} />
+        )}
       </button>
       <div className="voice-card__body">
         <div

@@ -530,6 +530,10 @@ def update_user_me(
         if hasattr(current_user, field):
             setattr(current_user, field, value)
 
+    if "availability_status" in update_data and update_data["availability_status"] is not None:
+        avail_lower = str(update_data["availability_status"]).strip().lower()
+        current_user.is_online = avail_lower != "appear offline"
+
     setattr(current_user, "updated_at", models.utcnow())
     db.add(current_user)
     try:
@@ -541,6 +545,43 @@ def update_user_me(
             detail="The username or email is already in use.",
         ) from error
     db.refresh(current_user)
+
+    if "availability_status" in update_data:
+        try:
+            from ..ws_manager import schedule_targeted_broadcast
+
+            peer_conv_ids = [
+                row.conversation_id
+                for row in db.query(models.ConversationMember.conversation_id)
+                .filter_by(user_id=current_user.id)
+                .all()
+            ]
+            if peer_conv_ids:
+                peer_ids = [
+                    str(row.user_id)
+                    for row in db.query(models.ConversationMember.user_id)
+                    .filter(
+                        models.ConversationMember.conversation_id.in_(peer_conv_ids),
+                        models.ConversationMember.user_id != current_user.id,
+                    )
+                    .distinct()
+                    .all()
+                ]
+                if peer_ids:
+                    avail = (current_user.availability_status or "Show Active").strip()
+                    schedule_targeted_broadcast(
+                        peer_ids,
+                        {
+                            "type": "presence_update",
+                            "user_id": str(current_user.id),
+                            "username": current_user.username,
+                            "online": avail.lower() != "appear offline",
+                            "availability_status": avail,
+                        },
+                    )
+        except Exception:
+            pass
+
     return _profile_with_activity(current_user, db, include_private_me=True)
 
 # -----------------------------------------------------------------------------

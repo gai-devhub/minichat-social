@@ -261,24 +261,37 @@ export function UserAvatar({
         </View>
       )}
 
-      {/* Online Status Dot Indicator */}
-      {showStatusDot && !blockedStatus && (
-        <View
-          style={[
-            styles.statusDot,
-            {
-              width: Math.max(8, Math.round(size * 0.24)),
-              height: Math.max(8, Math.round(size * 0.24)),
-              borderRadius: Math.max(4, Math.round(size * 0.12)),
-              backgroundColor: onlineStatus ? '#2DD4BF' : colors.mutedForeground,
-              borderColor: colors.background,
-              borderWidth: Math.max(1.5, Math.round(size * 0.04)),
-              bottom: 0,
-              right: 0,
-            },
-          ]}
-        />
-      )}
+      {/* Online / Availability Status Dot Indicator */}
+      {showStatusDot && !blockedStatus && (() => {
+        const avail = (conversation?.availabilityStatus || '').trim().toLowerCase();
+        if (avail === 'appear offline') return null;
+        const dotBg = !onlineStatus
+          ? colors.mutedForeground
+          : avail === 'do not disturb'
+            ? '#EF4444'
+            : avail === 'away'
+              ? '#F59E0B'
+              : avail === 'busy'
+                ? '#F97316'
+                : '#22C55E';
+        return (
+          <View
+            style={[
+              styles.statusDot,
+              {
+                width: Math.max(8, Math.round(size * 0.24)),
+                height: Math.max(8, Math.round(size * 0.24)),
+                borderRadius: Math.max(4, Math.round(size * 0.12)),
+                backgroundColor: dotBg,
+                borderColor: colors.background,
+                borderWidth: Math.max(1.5, Math.round(size * 0.04)),
+                bottom: 0,
+                right: 0,
+              },
+            ]}
+          />
+        );
+      })()}
 
       {/* Blocked Ban Badge */}
       {blockedStatus && (

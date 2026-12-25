@@ -180,6 +180,7 @@ class Conversation(Base):
     username = Column(String(100), nullable=True)
     handle = Column(String(64), unique=True, nullable=True, index=True)
     avatar_url = Column(String(512), nullable=True)
+    cover_url = Column(String(512), nullable=True)
     avatar_tone = Column(String(20), default="coral")
 
     # Social conversation type: direct (1:1), group, channel (broadcast), saved (self-notes)

@@ -287,33 +287,6 @@ export default function StoriesScreen() {
           <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>Stories</Text>
         </View>
         <View style={[styles.headerRight, compact && { gap: 8 }]}>
-          <SegmentedFilter<FeedTab>
-            options={[
-              { label: 'For You', key: 'for_you' },
-              { label: 'Following', key: 'following' },
-              { label: 'Followers', key: 'followers' },
-              { label: 'Reels', key: 'reels' },
-            ]}
-            value={feedTab}
-            align="right"
-            onChange={(next) => {
-              Haptics.selectionAsync();
-              if (next === 'following') {
-                router.push('/following' as any);
-                return;
-              }
-              if (next === 'followers') {
-                router.push('/followers' as any);
-                return;
-              }
-              if (next === 'reels') {
-                router.push('/reels' as any);
-                return;
-              }
-              setFeedTab(next);
-              void loadAll(next);
-            }}
-          />
           <Pressable
             onPress={() => openCreator('media')}
             style={({ pressed }) => [
@@ -554,30 +527,58 @@ export default function StoriesScreen() {
             </ScrollView>
           </View>
 
-            <View style={[styles.tunedSearchRow, compact && { paddingVertical: 5, paddingHorizontal: 12 }]}>
+          <View style={[styles.tunedSearchRow, compact && { paddingVertical: 5, paddingHorizontal: 12 }]}>
             <View style={styles.tunedLeft}>
-              <Ionicons name="sparkles" size={compact ? 11 : 13} color={colors.primary} />
               <Text style={[styles.tunedText, { color: colors.mutedForeground }, compact && { fontSize: 10.5 }]} numberOfLines={1}>
                 {topTopics.length > 0
                   ? topTopics.slice(0, 3).map((t) => `#${t}`).join(' ')
                   : 'For you'}
               </Text>
             </View>
-            <View style={[styles.inlineSearchBar, compact && { height: 26, width: 132, borderRadius: 13 }, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="search-outline" size={compact ? 11 : 13} color={colors.mutedForeground} />
-              <TextInput
-                style={[styles.inlineSearchInput, { color: colors.foreground }, compact && { fontSize: 11 }]}
-                value={storySearch}
-                onChangeText={setStorySearch}
-                placeholder="Search..."
-                placeholderTextColor={colors.mutedForeground}
-                returnKeyType="search"
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.inlineSearchBar, compact && { height: 28, width: 134, borderRadius: 9 }, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Ionicons name="search-outline" size={compact ? 12 : 14} color={colors.mutedForeground} />
+                <TextInput
+                  style={[styles.inlineSearchInput, { color: colors.foreground }, compact && { fontSize: 11.5 }]}
+                  value={storySearch}
+                  onChangeText={setStorySearch}
+                  placeholder="Search..."
+                  placeholderTextColor={colors.mutedForeground}
+                  returnKeyType="search"
+                />
+                {Boolean(storySearch) && (
+                  <Pressable onPress={() => setStorySearch('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={compact ? 12 : 14} color={colors.mutedForeground} />
+                  </Pressable>
+                )}
+              </View>
+              <SegmentedFilter<FeedTab>
+                options={[
+                  { label: 'For You', key: 'for_you' },
+                  { label: 'Following', key: 'following' },
+                  { label: 'Followers', key: 'followers' },
+                  { label: 'Reels', key: 'reels' },
+                ]}
+                value={feedTab}
+                align="right"
+                onChange={(next) => {
+                  Haptics.selectionAsync();
+                  if (next === 'following') {
+                    router.push('/following' as any);
+                    return;
+                  }
+                  if (next === 'followers') {
+                    router.push('/followers' as any);
+                    return;
+                  }
+                  if (next === 'reels') {
+                    router.push('/reels' as any);
+                    return;
+                  }
+                  setFeedTab(next);
+                  void loadAll(next);
+                }}
               />
-              {Boolean(storySearch) && (
-                <Pressable onPress={() => setStorySearch('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={compact ? 11 : 13} color={colors.mutedForeground} />
-                </Pressable>
-              )}
             </View>
           </View>
 
@@ -672,22 +673,15 @@ export default function StoriesScreen() {
             </View>
           ) : (
             <View style={styles.emptyCardWrap}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: `${colors.primary}18` }]}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
                 <Ionicons name="sparkles-outline" size={30} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                Share Your First Moment
+                No Stories Yet
               </Text>
               <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-                Post a photo, video, voice note, or poll — and tag topics like #food or #music to personalize your For You feed.
+                Tap + above to share a photo, video, or voice note
               </Text>
-              <Pressable
-                onPress={() => openCreator('media')}
-                style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
-              >
-                <Ionicons name="add" size={18} color="#FFFFFF" />
-                <Text style={styles.emptyBtnText}>Create Story</Text>
-              </Pressable>
             </View>
           )}
         </ScrollView>
@@ -984,9 +978,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    width: 148,
-    height: 30,
-    borderRadius: 15,
+    width: 152,
+    height: 32,
+    borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 10,
   },
@@ -1080,7 +1074,7 @@ const styles = StyleSheet.create({
   emptyCardWrap: {
     alignItems: 'center',
     paddingHorizontal: 32,
-    paddingTop: 42,
+    paddingTop: 150,
     gap: 10,
   },
   emptyIconCircle: {

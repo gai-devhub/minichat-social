@@ -4,15 +4,24 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { ChatContextValue, TeamPolicies } from '@/context/chat-context';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ChatContextValue, TeamPolicies, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { UserAvatar } from '@/components/UserAvatar';
+import { createGroup } from '@/services/socialService';
 import { uploadMediaFile } from '@/services/uploadService';
+
+const GROUP_TONES = [
+  { id: 'coral', color: '#F05A47' },
+  { id: 'blue', color: '#3B82F6' },
+  { id: 'mint', color: '#10B981' },
+  { id: 'gold', color: '#F59E0B' },
+  { id: 'purple', color: '#8B5CF6' },
+] as const;
 
 // ─── Suggested contacts for member picking ────────────────────────────────────
 export interface ContactPickerItem {
@@ -128,12 +137,21 @@ export interface CreateGroupModalProps {
 export function CreateGroupModal({ visible, onClose, conversations, createTeam }: CreateGroupModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
+  const { refreshChatsFromDatabase } = useChat();
 
   const [dbContacts, setDbContacts] = useState<ContactPickerItem[]>([]);
   const [step, setStep] = useState<Step>(1);
   const [teamName, setTeamName] = useState('');
+  const [groupHandle, setGroupHandle] = useState('');
   const [teamAbout, setTeamAbout] = useState('');
+  const [groupTone, setGroupTone] = useState<string>('coral');
+  const [isPublicGroup, setIsPublicGroup] = useState(false);
   const [teamAvatarUrl, setTeamAvatarUrl] = useState<string | undefined>();
+  const [teamAvatarPreview, setTeamAvatarPreview] = useState<string | undefined>();
+  const [groupCoverUrl, setGroupCoverUrl] = useState<string | undefined>();
+  const [groupCoverPreview, setGroupCoverPreview] = useState<string | undefined>();
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [policies, setPolicies] = useState<TeamPolicies>({
@@ -205,8 +223,16 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
     setTimeout(() => {
       setStep(1);
       setTeamName('');
+      setGroupHandle('');
       setTeamAbout('');
+      setGroupTone('coral');
+      setIsPublicGroup(false);
       setTeamAvatarUrl(undefined);
+      setTeamAvatarPreview(undefined);
+      setGroupCoverUrl(undefined);
+      setGroupCoverPreview(undefined);
+      setUploadingCover(false);
+      setCreating(false);
       setMemberSearch('');
       setSelectedIds(new Set());
       setPolicies({ membersCanMessage: true, mediaSharing: true, requireAdminApproval: false });
@@ -224,18 +250,71 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
       });
       if (!result.canceled && result.assets.length > 0) {
         const localUri = result.assets[0].uri;
+        setTeamAvatarPreview(localUri);
         setTeamAvatarUrl(localUri);
         try {
           const uploadedUrl = await uploadMediaFile(localUri, { folder: 'avatars' });
           setTeamAvatarUrl(uploadedUrl);
-        } catch (e) {
+        } catch {
           setTeamAvatarUrl(undefined);
-          Alert.alert('Could not upload team photo', 'Please try again when the server is available.');
+          setTeamAvatarPreview(undefined);
+          Alert.alert('Could not upload group photo', 'Please try again when the server is available.');
         }
       }
     } catch {
       Alert.alert('Photo', 'Could not access the photo library.');
     }
+  };
+
+  const handlePickCover = async () => {
+    Haptics.selectionAsync();
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets.length > 0) {
+        const localUri = result.assets[0].uri;
+        setGroupCoverPreview(localUri);
+        setGroupCoverUrl(localUri);
+        setUploadingCover(true);
+        try {
+          const uploadedUrl = await uploadMediaFile(localUri, { folder: 'avatars' });
+          setGroupCoverUrl(uploadedUrl);
+        } catch {
+          setGroupCoverUrl(undefined);
+          setGroupCoverPreview(undefined);
+          Alert.alert('Could not upload cover image', 'Please try again.');
+        } finally {
+          setUploadingCover(false);
+        }
+      }
+    } catch {
+      Alert.alert('Cover Image', 'Could not access the photo library.');
+    }
+  };
+
+  const handleChooseGroupAvatar = () => {
+    Haptics.selectionAsync();
+    Alert.alert('Group Photo', 'Choose how you want to add a photo', [
+      { text: 'Choose from Library', onPress: () => setTimeout(() => void handlePickAvatar(), 150) },
+      { text: 'Take Photo', onPress: () => setTimeout(() => void handleTakeAvatarPhoto(), 150) },
+      ...(teamAvatarPreview
+        ? [
+            {
+              text: 'Remove Photo',
+              style: 'destructive' as const,
+              onPress: () => {
+                setTeamAvatarUrl(undefined);
+                setTeamAvatarPreview(undefined);
+              },
+            },
+          ]
+        : []),
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const handleTakeAvatarPhoto = async () => {
@@ -267,14 +346,37 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
     }
   };
 
-  const handleCreate = () => {
-    if (!teamName.trim()) return;
+  const handleCreate = async () => {
+    if (!teamName.trim() || creating) return;
+    setCreating(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // Build full member objects from available database contacts
     const selectedMembers = availableContacts.filter((c) => selectedIds.has(c.id));
-    const newTeam = createTeam(teamName, teamAbout, policies, selectedMembers, teamAvatarUrl);
-    handleClose();
-    router.push(`/chat/${newTeam.id}` as any);
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const participantIds = selectedMembers.map((m) => m.id).filter((id) => uuidRegex.test(id));
+    try {
+      const created = await createGroup({
+        name: teamName.trim(),
+        handle: groupHandle.trim().replace(/^@/, '') || undefined,
+        description: teamAbout.trim() || undefined,
+        avatar_url: teamAvatarUrl,
+        cover_url: groupCoverUrl,
+        avatar_tone: groupTone,
+        is_public: isPublicGroup,
+        members_can_message: policies.membersCanMessage,
+        media_sharing: policies.mediaSharing,
+        require_admin_approval: policies.requireAdminApproval,
+        participant_ids: participantIds,
+      });
+      await refreshChatsFromDatabase();
+      handleClose();
+      router.push(`/chat/${created.id}` as any);
+    } catch {
+      const fallback = createTeam(teamName, teamAbout, policies, selectedMembers, teamAvatarUrl);
+      handleClose();
+      router.push(`/chat/${fallback.id}` as any);
+    } finally {
+      setCreating(false);
+    }
   };
 
   const toggleMember = (id: string) => {
@@ -305,130 +407,189 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
 
-        <View style={[s.sheet, compact && s.sheetCompact, { backgroundColor: colors.background, borderColor: colors.border }]}>
-          {/* Header */}
-          <View style={s.header}>
-            <View>
-              <Text style={[s.eyebrow, compact && s.eyebrowCompact, { color: colors.primary }]}>NEW TEAM</Text>
+        <View style={[s.sheet, compact && s.sheetCompact, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
+          {step !== 1 && (
+            <View style={[s.header, { paddingHorizontal: 20, paddingTop: 16 }]}>
               <Text style={[s.title, compact && s.titleCompact, { color: colors.foreground }]}>
-                {step === 1 ? 'Team Details' : step === 2 ? 'Team Policies' : 'Add Members'}
+                {step === 2 ? 'Group Settings' : 'Add Members'}
               </Text>
+              <ModalCloseButton onPress={handleClose} />
             </View>
-            <ModalCloseButton onPress={handleClose} />
-          </View>
+          )}
 
-          {/* Step indicator */}
-          <View style={s.stepsRow}>
-            <StepDot current={step} step={1} label="Details" />
-            <View
-              style={[
-                s.stepLine,
-                compact && s.stepLineCompact,
-                { backgroundColor: step > 1 ? colors.primary : colors.border },
-              ]}
-            />
-            <StepDot current={step} step={2} label="Policies" />
-            <View
-              style={[
-                s.stepLine,
-                compact && s.stepLineCompact,
-                { backgroundColor: step > 2 ? colors.primary : colors.border },
-              ]}
-            />
-            <StepDot current={step} step={3} label="Members" />
-          </View>
-
-          {/* ── STEP 1: Details ── */}
+          {/* ── STEP 1: Details with Edge-to-Edge Cover Banner ── */}
           {step === 1 && (
             <ScrollView
               style={s.body}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 96 }}
             >
-              {/* ── Avatar Picker ── */}
-              <View style={[s.avatarPickerWrap, compact && s.avatarPickerWrapCompact]}>
-                <View style={[s.avatarCircleOuter, compact && s.avatarCircleOuterCompact]}>
-                  {teamAvatarUrl ? (
+              {/* Full-Bleed Cover Banner + Overlapping Left Squircle Avatar */}
+              <View style={{ marginBottom: 44 }}>
+                <Pressable
+                  onPress={() => void handlePickCover()}
+                  disabled={uploadingCover}
+                  style={{ height: 146, width: '100%', overflow: 'hidden', position: 'relative' }}
+                >
+                  {groupCoverPreview ? (
                     <>
-                      <Image
-                        source={{ uri: teamAvatarUrl }}
-                        style={[s.avatarCircleImg, compact && s.avatarCircleImgCompact]}
-                        contentFit="cover"
+                      <Image source={{ uri: groupCoverPreview }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      <LinearGradient
+                        colors={['rgba(0,0,0,0.48)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0.34)']}
+                        style={StyleSheet.absoluteFill}
                       />
-                      <Pressable
-                        onPress={handlePickAvatar}
-                        style={[s.avatarEditBadge, compact && s.avatarEditBadgeCompact, { backgroundColor: colors.primary }]}
-                      >
-                        <Ionicons name="pencil" size={compact ? 11 : 13} color="#fff" />
-                      </Pressable>
                     </>
                   ) : (
+                    <LinearGradient
+                      colors={[
+                        (GROUP_TONES.find((t) => t.id === groupTone)?.color || colors.primary) + '42',
+                        colors.scheme === 'dark' ? '#16202A' : '#EFEAE2',
+                      ]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
+
+                  {/* Top Title + Close */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingHorizontal: 18,
+                      paddingTop: 14,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        s.title,
+                        compact && s.titleCompact,
+                        { color: groupCoverPreview ? '#FFFFFF' : colors.foreground },
+                      ]}
+                    >
+                      New Group
+                    </Text>
+                    <ModalCloseButton onPress={handleClose} />
+                  </View>
+
+                  {/* Add / Edit Cover Pill */}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      right: 14,
+                      bottom: 10,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 14,
+                      backgroundColor: 'rgba(15,23,42,0.58)',
+                    }}
+                  >
+                    {uploadingCover ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="image-outline" size={13} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '600' }}>
+                          {groupCoverPreview ? 'Edit cover' : 'Add cover'}
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                </Pressable>
+
+                {/* Left-Aligned Overlapping Squircle Group Avatar + Tone Swatches */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-end',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 20,
+                    marginTop: -38,
+                  }}
+                >
+                  <Pressable
+                    onPress={handleChooseGroupAvatar}
+                    style={{
+                      width: 74,
+                      height: 74,
+                      borderRadius: 20,
+                      backgroundColor: colors.card,
+                      borderWidth: 3,
+                      borderColor: colors.background,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'visible',
+                    }}
+                  >
+                    {teamAvatarPreview ? (
+                      <Image
+                        source={{ uri: teamAvatarPreview }}
+                        style={{ width: '100%', height: '100%', borderRadius: 17 }}
+                        contentFit="cover"
+                      />
+                    ) : (
+                      <Ionicons
+                        name="people-outline"
+                        size={28}
+                        color={GROUP_TONES.find((t) => t.id === groupTone)?.color || colors.primary}
+                      />
+                    )}
                     <View
-                      style={[
-                        s.avatarCirclePlaceholder,
-                        compact && s.avatarCirclePlaceholderCompact,
-                        { backgroundColor: colors.muted },
-                      ]}
+                      style={{
+                        position: 'absolute',
+                        right: -5,
+                        bottom: -5,
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: colors.primary,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                     >
-                      <Ionicons name="people-outline" size={compact ? 26 : 32} color={colors.mutedForeground} />
+                      <Ionicons name={teamAvatarPreview ? 'pencil' : 'camera'} size={12} color="#FFFFFF" />
                     </View>
-                  )}
-                </View>
-
-                <View style={[s.avatarActions, compact && s.avatarActionsCompact]}>
-                  <Pressable
-                    onPress={handlePickAvatar}
-                    style={[
-                      s.avatarActionBtn,
-                      compact && s.avatarActionBtnCompact,
-                      { backgroundColor: colors.background, borderColor: colors.border },
-                    ]}
-                  >
-                    <Ionicons name="images-outline" size={compact ? 13 : 15} color={colors.primary} />
-                    <Text style={[s.avatarActionText, compact && s.avatarActionTextCompact, { color: colors.foreground }]}>
-                      Gallery
-                    </Text>
                   </Pressable>
-                  <Pressable
-                    onPress={handleTakeAvatarPhoto}
-                    style={[
-                      s.avatarActionBtn,
-                      compact && s.avatarActionBtnCompact,
-                      { backgroundColor: colors.background, borderColor: colors.border },
-                    ]}
-                  >
-                    <Ionicons name="camera-outline" size={compact ? 13 : 15} color={colors.primary} />
-                    <Text style={[s.avatarActionText, compact && s.avatarActionTextCompact, { color: colors.foreground }]}>
-                      Camera
-                    </Text>
-                  </Pressable>
-                  {teamAvatarUrl && (
-                    <Pressable
-                      onPress={() => setTeamAvatarUrl(undefined)}
-                      style={[
-                        s.avatarActionBtn,
-                        compact && s.avatarActionBtnCompact,
-                        { backgroundColor: colors.background, borderColor: colors.border },
-                      ]}
-                    >
-                      <Ionicons name="trash-outline" size={compact ? 13 : 15} color="#EF4444" />
-                      <Text style={[s.avatarActionText, compact && s.avatarActionTextCompact, { color: '#EF4444' }]}>
-                        Remove
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
 
-                <Text style={[s.avatarHint, compact && s.avatarHintCompact, { color: colors.mutedForeground }]}>
-                  {teamAvatarUrl
-                    ? 'Team photo selected'
-                    : 'Optional · member photos will stack if none set'}
-                </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    {GROUP_TONES.map((tone) => {
+                      const active = groupTone === tone.id;
+                      return (
+                        <Pressable
+                          key={tone.id}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setGroupTone(tone.id);
+                          }}
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 11,
+                            backgroundColor: tone.color,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderWidth: active ? 2 : 0,
+                            borderColor: colors.foreground,
+                          }}
+                        >
+                          {active && <Ionicons name="checkmark" size={11} color="#FFFFFF" />}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
               </View>
+
+              <View style={{ paddingHorizontal: 20 }}>
 
               <View style={[s.field, compact && s.fieldCompact]}>
                 <Text style={[s.fieldLabel, compact && s.fieldLabelCompact, { color: colors.mutedForeground }]}>
-                  TEAM NAME *
+                  GROUP NAME *
                 </Text>
                 <View
                   style={[
@@ -441,7 +602,7 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
                   <TextInput
                     value={teamName}
                     onChangeText={setTeamName}
-                    placeholder="e.g. Design Team"
+                    placeholder="e.g. Weekend Squad"
                     placeholderTextColor={colors.mutedForeground}
                     style={[s.input, compact && s.inputCompact, { color: colors.foreground }]}
                     maxLength={50}
@@ -457,7 +618,31 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
 
               <View style={[s.field, compact && s.fieldCompact]}>
                 <Text style={[s.fieldLabel, compact && s.fieldLabelCompact, { color: colors.mutedForeground }]}>
-                  ABOUT <Text style={{ fontFamily: 'Inter_400Regular' }}>(optional)</Text>
+                  PUBLIC @HANDLE <Text style={{ fontFamily: 'Inter_400Regular' }}>(optional)</Text>
+                </Text>
+                <View
+                  style={[
+                    s.inputWrap,
+                    compact && s.inputWrapCompact,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <Ionicons name="at-outline" size={compact ? 14 : 16} color={colors.mutedForeground} />
+                  <TextInput
+                    value={groupHandle}
+                    onChangeText={(t) => setGroupHandle(t.replace(/\s+/g, '').toLowerCase())}
+                    placeholder="weekendsquad"
+                    placeholderTextColor={colors.mutedForeground}
+                    autoCapitalize="none"
+                    style={[s.input, compact && s.inputCompact, { color: colors.foreground }]}
+                    maxLength={32}
+                  />
+                </View>
+              </View>
+
+              <View style={[s.field, compact && s.fieldCompact]}>
+                <Text style={[s.fieldLabel, compact && s.fieldLabelCompact, { color: colors.mutedForeground }]}>
+                  DESCRIPTION <Text style={{ fontFamily: 'Inter_400Regular' }}>(optional)</Text>
                 </Text>
                 <View
                   style={[
@@ -471,7 +656,7 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
                   <TextInput
                     value={teamAbout}
                     onChangeText={setTeamAbout}
-                    placeholder="What is this team about? Add a short description..."
+                    placeholder="What is this group about? Add a short description..."
                     placeholderTextColor={colors.mutedForeground}
                     style={[s.input, s.textArea, compact && s.textAreaCompact, { color: colors.foreground }]}
                     multiline
@@ -498,8 +683,9 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
               >
                 <Ionicons name="shield-checkmark-outline" size={compact ? 14 : 16} color={colors.primary} />
                 <Text style={[s.adminNoticeText, compact && s.adminNoticeTextCompact, { color: colors.primary }]}>
-                  You will be the team admin and can manage members, roles, and policies.
+                  You will be the group admin and can manage members, invite links, and permissions.
                 </Text>
+              </View>
               </View>
             </ScrollView>
           )}
@@ -507,18 +693,26 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
           {/* ── STEP 2: Policies ── */}
           {step === 2 && (
             <ScrollView
-              style={s.body}
+              style={[s.body, { paddingHorizontal: 20 }]}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ gap: compact ? 8 : 12 }}
+              contentContainerStyle={{ gap: compact ? 8 : 12, paddingBottom: 96 }}
             >
               <Text style={[s.sectionHint, compact && s.sectionHintCompact, { color: colors.mutedForeground }]}>
-                As admin, you control what members can do in this team. You can change these anytime.
+                As admin, you control who can find and participate in this group. You can change these anytime.
               </Text>
+
+              <PolicyRow
+                icon="globe-outline"
+                title="Publicly discoverable"
+                description="Allow anyone to find and join via search or invite link."
+                value={isPublicGroup}
+                onChange={setIsPublicGroup}
+              />
 
               <PolicyRow
                 icon="chatbubble-ellipses-outline"
                 title="Members can send messages"
-                description="When off, only admins can post in this team."
+                description="When off, only admins can post in this group."
                 value={policies.membersCanMessage}
                 onChange={(v) => setPolicies((p) => ({ ...p, membersCanMessage: v }))}
               />
@@ -543,7 +737,7 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
 
           {/* ── STEP 3: Add Members ── */}
           {step === 3 && (
-            <>
+            <View style={{ flex: 1, paddingHorizontal: 20 }}>
               <View
                 style={[
                   s.memberSearch,
@@ -640,18 +834,43 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
                   </View>
                 )}
               </ScrollView>
-            </>
+            </View>
           )}
 
-          {/* Footer navigation */}
-          <View style={s.footer}>
+          {/* Hovering Floating Navigation (No Footer Bar) */}
+          <View
+            pointerEvents="box-none"
+            style={[s.footer, { justifyContent: step > 1 ? 'space-between' : 'flex-end' }]}
+          >
+            {step > 1 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous step"
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setStep((st) => (st - 1) as Step);
+                }}
+                style={({ pressed }) => [
+                  s.nextBtn,
+                  compact && s.nextBtnCompact,
+                  {
+                    backgroundColor: colors.card,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="arrow-back" size={compact ? 18 : 20} color={colors.foreground} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={step < 3 ? 'Next step' : 'Create team'}
-              disabled={step === 1 && !teamName.trim()}
+              accessibilityLabel={step < 3 ? 'Next step' : 'Create group'}
+              disabled={(step === 1 && !teamName.trim()) || creating}
               onPress={() => {
                 if (step === 3) {
-                  handleCreate();
+                  void handleCreate();
                   return;
                 }
                 Haptics.selectionAsync();
@@ -661,15 +880,27 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
                 s.nextBtn,
                 compact && s.nextBtnCompact,
                 {
-                  opacity: step === 1 && !teamName.trim() ? 0.35 : pressed ? 0.65 : 1,
+                  backgroundColor: colors.card,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.border,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 2, height: 4 },
+                  shadowOpacity: 0.16,
+                  shadowRadius: 6,
+                  elevation: 5,
+                  opacity: (step === 1 && !teamName.trim()) || creating ? 0.4 : pressed ? 0.72 : 1,
                 },
               ]}
             >
-              <Ionicons
-                name={step === 3 ? 'checkmark' : 'arrow-forward'}
-                size={compact ? 19 : 22}
-                color={colors.primary}
-              />
+              {creating ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons
+                  name={step === 3 ? 'checkmark' : 'arrow-forward'}
+                  size={compact ? 19 : 21}
+                  color={colors.primary}
+                />
+              )}
             </Pressable>
           </View>
         </View>
@@ -688,10 +919,11 @@ const s = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    maxHeight: '92%',
+    height: '71%',
+    maxHeight: '81%',
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    paddingBottom: 0,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
@@ -760,8 +992,7 @@ const s = StyleSheet.create({
     marginHorizontal: 4,
   },
   body: {
-    flexGrow: 0,
-    maxHeight: 420,
+    flex: 1,
   },
   // ── Avatar picker ───────────────────────────────────────────────────────────
   avatarPickerWrap: {
@@ -1004,19 +1235,22 @@ const s = StyleSheet.create({
     textAlign: 'center',
   },
   footer: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    bottom: Platform.OS === 'ios' ? 28 : 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingTop: 0,
-    gap: 12,
+    zIndex: 20,
   },
   nextBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 24,
+    borderRadius: 22,
   },
   // Compact UI overrides
   sheetCompact: {
@@ -1024,7 +1258,7 @@ const s = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingHorizontal: 14,
     paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+    paddingBottom: 0,
     gap: 11,
   },
   eyebrowCompact: {

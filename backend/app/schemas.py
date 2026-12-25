@@ -283,6 +283,7 @@ class ConversationCreate(BaseModel):
     username: Optional[str] = None
     handle: Optional[str] = None
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     avatar_tone: Optional[str] = "coral"
     conversation_type: Literal["direct", "group", "channel", "saved"] = "direct"
     is_team: bool = False
@@ -301,6 +302,7 @@ class GroupCreate(BaseModel):
     description: Optional[str] = Field(default=None, max_length=500)
     handle: Optional[str] = Field(default=None, max_length=64)
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     avatar_tone: Optional[str] = "coral"
     is_public: bool = False
     members_can_message: bool = True
@@ -314,6 +316,7 @@ class ChannelCreate(BaseModel):
     description: Optional[str] = Field(default=None, max_length=500)
     handle: Optional[str] = Field(default=None, max_length=64)
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     avatar_tone: Optional[str] = "blue"
     is_public: bool = True
     allow_comments: bool = True
@@ -345,6 +348,7 @@ class ConversationOut(BaseModel):
     username: Optional[str] = None
     handle: Optional[str] = None
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     peer_user_id: Optional[UUID] = None
     profile_role: Optional[str] = None
     online: bool = False
@@ -385,6 +389,7 @@ class DiscoverCommunityOut(BaseModel):
     handle: Optional[str] = None
     description: Optional[str] = None
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     avatar_tone: Optional[str] = "coral"
     conversation_type: str
     is_public: bool = True
@@ -705,6 +710,7 @@ class ChatStorageUsage(BaseModel):
     conversation_id: UUID
     name: str
     avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     avatar_tone: Optional[str] = "coral"
     messages_count: int
     media_count: int

@@ -8,16 +8,20 @@ import {
   Platform,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Switch,
   TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { Text, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
@@ -25,14 +29,33 @@ import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 import {
   createChannel,
-  createGroup,
   discoverCommunities,
   joinByInviteCode,
   subscribeCommunity,
   type DiscoverCommunity,
 } from '@/services/socialService';
+import { preloadImages } from '@/services/mediaPreload';
+import { uploadMediaFile } from '@/services/uploadService';
 
-export default function ChannelsAndGroupsScreen() {
+const CHANNEL_TONES = [
+  { id: 'blue', color: '#3B82F6' },
+  { id: 'coral', color: '#F05A47' },
+  { id: 'mint', color: '#10B981' },
+  { id: 'gold', color: '#F59E0B' },
+  { id: 'purple', color: '#8B5CF6' },
+] as const;
+
+const CHANNEL_CATEGORIES = [
+  'Tech',
+  'News',
+  'Lifestyle',
+  'Music',
+  'Education',
+  'Business',
+  'Community',
+] as const;
+
+export default function ChannelsScreen() {
   const colors = useColors();
   const { refreshChatsFromDatabase } = useChat();
   const { systemPrefs } = useThemePreference();
@@ -43,31 +66,119 @@ export default function ChannelsAndGroupsScreen() {
   );
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'channel' | 'group'>('all');
   const [items, setItems] = useState<DiscoverCommunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [createMode, setCreateMode] = useState<'group' | 'channel' | null>(null);
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
   const [joinVisible, setJoinVisible] = useState(false);
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<string>('Community');
+  const [channelTone, setChannelTone] = useState<string>('blue');
+  const [channelAvatarUri, setChannelAvatarUri] = useState<string | undefined>();
+  const [channelAvatarPreview, setChannelAvatarPreview] = useState<string | undefined>();
+  const [channelCoverUri, setChannelCoverUri] = useState<string | undefined>();
+  const [channelCoverPreview, setChannelCoverPreview] = useState<string | undefined>();
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
+  const [allowComments, setAllowComments] = useState(true);
+  const [allowMedia, setAllowMedia] = useState(true);
   const [inviteCode, setInviteCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const resetCreateForm = () => {
+    setCreateVisible(false);
+    setCreateStep(1);
+    setName('');
+    setHandle('');
+    setDescription('');
+    setCategory('Community');
+    setChannelTone('blue');
+    setChannelAvatarUri(undefined);
+    setChannelAvatarPreview(undefined);
+    setChannelCoverUri(undefined);
+    setChannelCoverPreview(undefined);
+    setIsPublic(true);
+    setAllowComments(true);
+    setAllowMedia(true);
+  };
+
+  const handlePickChannelAvatar = async () => {
+    Haptics.selectionAsync();
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        const localUri = res.assets[0].uri;
+        setChannelAvatarPreview(localUri);
+        setChannelAvatarUri(localUri);
+        setUploadingAvatar(true);
+        try {
+          const uploaded = await uploadMediaFile(localUri, { folder: 'avatars' });
+          setChannelAvatarUri(uploaded);
+        } catch {
+          Alert.alert('Upload failed', 'Could not upload channel photo. Please try again.');
+        } finally {
+          setUploadingAvatar(false);
+        }
+      }
+    } catch {
+      Alert.alert('Photo Library', 'Could not open photo library.');
+    }
+  };
+
+  const handlePickChannelCover = async () => {
+    Haptics.selectionAsync();
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        const localUri = res.assets[0].uri;
+        setChannelCoverPreview(localUri);
+        setChannelCoverUri(localUri);
+        setUploadingCover(true);
+        try {
+          const uploaded = await uploadMediaFile(localUri, { folder: 'avatars' });
+          setChannelCoverUri(uploaded);
+        } catch {
+          Alert.alert('Upload failed', 'Could not upload cover image. Please try again.');
+        } finally {
+          setUploadingCover(false);
+        }
+      }
+    } catch {
+      Alert.alert('Cover Image', 'Could not open photo library.');
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await discoverCommunities(query, filter === 'all' ? undefined : filter);
-      setItems(data);
+      const data = await discoverCommunities(query, 'channel');
+      const channelsOnly = data.filter((item) => item.conversation_type === 'channel');
+      setItems(channelsOnly);
+      preloadImages(
+        channelsOnly.map((ch) => ch.avatar_url),
+        32,
+      );
     } catch {
       setItems([]);
     } finally {
       setLoading(false);
     }
-  }, [query, filter]);
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -92,27 +203,23 @@ export default function ChannelsAndGroupsScreen() {
   };
 
   const handleCreate = async () => {
-    if (!name.trim() || !createMode) return;
+    if (!name.trim() || submitting) return;
     setSubmitting(true);
     try {
-      const conv =
-        createMode === 'channel'
-          ? await createChannel({
-              name: name.trim(),
-              handle: handle.trim() || undefined,
-              description: description.trim() || undefined,
-              is_public: isPublic,
-            })
-          : await createGroup({
-              name: name.trim(),
-              handle: handle.trim() || undefined,
-              description: description.trim() || undefined,
-              is_public: isPublic,
-            });
-      setCreateMode(null);
-      setName('');
-      setHandle('');
-      setDescription('');
+      const fullDesc = [category ? `[${category}]` : '', description.trim()].filter(Boolean).join(' ');
+      const conv = await createChannel({
+        name: name.trim(),
+        handle: handle.trim().replace(/^@/, '') || undefined,
+        description: fullDesc || undefined,
+        avatar_url: channelAvatarUri,
+        cover_url: channelCoverUri,
+        avatar_tone: channelTone,
+        is_public: isPublic,
+        allow_comments: allowComments,
+        media_sharing: allowMedia,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      resetCreateForm();
       await Promise.all([load(), refreshChatsFromDatabase()]);
       router.push(`/chat/${conv.id}` as any);
     } catch (err: any) {
@@ -144,9 +251,9 @@ export default function ChannelsAndGroupsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
         <View>
-          <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Groups &amp; Channels</Text>
+          <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Channels</Text>
           <Text style={[styles.subtitle, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]}>
-            Broadcast channels and group chats
+            Broadcast channels &amp; updates
           </Text>
         </View>
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
@@ -157,14 +264,8 @@ export default function ChannelsAndGroupsScreen() {
             <Ionicons name="link-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
           <Pressable
-            style={[styles.iconBtn, compact && { width: 34, height: 34, borderRadius: 17 }, { backgroundColor: colors.card }]}
-            onPress={() => setCreateMode('group')}
-          >
-            <Ionicons name="people-outline" size={compact ? 17 : 20} color={colors.primary} />
-          </Pressable>
-          <Pressable
             style={[styles.iconBtn, compact && { width: 34, height: 34, borderRadius: 17 }, { backgroundColor: colors.primary }]}
-            onPress={() => setCreateMode('channel')}
+            onPress={() => setCreateVisible(true)}
           >
             <Ionicons name="megaphone-outline" size={compact ? 17 : 20} color="#fff" />
           </Pressable>
@@ -184,7 +285,7 @@ export default function ChannelsAndGroupsScreen() {
             style={[styles.searchInput, compact && { fontSize: 13 }, { color: colors.foreground }]}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search public channels or groups"
+            placeholder="Search public channels"
             placeholderTextColor={colors.mutedForeground}
           />
           {query.length > 0 && (
@@ -193,16 +294,6 @@ export default function ChannelsAndGroupsScreen() {
             </Pressable>
           )}
         </View>
-        <SegmentedFilter
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { key: 'all', label: 'All' },
-            { key: 'channel', label: 'Channels' },
-            { key: 'group', label: 'Groups' },
-          ]}
-          accessibilityLabel="Filter communities"
-        />
       </View>
 
       {loading ? (
@@ -218,21 +309,13 @@ export default function ChannelsAndGroupsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
-                <Ionicons
-                  name={filter === 'group' ? 'people' : 'megaphone'}
-                  size={30}
-                  color={colors.primary}
-                />
+                <Ionicons name="megaphone" size={30} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                {filter === 'group'
-                  ? 'No Groups Found'
-                  : filter === 'channel'
-                    ? 'No Channels Found'
-                    : 'No Channels or Groups Yet'}
+                {query.trim() ? 'No Channels Found' : 'No Channels Yet'}
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
-                Tap the icons above to create or join one
+                Tap the icons above to create or join a channel
               </Text>
             </View>
           }
@@ -279,15 +362,23 @@ export default function ChannelsAndGroupsScreen() {
                   <Pressable
                     disabled={busyId === item.id}
                     onPress={() => void handleJoin(item)}
-                    style={[
-                      styles.joinBtn,
-                      compact && { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 8 },
-                      { backgroundColor: colors.primary },
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Subscribe to ${item.name}`}
+                    style={({ pressed }) => [
+                      styles.subscribeIconBtn,
+                      { opacity: pressed ? 0.6 : 1 },
                     ]}
                   >
-                    <Text style={{ color: '#fff', fontSize: compact ? 12 : 13, fontWeight: '600' }}>
-                      {item.conversation_type === 'channel' ? 'Subscribe' : 'Join'}
-                    </Text>
+                    {busyId === item.id ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Ionicons
+                        name="notifications-outline"
+                        size={compact ? 20 : 22}
+                        color={colors.primary}
+                      />
+                    )}
                   </Pressable>
                 )}
               </View>
@@ -296,94 +387,423 @@ export default function ChannelsAndGroupsScreen() {
         />
       )}
 
-      {/* System Bottom-Sheet Drawer: Create Group / Channel */}
-      <Modal visible={createMode !== null} transparent animationType="slide" onRequestClose={() => setCreateMode(null)}>
+      {/* System Bottom-Sheet Drawer: 2-Step Broadcast Channel Creator */}
+      <Modal visible={createVisible} transparent animationType="slide" onRequestClose={resetCreateForm}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCreateMode(null)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={resetCreateForm} />
           <View
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              {
+                backgroundColor: colors.background,
+                height: '71%',
+                maxHeight: '81%',
+                paddingTop: createStep === 1 ? 0 : 18,
+                paddingBottom: 0,
+                overflow: 'hidden',
+              },
             ]}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {createMode === 'channel' ? 'New Broadcast Channel' : 'New Group Chat'}
-              </Text>
-              <ModalCloseButton onPress={() => setCreateMode(null)} />
-            </View>
-
-            <View style={styles.modalBody}>
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                  {createMode === 'channel' ? 'CHANNEL NAME' : 'GROUP NAME'}
+            {createStep === 2 && (
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                  Channel Settings
                 </Text>
-                <TextInput
-                  style={[styles.underlineInput, { color: colors.foreground, borderBottomColor: colors.border }]}
-                  placeholder={createMode === 'channel' ? 'e.g. Design Updates' : 'e.g. Weekend Plans'}
-                  placeholderTextColor={colors.mutedForeground}
-                  value={name}
-                  onChangeText={setName}
-                  autoFocus
-                />
+                <ModalCloseButton onPress={resetCreateForm} />
               </View>
+            )}
 
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                  PUBLIC @HANDLE (OPTIONAL)
-                </Text>
-                <TextInput
-                  style={[styles.underlineInput, { color: colors.foreground, borderBottomColor: colors.border }]}
-                  placeholder="e.g. designupdates"
-                  placeholderTextColor={colors.mutedForeground}
-                  autoCapitalize="none"
-                  value={handle}
-                  onChangeText={setHandle}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                  DESCRIPTION
-                </Text>
-                <TextInput
-                  style={[styles.underlineInput, { color: colors.foreground, borderBottomColor: colors.border }]}
-                  placeholder="What is this community about?"
-                  placeholderTextColor={colors.mutedForeground}
-                  value={description}
-                  onChangeText={setDescription}
-                />
-              </View>
-
-              <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 76 }}
+            >
+              {createStep === 1 ? (
                 <View>
-                  <Text style={[styles.switchLabel, { color: colors.foreground }]}>Publicly discoverable</Text>
-                  <Text style={[styles.switchSub, { color: colors.mutedForeground }]}>
-                    Anyone can find and join via search
-                  </Text>
+                  {/* Full-Bleed Cover Banner + Overlapping Squircle Channel Avatar */}
+                  <View style={{ marginBottom: 42 }}>
+                    <Pressable
+                      onPress={() => void handlePickChannelCover()}
+                      disabled={uploadingCover}
+                      style={{ height: 146, width: '100%', overflow: 'hidden', position: 'relative' }}
+                    >
+                      {channelCoverPreview ? (
+                        <>
+                          <Image source={{ uri: channelCoverPreview }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                          <LinearGradient
+                            colors={['rgba(0,0,0,0.48)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0.34)']}
+                            style={StyleSheet.absoluteFill}
+                          />
+                        </>
+                      ) : (
+                        <LinearGradient
+                          colors={[
+                            (CHANNEL_TONES.find((t) => t.id === channelTone)?.color || colors.primary) + '40',
+                            colors.scheme === 'dark' ? '#16202A' : '#EFEAE2',
+                          ]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                      )}
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingHorizontal: 18,
+                          paddingTop: 14,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.modalTitle,
+                            { color: channelCoverPreview ? '#FFFFFF' : colors.foreground },
+                          ]}
+                        >
+                          New Channel
+                        </Text>
+                        <ModalCloseButton onPress={resetCreateForm} />
+                      </View>
+
+                      <View
+                        style={{
+                          position: 'absolute',
+                          right: 14,
+                          bottom: 10,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 14,
+                          backgroundColor: 'rgba(15,23,42,0.58)',
+                        }}
+                      >
+                        {uploadingCover ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Ionicons name="image-outline" size={13} color="#FFFFFF" />
+                            <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '600' }}>
+                              {channelCoverPreview ? 'Edit cover' : 'Add cover'}
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </Pressable>
+
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-end',
+                        justifyContent: 'space-between',
+                        paddingHorizontal: 20,
+                        marginTop: -38,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => void handlePickChannelAvatar()}
+                        disabled={uploadingAvatar}
+                        style={{
+                          width: 74,
+                          height: 74,
+                          borderRadius: 20,
+                          backgroundColor: colors.card,
+                          borderWidth: 3,
+                          borderColor: colors.background,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'visible',
+                        }}
+                      >
+                        {channelAvatarPreview ? (
+                          <Image
+                            source={{ uri: channelAvatarPreview }}
+                            style={{ width: '100%', height: '100%', borderRadius: 17 }}
+                            contentFit="cover"
+                          />
+                        ) : (
+                          <Ionicons
+                            name="megaphone-outline"
+                            size={28}
+                            color={CHANNEL_TONES.find((t) => t.id === channelTone)?.color || colors.primary}
+                          />
+                        )}
+                        <View style={[styles.channelAvatarBadge, { backgroundColor: colors.primary }]}>
+                          {uploadingAvatar ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <Ionicons name={channelAvatarPreview ? 'pencil' : 'camera'} size={11} color="#FFFFFF" />
+                          )}
+                        </View>
+                      </Pressable>
+
+                      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+                        {CHANNEL_TONES.map((t) => {
+                          const active = channelTone === t.id;
+                          return (
+                            <Pressable
+                              key={t.id}
+                              onPress={() => {
+                                Haptics.selectionAsync();
+                                setChannelTone(t.id);
+                              }}
+                              style={{
+                                width: 22,
+                                height: 22,
+                                borderRadius: 11,
+                                backgroundColor: t.color,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderWidth: active ? 2 : 0,
+                                borderColor: colors.foreground,
+                              }}
+                            >
+                              {active && <Ionicons name="checkmark" size={11} color="#FFFFFF" />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.modalBody}>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>CHANNEL NAME *</Text>
+                    <TextInput
+                      style={[styles.underlineInput, { color: colors.foreground, borderBottomColor: colors.border }]}
+                      placeholder="e.g. Design Updates"
+                      placeholderTextColor={colors.mutedForeground}
+                      value={name}
+                      onChangeText={setName}
+                      maxLength={50}
+                      autoFocus
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PUBLIC @HANDLE (OPTIONAL)</Text>
+                    <View style={[styles.handleRow, { borderBottomColor: colors.border }]}>
+                      <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 15 }}>@</Text>
+                      <TextInput
+                        style={[styles.handleInput, { color: colors.foreground }]}
+                        placeholder="designupdates"
+                        placeholderTextColor={colors.mutedForeground}
+                        autoCapitalize="none"
+                        value={handle}
+                        onChangeText={(t) => setHandle(t.replace(/\s+/g, '').toLowerCase())}
+                        maxLength={32}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>CATEGORY</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingVertical: 4 }}>
+                      {CHANNEL_CATEGORIES.map((cat) => {
+                        const active = category === cat;
+                        return (
+                          <Pressable
+                            key={cat}
+                            onPress={() => {
+                              Haptics.selectionAsync();
+                              setCategory(cat);
+                            }}
+                            style={[
+                              styles.categoryChip,
+                              {
+                                backgroundColor: active ? colors.primary : colors.card,
+                                borderColor: active ? colors.primary : colors.border,
+                              },
+                            ]}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: active ? '#FFFFFF' : colors.foreground }}>
+                              {cat}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DESCRIPTION (OPTIONAL)</Text>
+                    <TextInput
+                      style={[
+                        styles.underlineInput,
+                        {
+                          color: colors.foreground,
+                          borderBottomColor: colors.border,
+                          height: 76,
+                          textAlignVertical: 'top',
+                          paddingTop: 8,
+                        },
+                      ]}
+                      placeholder="What will you broadcast here? Add a short description..."
+                      placeholderTextColor={colors.mutedForeground}
+                      value={description}
+                      onChangeText={setDescription}
+                      multiline
+                      maxLength={200}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: colors.mutedForeground,
+                        textAlign: 'right',
+                        marginTop: 4,
+                      }}
+                    >
+                      {description.length}/200
+                    </Text>
+                  </View>
+                  </View>
                 </View>
-                <Switch
-                  value={isPublic}
-                  onValueChange={setIsPublic}
-                  trackColor={{ false: colors.border, true: colors.primary + '80' }}
-                  thumbColor={isPublic ? colors.primary : '#f4f3f4'}
-                />
-              </View>
+              ) : (
+                <View style={styles.modalBody}>
+                  {/* Live Channel Summary Preview */}
+                  <View style={[styles.previewRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <View
+                      style={[
+                        styles.previewAvatar,
+                        {
+                          backgroundColor:
+                            (CHANNEL_TONES.find((t) => t.id === channelTone)?.color || colors.primary) + '22',
+                        },
+                      ]}
+                    >
+                      {channelAvatarUri ? (
+                        <Image source={{ uri: channelAvatarUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      ) : (
+                        <Ionicons
+                          name="megaphone"
+                          size={18}
+                          color={CHANNEL_TONES.find((t) => t.id === channelTone)?.color || colors.primary}
+                        />
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14.5, fontWeight: '700', color: colors.foreground }} numberOfLines={1}>
+                        {name.trim() || 'Untitled Channel'}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: colors.mutedForeground }} numberOfLines={1}>
+                        {handle.trim() ? `@${handle.trim()} · ` : ''}{category} · {isPublic ? 'Public' : 'Private'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={[styles.switchLabel, { color: colors.foreground }]}>Publicly discoverable</Text>
+                      <Text style={[styles.switchSub, { color: colors.mutedForeground }]}>
+                        Anyone can find and subscribe via search
+                      </Text>
+                    </View>
+                    <Switch
+                      value={isPublic}
+                      onValueChange={setIsPublic}
+                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
+                      thumbColor={isPublic ? colors.primary : '#f4f3f4'}
+                    />
+                  </View>
+
+                  <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={[styles.switchLabel, { color: colors.foreground }]}>Allow subscriber comments</Text>
+                      <Text style={[styles.switchSub, { color: colors.mutedForeground }]}>
+                        Subscribers can reply and react to broadcasts
+                      </Text>
+                    </View>
+                    <Switch
+                      value={allowComments}
+                      onValueChange={setAllowComments}
+                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
+                      thumbColor={allowComments ? colors.primary : '#f4f3f4'}
+                    />
+                  </View>
+
+                  <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={[styles.switchLabel, { color: colors.foreground }]}>Media &amp; file broadcasts</Text>
+                      <Text style={[styles.switchSub, { color: colors.mutedForeground }]}>
+                        Enable sharing photos, videos, audio &amp; documents
+                      </Text>
+                    </View>
+                    <Switch
+                      value={allowMedia}
+                      onValueChange={setAllowMedia}
+                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
+                      thumbColor={allowMedia ? colors.primary : '#f4f3f4'}
+                    />
+                  </View>
+                </View>
+              )}
+            </ScrollView>
+
+            {/* Hovering Circular Next / Done Controls */}
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.floatingSheetFooter,
+                {
+                  bottom: Math.max(insets.bottom, 16) + 18,
+                  justifyContent: createStep === 2 ? 'space-between' : 'flex-end',
+                },
+              ]}
+            >
+              {createStep === 2 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setCreateStep(1);
+                  }}
+                  style={({ pressed }) => [
+                    styles.floatingCircleAction,
+                    { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <Ionicons name="arrow-back" size={20} color={colors.foreground} />
+                </Pressable>
+              )}
 
               <Pressable
-                style={[
-                  styles.sheetPrimaryBtn,
-                  { backgroundColor: colors.primary, opacity: submitting || !name.trim() ? 0.55 : 1 },
+                accessibilityRole="button"
+                accessibilityLabel={createStep === 1 ? 'Next step' : 'Create channel'}
+                disabled={(createStep === 1 && !name.trim()) || submitting || uploadingAvatar}
+                onPress={() => {
+                  if (createStep === 1) {
+                    Haptics.selectionAsync();
+                    setCreateStep(2);
+                  } else {
+                    void handleCreate();
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.floatingCircleAction,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    opacity: (createStep === 1 && !name.trim()) || submitting || uploadingAvatar ? 0.4 : pressed ? 0.72 : 1,
+                  },
                 ]}
-                disabled={submitting || !name.trim()}
-                onPress={() => void handleCreate()}
               >
-                <Text style={styles.sheetPrimaryBtnText}>
-                  {submitting ? 'Creating…' : createMode === 'channel' ? 'Create Channel' : 'Create Group'}
-                </Text>
+                {submitting ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons
+                    name={createStep === 1 ? 'arrow-forward' : 'checkmark'}
+                    size={21}
+                    color={colors.primary}
+                  />
+                )}
               </Pressable>
             </View>
           </View>
@@ -400,7 +820,7 @@ export default function ChannelsAndGroupsScreen() {
           <View
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { backgroundColor: colors.background, maxHeight: '88%', paddingBottom: 0 },
             ]}
           >
             <View style={styles.modalHeader}>
@@ -408,7 +828,7 @@ export default function ChannelsAndGroupsScreen() {
               <ModalCloseButton onPress={() => setJoinVisible(false)} />
             </View>
 
-            <View style={styles.modalBody}>
+            <View style={[styles.modalBody, { paddingBottom: 64 }]}>
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
                   INVITE CODE OR @HANDLE
@@ -423,16 +843,34 @@ export default function ChannelsAndGroupsScreen() {
                   autoFocus
                 />
               </View>
+            </View>
 
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.floatingSheetFooter,
+                { bottom: Math.max(insets.bottom, 16) + 14, justifyContent: 'flex-end' },
+              ]}
+            >
               <Pressable
-                style={[
-                  styles.sheetPrimaryBtn,
-                  { backgroundColor: colors.primary, opacity: submitting || !inviteCode.trim() ? 0.55 : 1 },
-                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Join channel"
                 disabled={submitting || !inviteCode.trim()}
                 onPress={() => void handleJoinByCode()}
+                style={({ pressed }) => [
+                  styles.floatingCircleAction,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    opacity: submitting || !inviteCode.trim() ? 0.4 : pressed ? 0.72 : 1,
+                  },
+                ]}
               >
-                <Text style={styles.sheetPrimaryBtnText}>{submitting ? 'Joining…' : 'Join'}</Text>
+                {submitting ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons name="checkmark" size={21} color={colors.primary} />
+                )}
               </Pressable>
             </View>
           </View>
@@ -512,7 +950,96 @@ const styles = StyleSheet.create({
   badgeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontSize: 15, fontWeight: '600' },
   cardMeta: { fontSize: 12.5, marginTop: 2 },
-  joinBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
+  subscribeIconBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyebrowLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    marginBottom: 2,
+  },
+  channelHeroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  channelAvatarBox: {
+    width: 62,
+    height: 62,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+  },
+  channelAvatarBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  handleInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 9,
+  },
+  categoryChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  previewAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  floatingSheetFooter: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 20,
+  },
+  floatingCircleAction: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 5,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',

@@ -1548,61 +1548,16 @@ export default function HubProfilePage() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Availability</Text>
-                <Pressable
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setEditAvailabilityDropdownOpen((prev) => !prev);
-                  }}
-                  style={[styles.dropdownTriggerRow, { borderBottomColor: colors.border }]}
-                >
-                  <View style={styles.dropdownTriggerLeft}>
-                    <View style={[styles.statusDotLg, { backgroundColor: editAvailability.color }]} />
-                    <Text style={[styles.dropdownTriggerText, { color: colors.foreground }]}>
-                      {editAvailability.label}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={editAvailabilityDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                    size={16}
-                    color={colors.mutedForeground}
+                <View style={[styles.dropdownTriggerRow, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.mutedForeground, marginBottom: 0 }]}>
+                    Availability
+                  </Text>
+                  <AvailabilityPopover
+                    value={editForm.availabilityStatus}
+                    onChange={(next) => setEditForm((p) => ({ ...p, availabilityStatus: next }))}
+                    align="right"
                   />
-                </Pressable>
-                {editAvailabilityDropdownOpen && (
-                  <View style={[styles.inlineDropdownList, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                    {AVAILABILITY_OPTIONS.map((opt, idx) => {
-                      const active = editAvailability.value === opt.value;
-                      return (
-                        <Pressable
-                          key={opt.value}
-                          onPress={() => {
-                            Haptics.selectionAsync();
-                            setEditForm((p) => ({ ...p, availabilityStatus: opt.value }));
-                            setEditAvailabilityDropdownOpen(false);
-                          }}
-                          style={[
-                            styles.availabilityOptionRow,
-                            idx < AVAILABILITY_OPTIONS.length - 1 && {
-                              borderBottomWidth: StyleSheet.hairlineWidth,
-                              borderBottomColor: colors.border,
-                            },
-                          ]}
-                        >
-                          <View style={[styles.statusDotLg, { backgroundColor: opt.color }]} />
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.availabilityOptionLabel, { color: colors.foreground }]}>
-                              {opt.label}
-                            </Text>
-                            <Text style={[styles.availabilityOptionDesc, { color: colors.mutedForeground }]}>
-                              {opt.desc}
-                            </Text>
-                          </View>
-                          {active && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
+                </View>
               </View>
             </View>
 
@@ -1998,29 +1953,31 @@ export default function HubProfilePage() {
                 setMenuVisible(false);
                 handleOpenEdit();
               }}
-              style={[styles.menuItem, { borderBottomColor: colors.border }]}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
             >
-              <Ionicons name="pencil-outline" size={18} color={colors.primary} />
+              <Ionicons name="pencil-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>Edit Profile</Text>
             </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
               onPress={() => {
                 setMenuVisible(false);
                 router.push('/account/qr-code' as any);
               }}
-              style={[styles.menuItem, { borderBottomColor: colors.border }]}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
             >
-              <Ionicons name="qr-code-outline" size={18} color={colors.primary} />
+              <Ionicons name="qr-code-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>Show QR Code</Text>
             </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
               onPress={() => {
                 setMenuVisible(false);
                 router.push('/account/settings' as any);
               }}
-              style={[styles.menuItem, { borderBottomWidth: 0 }]}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
             >
-              <Ionicons name="settings-outline" size={18} color={colors.primary} />
+              <Ionicons name="settings-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>Settings</Text>
             </Pressable>
           </View>
@@ -2551,29 +2508,33 @@ const styles = StyleSheet.create({
   // Anchored Top-Right Dropdown Menu
   menuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.16)',
+    backgroundColor: 'transparent',
     justifyContent: 'flex-start',
     alignItems: 'flex-end',
     paddingRight: 16,
   },
   menuSheet: {
-    width: 210,
-    borderRadius: 16,
+    minWidth: 168,
+    paddingVertical: 4,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 2, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
     elevation: 10,
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   menuItemText: {
     fontSize: 14.5,

@@ -147,6 +147,7 @@ export interface Conversation {
   username?: string | null;
   handle?: string | null;
   avatar_url?: string | null;
+  cover_url?: string | null;
   peer_user_id?: string | null;
   profile_role?: string | null;
   online: boolean;

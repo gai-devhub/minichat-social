@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   PropsWithChildren,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -67,6 +68,7 @@ export type TeamMember = {
   name: string;
   username: string;
   avatarUrl?: string;
+  coverUrl?: string;
   role: 'admin' | 'member';
   joinedAt: string;
 };
@@ -83,12 +85,18 @@ export type Conversation = {
   username?: string;
   initials: string;
   avatarUrl?: string;
+  coverUrl?: string;
   online: boolean;
+  availabilityStatus?: string;
   userId?: string;
   profileRole?: string;
   avatarTone: 'coral' | 'mint' | 'gold';
   conversationType?: 'direct' | 'group' | 'channel' | 'saved';
   isTeam?: boolean;
+  isPublic?: boolean;
+  inviteCode?: string;
+  handle?: string;
+  allowComments?: boolean;
   isBlocked?: boolean;
   isMuted?: boolean;
   disappearingSeconds?: 0 | 86400 | 604800;
@@ -136,6 +144,7 @@ export type ChatContextValue = {
     sender?: 'me' | 'them',
   ) => Promise<void>;
   markRead: (conversationId: string) => Promise<void>;
+  setActiveConversationId: (conversationId: string | null) => void;
   editMessage: (conversationId: string, messageId: string, text: string) => Promise<void>;
   pinMessage: (conversationId: string, messageId: string, pinned: boolean) => Promise<void>;
   deleteMessage: (conversationId: string, messageId: string, scope?: 'me' | 'everyone') => Promise<void>;
@@ -154,6 +163,7 @@ export type ChatContextValue = {
       name: string;
       username: string;
       avatarUrl?: string;
+  coverUrl?: string;
     }>,
     teamAvatarUrl?: string,
   ) => Conversation;
@@ -283,6 +293,10 @@ export function ChatProvider({ children }: PropsWithChildren) {
   const [typingConversationIds, setTypingConversationIds] = useState<Set<string>>(new Set());
   const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
+  const activeConversationIdRef = useRef<string | null>(null);
+  const setActiveConversationId = useCallback((conversationId: string | null) => {
+    activeConversationIdRef.current = conversationId;
+  }, []);
   const callListenersRef = useRef<Set<(data: any) => void>>(new Set());
   const statusListenersRef = useRef<Set<(data: any) => void>>(new Set());
 
@@ -306,16 +320,24 @@ export function ChatProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!conversations.length) return;
-    const avatarUrls: (string | undefined)[] = [];
+    const imageUrls: (string | undefined)[] = [];
     for (const conversation of conversations) {
-      if (conversation.avatarUrl) avatarUrls.push(conversation.avatarUrl);
+      if (conversation.avatarUrl) imageUrls.push(conversation.avatarUrl);
+      if (conversation.coverUrl) imageUrls.push(conversation.coverUrl);
       if (conversation.teamMembers?.length) {
         for (const member of conversation.teamMembers.slice(0, 4)) {
-          if (member.avatarUrl) avatarUrls.push(member.avatarUrl);
+          if (member.avatarUrl) imageUrls.push(member.avatarUrl);
+        }
+      }
+      // Preload recent shared images in groups, channels, and direct chats
+      const recent = conversation.messages.slice(-6);
+      for (const msg of recent) {
+        if (msg.mediaUrl && (!msg.mediaType || msg.mediaType === 'image')) {
+          imageUrls.push(msg.mediaUrl);
         }
       }
     }
-    preloadImages(avatarUrls, 64);
+    preloadImages(imageUrls, 96);
   }, [conversations]);
 
   useEffect(() => {
@@ -444,17 +466,23 @@ export function ChatProvider({ children }: PropsWithChildren) {
       replyTo: m.reply_target_snapshot || m.reply_to || m.replyTo || undefined,
     }));
 
+    const isSaved = c.conversation_type === 'saved';
+
     return {
       id: String(c.id),
-      name: c.name,
+      name: isSaved ? 'Me' : c.name,
       username: c.username
         ? c.username.startsWith('@')
           ? c.username
           : `@${c.username}`
         : undefined,
-      initials,
-      avatarUrl: normalizeServerMediaUrl(c.avatar_url),
+      initials: isSaved ? (user?.fullName?.slice(0, 2).toUpperCase() || 'ME') : initials,
+      avatarUrl: isSaved
+        ? (normalizeServerMediaUrl(c.avatar_url) || normalizeServerMediaUrl(user?.avatarUrl) || user?.avatarUrl)
+        : normalizeServerMediaUrl(c.avatar_url),
+      coverUrl: normalizeServerMediaUrl(c.cover_url),
       online: Boolean(c.online ?? peerMember?.user?.is_online),
+      availabilityStatus: c.availability_status || undefined,
       userId: c.peer_user_id
         ? String(c.peer_user_id)
         : peerMember?.user_id
@@ -464,6 +492,10 @@ export function ChatProvider({ children }: PropsWithChildren) {
       avatarTone: (c.avatar_tone as any) || 'coral',
       conversationType: c.conversation_type || (c.is_team ? 'group' : 'direct'),
       isTeam: c.is_team,
+      isPublic: Boolean(c.is_public),
+      inviteCode: c.invite_code || undefined,
+      handle: c.handle || undefined,
+      allowComments: Boolean(c.allow_comments),
       isBlocked: Boolean(c.is_blocked) || blockedConversations.has(String(c.id)),
       isMuted: Boolean(c.is_muted),
       disappearingSeconds: c.disappearing_seconds || 0,
@@ -692,6 +724,32 @@ export function ChatProvider({ children }: PropsWithChildren) {
               return;
             }
 
+            if (data.type === 'messages_read') {
+              const targetConvId = String(data.conversation_id || '');
+              const readerId = String(data.reader_id || '');
+              const readByMe = Boolean(user?.id && readerId === String(user.id));
+              setConversations((current) =>
+                current.map((conversation) =>
+                  conversation.id === targetConvId
+                    ? {
+                        ...conversation,
+                        messages: conversation.messages.map((message) => {
+                          if (message.status === 'blocked') return message;
+                          if (readByMe && message.sender === 'them') {
+                            return { ...message, status: 'read' };
+                          }
+                          if (!readByMe && message.sender === 'me') {
+                            return { ...message, status: 'read' };
+                          }
+                          return message;
+                        }),
+                      }
+                    : conversation,
+                ),
+              );
+              return;
+            }
+
             if (data.type === 'conversation_history_cleared' && String(data.user_id) === String(user?.id)) {
               setConversations((current) => current.map((conversation) => conversation.id === String(data.conversation_id)
                 ? { ...conversation, messages: [] }
@@ -710,6 +768,11 @@ export function ChatProvider({ children }: PropsWithChildren) {
                 Boolean(message.is_me) ||
                 (user?.id && message.sender_id === user.id) ||
                 message.sender === 'me';
+
+              const isViewingThisChat =
+                !isMine &&
+                Boolean(conversation_id) &&
+                activeConversationIdRef.current === String(conversation_id);
 
               const incomingMsg: Message = {
                 id: String(message.id),
@@ -742,10 +805,14 @@ export function ChatProvider({ children }: PropsWithChildren) {
                 sender: isMine ? 'me' : 'them',
                 status: message.status === 'blocked'
                   ? 'blocked'
-                  : message.status === 'read'
+                  : (message.status === 'read' || isViewingThisChat)
                     ? 'read'
                     : 'sent',
               };
+
+              if (isViewingThisChat) {
+                void markRead(String(conversation_id));
+              }
 
               setConversations((current) => {
                 const convIndex = current.findIndex(
@@ -814,7 +881,13 @@ export function ChatProvider({ children }: PropsWithChildren) {
                 const matchesUser = Boolean(presenceUserId && conversation.userId === presenceUserId);
                 const matchesUsername = Boolean(presenceUsername && conversationUsername === presenceUsername);
                 return matchesUser || matchesUsername
-                  ? { ...conversation, online: Boolean(data.online) }
+                  ? {
+                      ...conversation,
+                      online: Boolean(data.online),
+                      ...(data.availability_status !== undefined
+                        ? { availabilityStatus: String(data.availability_status) }
+                        : {}),
+                    }
                   : conversation;
               }));
             }
@@ -1159,6 +1232,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
       name: string;
       username: string;
       avatarUrl?: string;
+  coverUrl?: string;
     }>,
     teamAvatarUrl?: string,
   ): Conversation => {
@@ -1559,6 +1633,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
       sendMessage,
       logCall,
       markRead,
+      setActiveConversationId,
       editMessage,
       pinMessage,
       deleteMessage,
