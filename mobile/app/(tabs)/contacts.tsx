@@ -720,20 +720,6 @@ export default function ContactsScreen() {
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                      {!p.is_contact && (
-                        <Pressable
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            void handleAdd(p);
-                          }}
-                          hitSlop={8}
-                          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-                        >
-                          <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.primary }]}>
-                            Add
-                          </Text>
-                        </Pressable>
-                      )}
                       <Pressable
                         onPress={(e) => {
                           e.stopPropagation();
