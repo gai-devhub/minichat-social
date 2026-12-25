@@ -218,10 +218,14 @@ export function ChannelInfoModal({
         <View
           style={[
             styles.sheet,
-            { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) },
+            { backgroundColor: colors.background },
           ]}
         >
-          <ScrollView showsVerticalScrollIndicator={false} bounces>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            bounces
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 16 }}
+          >
             {/* Full-Bleed Cover Banner */}
             <View style={styles.coverBanner}>
               {coverUri ? (
