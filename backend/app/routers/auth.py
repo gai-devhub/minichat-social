@@ -2182,6 +2182,11 @@ def request_auth_otp(
             delivery_mode = "smtp"
             dev_code = None
             message = f"We sent a 6-digit verification code to {normalized}."
+        elif delivery.get("method") == "smtp_failed":
+            raise HTTPException(
+                status_code=502,
+                detail="Could not send verification email right now. Please try again.",
+            )
         else:
             delivery_mode = "dev"
             if allow_dev_code:

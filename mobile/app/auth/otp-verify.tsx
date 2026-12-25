@@ -259,7 +259,7 @@ export default function OtpVerifyScreen() {
           </Text>
 
           {/* Dev Mode Quick-Fill Banner (when SMS/SMTP isn't configured in dev) */}
-          {devCode ? (
+          {channel === 'phone' && devCode ? (
             <Pressable
               onPress={handleAutofillDevCode}
               style={[
