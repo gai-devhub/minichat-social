@@ -859,7 +859,7 @@ export default function HubProfilePage() {
                 <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
                 <Ionicons name="qr-code-outline" size={13} color={colors.primary} style={{ marginLeft: 4 }} />
               </View>
-              <Text style={[styles.flexItemValue, { color: colors.primary }]} numberOfLines={1}>
+              <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
                 {profile.handle || '@username'}
               </Text>
             </Pressable>
