@@ -713,6 +713,14 @@ export default function HubProfilePage() {
                 )}
               </View>
             </Pressable>
+
+            <View style={styles.availabilityUnderCover}>
+              <AvailabilityPopover
+                value={profile.availabilityStatus}
+                onChange={(val) => void handleSelectAvailability(val)}
+                align="right"
+              />
+            </View>
           </View>
 
           <View style={styles.nameBlock}>
@@ -723,14 +731,6 @@ export default function HubProfilePage() {
               <Text style={[styles.handleText, { color: colors.primary }]} numberOfLines={1}>
                 {profile.handle || '@username'}
               </Text>
-              <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
-              <View style={styles.metaPopoverWrap}>
-                <AvailabilityPopover
-                  value={profile.availabilityStatus}
-                  onChange={(val) => void handleSelectAvailability(val)}
-                  align="left"
-                />
-              </View>
               {Boolean(profile.location) && (
                 <>
                   <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
@@ -2082,6 +2082,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     marginTop: -44,
+  },
+  availabilityUnderCover: {
+    marginBottom: 14,
   },
   squircleAvatarRing: {
     position: 'relative',
