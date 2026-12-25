@@ -292,9 +292,9 @@ export default function ChannelsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, compact && { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }]}>
         <View>
-          <Text style={[styles.title, compact && { fontSize: 20 }, { color: colors.foreground }]}>Channels</Text>
-          <Text style={[styles.subtitle, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]}>
-            Broadcast channels &amp; updates
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>BROADCAST &amp; UPDATES</Text>
+          <Text style={[styles.title, compact && { fontSize: 24, marginTop: 0 }, { color: colors.foreground }]}>
+            Channels
           </Text>
         </View>
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
@@ -942,7 +942,8 @@ export default function ChannelsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  title: { fontSize: 22, fontWeight: '700' },
+  eyebrow: { fontFamily: 'Inter_700Bold', fontSize: 10, letterSpacing: 1.6 },
+  title: { fontFamily: 'Inter_700Bold', fontSize: 30, letterSpacing: -1.0, marginTop: 2 },
   subtitle: { fontSize: 13, marginTop: 2 },
   headerActions: { flexDirection: 'row', gap: 8 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
