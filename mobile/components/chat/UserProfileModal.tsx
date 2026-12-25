@@ -463,9 +463,12 @@ export function UserProfileModal({
               </View>
             </View>
 
-            <Text style={[styles.bioText, { color: effectiveBio ? colors.foreground : colors.mutedForeground }]}>
-              {effectiveBio || 'Hey there! I am using MiniChat.'}
-            </Text>
+            <View style={styles.bioBlock}>
+              <Text style={[styles.bioLabel, { color: colors.mutedForeground }]}>Bio</Text>
+              <Text style={[styles.bioText, { color: effectiveBio ? colors.foreground : colors.mutedForeground }]}>
+                {effectiveBio || 'Hey there! I am using MiniChat.'}
+              </Text>
+            </View>
           </View>
 
           {/* 4. Flat Flex Stats Strip */}
@@ -866,10 +869,17 @@ const styles = StyleSheet.create({
   metaInlineText: {
     fontSize: 13,
   },
+  bioBlock: {
+    marginTop: 12,
+  },
+  bioLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
   bioText: {
     fontSize: 14.5,
     lineHeight: 21,
-    marginTop: 10,
   },
   socialsRow: {
     flexDirection: 'row',
