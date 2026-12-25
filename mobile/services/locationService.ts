@@ -24,6 +24,35 @@ function formatPlacemark(place: Location.LocationGeocodedAddress): string {
   return unique.join(', ');
 }
 
+function isAppleSimulatorDefaultCoords(lat: number, lon: number): boolean {
+  // Apple iOS Simulator defaults to San Francisco (37.785834, -122.406417) or Apple Park (37.3318, -122.0312)
+  const nearSF = Math.abs(lat - 37.785834) < 0.02 && Math.abs(lon - -122.406417) < 0.02;
+  const nearCupertino = Math.abs(lat - 37.3318) < 0.02 && Math.abs(lon - -122.0312) < 0.02;
+  return nearSF || nearCupertino;
+}
+
+async function detectLocationFromIp(): Promise<DetectedLocation | null> {
+  try {
+    const res = await fetch('https://ipwho.is/', { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.success) return null;
+    const parts = [data.city || data.region, data.country]
+      .map((s: unknown) => (typeof s === 'string' ? s.trim() : ''))
+      .filter(Boolean);
+    const unique = parts.filter(
+      (part: string, idx: number) => parts.findIndex((p: string) => p.toLowerCase() === part.toLowerCase()) === idx,
+    );
+    if (!unique.length) return null;
+    return {
+      location: unique.join(', '),
+      timezone: (typeof data.timezone?.id === 'string' && data.timezone.id) || getDeviceTimezone(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function detectDeviceLocation(options?: {
   requestPermission?: boolean;
 }): Promise<{ data: DetectedLocation | null; permissionDenied?: boolean; error?: string }> {
@@ -49,18 +78,30 @@ export async function detectDeviceLocation(options?: {
       };
     }
 
-    let position = await Location.getLastKnownPositionAsync({
-      maxAge: 1000 * 60 * 30, // 30 minutes
-    }).catch(() => null);
-
-    if (!position) {
-      position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-    }
+    const position = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    }).catch(() =>
+      Location.getLastKnownPositionAsync({
+        maxAge: 1000 * 60 * 10,
+      }).catch(() => null),
+    );
 
     if (!position?.coords) {
+      const ipFallback = await detectLocationFromIp();
+      if (ipFallback) return { data: ipFallback };
       return { data: null, error: 'Could not determine your current coordinates.' };
+    }
+
+    // If iOS Simulator is returning Apple's hardcoded San Francisco default while the
+    // machine's timezone is outside the Americas, resolve the real location via IP.
+    const tz = getDeviceTimezone();
+    if (
+      isAppleSimulatorDefaultCoords(position.coords.latitude, position.coords.longitude) &&
+      tz &&
+      !tz.startsWith('America/')
+    ) {
+      const ipFallback = await detectLocationFromIp();
+      if (ipFallback) return { data: ipFallback };
     }
 
     const placemarks = await Location.reverseGeocodeAsync({
@@ -77,7 +118,7 @@ export async function detectDeviceLocation(options?: {
     return {
       data: {
         location: formatted,
-        timezone: getDeviceTimezone(),
+        timezone: tz,
       },
     };
   } catch (err) {
