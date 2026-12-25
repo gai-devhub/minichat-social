@@ -480,13 +480,6 @@ export function UserProfileModal({
           >
             <View style={styles.statCell}>
               <Text style={[styles.statNumber, { color: colors.foreground }]}>
-                {contactsCount}
-              </Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Contacts</Text>
-            </View>
-            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-            <View style={styles.statCell}>
-              <Text style={[styles.statNumber, { color: colors.foreground }]}>
                 {messagesCount}
               </Text>
               <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Messages</Text>
