@@ -713,11 +713,11 @@ export default function HubProfilePage() {
                   showStatusDot={false}
                 />
               </View>
-              <View style={[styles.avatarCameraBadge, { backgroundColor: colors.background }]}>
+              <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary }]}>
                 {uploadingAvatar ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Ionicons name="camera-outline" size={15} color={colors.primary} />
+                  <Ionicons name="camera" size={13} color="#FFFFFF" />
                 )}
               </View>
             </Pressable>
@@ -1444,20 +1444,28 @@ export default function HubProfilePage() {
                 onPress={() => void pickAndUploadImage('avatar', false)}
                 style={styles.editSquircleAvatarWrap}
               >
-                <UserAvatar
-                  url={editForm.avatarUrl}
-                  name={editForm.name || 'User'}
-                  size={84}
-                  shape="squircle"
-                  showStatusDot={false}
-                />
-              <View style={[styles.avatarCameraBadge, { backgroundColor: colors.background }]}>
-                {uploadingAvatar ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Ionicons name="camera-outline" size={15} color={colors.primary} />
-                )}
-              </View>
+                <View
+                  style={[
+                    styles.squircleAvatarFrame,
+                    { borderColor: colors.background, backgroundColor: colors.card },
+                  ]}
+                >
+                  <UserAvatar
+                    url={editForm.avatarUrl}
+                    name={editForm.name || 'User'}
+                    size={84}
+                    shape="squircle"
+                    borderRadius={18}
+                    showStatusDot={false}
+                  />
+                </View>
+                <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary }]}>
+                  {uploadingAvatar ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="camera" size={13} color="#FFFFFF" />
+                  )}
+                </View>
               </Pressable>
             </View>
 
