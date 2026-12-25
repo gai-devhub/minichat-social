@@ -650,9 +650,6 @@ export default function ChatBackupScreen() {
               </>
             ) : e2eModalMode === 'disable' ? (
               <>
-                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                  Turn Off Encrypted Backup
-                </Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
                   Enter your current{' '}
                   {meta?.e2e_secret_type === 'passcode' ? '6-digit passcode' : 'password'} to turn
@@ -694,9 +691,6 @@ export default function ChatBackupScreen() {
               </>
             ) : (
               <>
-                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                  {e2eModalMode === 'change' ? 'Change Backup Protection' : 'Set Backup Protection'}
-                </Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
                   Choose a 6-digit passcode or custom password to lock your cloud backups across devices.
                 </Text>
@@ -915,7 +909,7 @@ export default function ChatBackupScreen() {
                     >
                       <Ionicons name={p.icon} size={22} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.rowTitle, { color: colors.foreground }]}>{p.label}</Text>
+                        <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 15.5, color: colors.foreground }}>{p.label}</Text>
                         <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>{p.subtitle}</Text>
                       </View>
                       {selected && <Ionicons name="checkmark" size={22} color={colors.primary} />}
@@ -961,7 +955,7 @@ export default function ChatBackupScreen() {
                         { backgroundColor: pressed ? colors.card : 'transparent' },
                       ]}
                     >
-                      <Text style={[styles.rowTitle, { color: colors.foreground, flex: 1 }]}>{f.label}</Text>
+                      <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 15.5, color: colors.foreground, flex: 1 }}>{f.label}</Text>
                       {selected && <Ionicons name="checkmark" size={22} color={colors.primary} />}
                     </Pressable>
                     {idx < FREQUENCIES.length - 1 && (
