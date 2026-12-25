@@ -646,7 +646,9 @@ export default function ContactsScreen() {
               </View>
             ) : null
           }
-          renderItem={({ item: row }) => {
+          renderItem={({ item: row, index }) => {
+            const nextRow = contactRows[index + 1];
+            const showBottomDivider = Boolean(nextRow && nextRow.kind === row.kind);
             if (row.kind === 'self') {
               return renderSavedMessagesRow();
             }
@@ -709,7 +711,15 @@ export default function ContactsScreen() {
                     size={compact ? 36 : 44}
                     showStatusDot={false}
                   />
-                  <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                  <View
+                    style={[
+                      styles.listRowBody,
+                      compact && { paddingVertical: 8 },
+                      showBottomDivider
+                        ? { borderBottomColor: colors.border }
+                        : { borderBottomWidth: 0 },
+                    ]}
+                  >
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
                         {p.full_name}
@@ -748,7 +758,7 @@ export default function ContactsScreen() {
             }
             if (row.kind === 'phone') {
               const p = row.item;
-              const isOnMiniChat = Boolean(p.matchedUser);
+              const matched = p.matchedUser;
               return (
                 <Pressable
                   disabled={busyPhoneId === p.id}
@@ -761,24 +771,59 @@ export default function ContactsScreen() {
                 >
                   <UserAvatar
                     name={p.name}
-                    url={p.matchedUser?.avatar_url || p.imageUri}
+                    url={matched?.avatar_url || p.imageUri}
                     size={compact ? 36 : 44}
                     showStatusDot={false}
                   />
-                  <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                  <View
+                    style={[
+                      styles.listRowBody,
+                      compact && { paddingVertical: 8 },
+                      showBottomDivider
+                        ? { borderBottomColor: colors.border }
+                        : { borderBottomWidth: 0 },
+                    ]}
+                  >
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
                         {p.name}
                       </Text>
                       <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
-                        {p.matchedUser
-                          ? `@${p.matchedUser.username}${p.phone ? ` · ${p.phone}` : ''}`
+                        {matched
+                          ? `@${matched.username}${p.phone ? ` · ${p.phone}` : ''}`
                           : (p.phone || p.email || 'Phone contact')}
                       </Text>
                     </View>
-                    <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.primary }]}>
-                      {busyPhoneId === p.id ? 'Opening…' : isOnMiniChat ? 'Chat' : 'Invite'}
-                    </Text>
+                    {matched ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            void handleCallPerson(matched);
+                          }}
+                          hitSlop={8}
+                          accessibilityLabel={`Call ${p.name}`}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                        >
+                          <Ionicons name="call-outline" size={18} color={colors.primary} />
+                        </Pressable>
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            void handleOpenPhoneContact(p);
+                          }}
+                          hitSlop={8}
+                          accessibilityLabel={`Message ${p.name}`}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                        >
+                          <Ionicons name="chatbubble-outline" size={18} color={colors.mutedForeground} />
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.primary }]}>
+                        {busyPhoneId === p.id ? 'Opening…' : 'Invite'}
+                      </Text>
+                    )}
                   </View>
                 </Pressable>
               );
@@ -794,7 +839,15 @@ export default function ContactsScreen() {
                 onPress={() => void openChat(item.user)}
               >
                 <UserAvatar name={item.nickname || item.user.full_name} url={item.user.avatar_url} size={compact ? 36 : 44} showStatusDot={false} />
-                <View style={[styles.listRowBody, compact && { paddingVertical: 8 }, { borderBottomColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.listRowBody,
+                    compact && { paddingVertical: 8 },
+                    showBottomDivider
+                      ? { borderBottomColor: colors.border }
+                      : { borderBottomWidth: 0 },
+                  ]}
+                >
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={[styles.rowTitle, compact && { fontSize: 14 }, { color: colors.foreground }]} numberOfLines={1}>
                       {item.nickname || item.user.full_name}
@@ -803,9 +856,30 @@ export default function ContactsScreen() {
                       @{item.user.username}
                     </Text>
                   </View>
-                  <Pressable onPress={() => void handleRemove(item.contact_user_id)} style={styles.smallBtn} hitSlop={6}>
-                    <Ionicons name="person-remove-outline" size={compact ? 16 : 18} color={colors.mutedForeground} />
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        void handleCallPerson(item.user);
+                      }}
+                      hitSlop={8}
+                      accessibilityLabel={`Call ${item.nickname || item.user.full_name}`}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <Ionicons name="call-outline" size={18} color={colors.primary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        void openChat(item.user);
+                      }}
+                      hitSlop={8}
+                      accessibilityLabel={`Message ${item.nickname || item.user.full_name}`}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <Ionicons name="chatbubble-outline" size={18} color={colors.mutedForeground} />
+                    </Pressable>
+                  </View>
                 </View>
               </Pressable>
             );
