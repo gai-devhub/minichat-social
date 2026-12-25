@@ -512,7 +512,7 @@ export function UserProfileModal({
                   <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
                   <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
                 </View>
-                <Text style={[styles.flexItemValue, { color: colors.primary }]} numberOfLines={1}>
+                <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
                   {effectiveHandle}
                 </Text>
               </View>
