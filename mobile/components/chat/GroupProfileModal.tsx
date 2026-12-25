@@ -62,8 +62,8 @@ export function GroupProfileModal({
 
   const isChannel = conversation?.conversationType === 'channel';
   const communityKindLabel = isChannel ? 'Channel' : 'Group';
-  const teamName = conversation?.name || communityKindLabel;
-  const teamAbout = conversation?.teamAbout || 'No description provided.';
+  const groupName = conversation?.name || communityKindLabel;
+  const groupAbout = conversation?.teamAbout || 'No description provided.';
   const inviteUrl = inviteCode ? `https://minichat.social/join/${inviteCode}` : '';
 
   const handleGenerateInviteLink = async () => {
@@ -95,7 +95,7 @@ export function GroupProfileModal({
     Haptics.selectionAsync();
     try {
       await Share.share({
-        message: `Join ${teamName} on MiniChat: ${inviteUrl}`,
+        message: `Join ${groupName} on MiniChat: ${inviteUrl}`,
         url: inviteUrl,
       });
     } catch {
@@ -167,7 +167,7 @@ export function GroupProfileModal({
   const handleRemoveMember = (memberId: string, memberName: string) => {
     Alert.alert(
       'Remove Member',
-      `Are you sure you want to remove ${memberName} from the team?`,
+      `Are you sure you want to remove ${memberName} from this group?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -185,7 +185,7 @@ export function GroupProfileModal({
   const handleBlockMember = (member: any) => {
     Alert.alert(
       'Block and remove member',
-      `Block ${member.name} and remove them from this team?`,
+      `Block ${member.name} and remove them from this group?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -247,7 +247,7 @@ export function GroupProfileModal({
           >
             {/* Full-Bleed Cover Image Banner + Floating Close + Overlapping Squircle Avatar */}
             <View style={{ marginBottom: 14 }}>
-              <View style={{ height: 152, width: '100%', position: 'relative', overflow: 'hidden' }}>
+              <View style={{ height: 180, width: '100%', position: 'relative', overflow: 'hidden' }}>
                 {conversation?.coverUrl ? (
                   <>
                     <Image
@@ -332,7 +332,7 @@ export function GroupProfileModal({
                 </View>
 
                 <Text style={[styles.heroName, compact && styles.heroNameCompact, { color: colors.foreground, marginTop: 10 }]}>
-                  {teamName}
+                  {groupName}
                 </Text>
                 <Text
                   style={[
@@ -361,7 +361,7 @@ export function GroupProfileModal({
                 About
               </Text>
               <Text style={[styles.bodyText, compact && styles.bodyTextCompact, { color: colors.mutedForeground }]}>
-                {teamAbout}
+                {groupAbout}
               </Text>
             </View>
 
