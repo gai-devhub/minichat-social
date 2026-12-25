@@ -720,22 +720,30 @@ export default function HubProfilePage() {
               {profile.name || 'Your Name'}
             </Text>
             <View style={styles.metaInlineRow}>
-              <Text style={[styles.handleText, { color: colors.primary }]}>
+              <Text style={[styles.handleText, { color: colors.primary }]} numberOfLines={1}>
                 {profile.handle || '@username'}
               </Text>
               <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
-              <AvailabilityPopover
-                value={profile.availabilityStatus}
-                onChange={(val) => void handleSelectAvailability(val)}
-                align="left"
-              />
+              <View style={styles.metaPopoverWrap}>
+                <AvailabilityPopover
+                  value={profile.availabilityStatus}
+                  onChange={(val) => void handleSelectAvailability(val)}
+                  align="left"
+                />
+              </View>
               {Boolean(profile.location) && (
                 <>
                   <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
-                  <Ionicons name="location-outline" size={13} color={colors.mutedForeground} />
-                  <Text style={[styles.metaInlineText, { color: colors.mutedForeground }]} numberOfLines={1}>
-                    {profile.location}
-                  </Text>
+                  <View style={styles.metaLocationWrap}>
+                    <Ionicons name="location-outline" size={13} color={colors.mutedForeground} />
+                    <Text
+                      style={[styles.metaInlineText, { color: colors.mutedForeground }]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {profile.location}
+                    </Text>
+                  </View>
                 </>
               )}
             </View>
@@ -2111,17 +2119,29 @@ const styles = StyleSheet.create({
   },
   metaInlineRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     gap: 5,
     marginTop: 4,
   },
+  metaPopoverWrap: {
+    flexShrink: 0,
+  },
+  metaLocationWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flex: 1,
+    minWidth: 0,
+  },
   handleText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
+    flexShrink: 0,
   },
   dotSep: {
-    fontSize: 14,
+    fontSize: 13.5,
+    flexShrink: 0,
   },
   onlineDot: {
     width: 6,
@@ -2130,7 +2150,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#22C55E',
   },
   metaInlineText: {
-    fontSize: 13,
+    fontSize: 12.5,
+    flexShrink: 1,
   },
   bioText: {
     fontSize: 14.5,
