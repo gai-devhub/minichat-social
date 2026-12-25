@@ -791,7 +791,7 @@ export default function DataSettingsScreen() {
                         )}
                       </View>
                       {getModalActiveValue() === opt.value && (
-                        <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
+                        <Ionicons name="checkmark" size={20} color={colors.primary} />
                       )}
                     </Pressable>
                     {idx < getModalOptions().length - 1 && (
@@ -1206,8 +1206,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   optionText: {
-    fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 15.5,
+    fontFamily: 'Inter_400Regular',
   },
   optionSub: {
     fontSize: 12,

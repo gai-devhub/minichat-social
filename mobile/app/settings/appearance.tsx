@@ -1300,19 +1300,22 @@ export default function AppearanceScreen() {
               styles.modalCard,
               {
                 backgroundColor: colors.background,
-                paddingBottom: Math.max(insets.bottom + 16, 36),
+                paddingHorizontal: 0,
+                paddingTop: 0,
+                borderTopLeftRadius: 28,
+                borderTopRightRadius: 28,
+                paddingBottom: Math.max(insets.bottom + 16, 32),
               },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                Default View-Once / Twice Mode
-              </Text>
-              <ModalCloseButton onPress={() => setShowViewLimitModal(false)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="APPEARANCE"
+              title="Default View-Once / Twice Mode"
+              onClose={() => setShowViewLimitModal(false)}
+            />
 
-            <View style={styles.modalBody}>
+            <View style={[styles.modalBody, { paddingHorizontal: 20 }]}>
               <View style={styles.optionsList}>
                 {VIEW_LIMIT_OPTIONS.map((opt, idx) => (
                   <React.Fragment key={opt.value}>
@@ -1325,7 +1328,7 @@ export default function AppearanceScreen() {
                       }}
                     >
                       <View style={styles.modalOptionTextWrap}>
-                        <Text style={[styles.modalOptionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                        <Text style={[styles.modalOptionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamily }]}>
                           {opt.label}
                         </Text>
                         <Text style={[styles.modalOptionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>

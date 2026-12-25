@@ -1142,7 +1142,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   modalOptionTitle: {
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_400Regular',
     fontSize: 15.5,
   },
   modalOptionSubtitle: {

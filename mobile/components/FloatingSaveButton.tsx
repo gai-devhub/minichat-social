@@ -18,11 +18,12 @@ export interface FloatingSaveButtonProps {
   visible?: boolean;
   accessibilityLabel?: string;
   bottomOffset?: number;
+  icon?: keyof typeof Ionicons.glyphMap;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Reusable squircle floating save button (bottom-right) used across Profile and Settings pages.
+ * Reusable floating action button (bottom-right) used across Profile and Settings pages.
  */
 export function FloatingSaveButton({
   onPress,
@@ -31,6 +32,7 @@ export function FloatingSaveButton({
   visible = true,
   accessibilityLabel = 'Save changes',
   bottomOffset = 0,
+  icon = 'checkmark',
   style,
 }: FloatingSaveButtonProps) {
   const colors = useColors();
@@ -67,7 +69,7 @@ export function FloatingSaveButton({
       {loading ? (
         <ActivityIndicator size="small" color={colors.primary} />
       ) : (
-        <Ionicons name="checkmark" size={18} color={colors.primary} />
+        <Ionicons name={icon} size={18} color={colors.primary} />
       )}
     </Pressable>
   );
