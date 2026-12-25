@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { Text, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
@@ -66,9 +67,20 @@ export default function ChannelsScreen() {
   );
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [channelFilter, setChannelFilter] = useState<'all' | 'subscribed' | 'discover'>('all');
   const [items, setItems] = useState<DiscoverCommunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const filteredItems = useMemo(() => {
+    if (channelFilter === 'subscribed') {
+      return items.filter((item) => item.is_member);
+    }
+    if (channelFilter === 'discover') {
+      return items.filter((item) => !item.is_member);
+    }
+    return items;
+  }, [items, channelFilter]);
 
   const [createVisible, setCreateVisible] = useState(false);
   const [createStep, setCreateStep] = useState<1 | 2>(1);
@@ -294,6 +306,17 @@ export default function ChannelsScreen() {
             </Pressable>
           )}
         </View>
+        <SegmentedFilter<'all' | 'subscribed' | 'discover'>
+          value={channelFilter}
+          onChange={setChannelFilter}
+          align="right"
+          accessibilityLabel="Filter channels"
+          options={[
+            { key: 'all', label: 'All', badge: items.length },
+            { key: 'subscribed', label: 'Subscribed', badge: items.filter((i) => i.is_member).length },
+            { key: 'discover', label: 'Discover', badge: items.filter((i) => !i.is_member).length },
+          ]}
+        />
       </View>
 
       {loading ? (
@@ -302,7 +325,7 @@ export default function ChannelsScreen() {
         </View>
       ) : (
         <FlatList
-          data={items}
+          data={filteredItems}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
