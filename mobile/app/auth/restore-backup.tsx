@@ -67,11 +67,24 @@ export default function RestoreBackupScreen() {
   useEffect(() => {
     (async () => {
       try {
+        if (params.isNewUser === '1') {
+          router.replace('/auth/profile-setup' as any);
+          return;
+        }
         const [meta, locals] = await Promise.all([
           fetchBackupSettings(),
           listLocalBackups(),
         ]);
         setServerMeta(meta);
+        const hasAnyBackup = Boolean(meta?.last_backup_at) || locals.length > 0;
+        if (!hasAnyBackup) {
+          if (requiresProfileSetup) {
+            router.replace('/auth/profile-setup' as any);
+          } else {
+            router.replace('/(tabs)/messages' as any);
+          }
+          return;
+        }
         if (locals.length > 0) {
           try {
             const inspected = await inspectBackupFile(

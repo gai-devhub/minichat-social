@@ -73,21 +73,33 @@ export default function OtpVerifyScreen() {
       router.replace({
         pathname: '/auth/two-step-verify' as any,
         params: {
-          next: 'restore',
+          next: !res.isNewUser && res.hasBackup ? 'restore' : 'home',
           requiresProfileSetup: res.requiresProfileSetup ? '1' : '0',
+          hasBackup: res.hasBackup ? '1' : '0',
         },
       });
       return;
     }
 
-    router.replace({
-      pathname: '/auth/restore-backup' as any,
-      params: {
-        isNewUser: res.isNewUser ? '1' : '0',
-        requiresProfileSetup: res.requiresProfileSetup ? '1' : '0',
-        hasBackup: res.hasBackup ? '1' : '0',
-      },
-    });
+    // Only show Backup & Restore if this email/phone already has an account AND a backup
+    if (!res.isNewUser && res.hasBackup) {
+      router.replace({
+        pathname: '/auth/restore-backup' as any,
+        params: {
+          isNewUser: '0',
+          requiresProfileSetup: res.requiresProfileSetup ? '1' : '0',
+          hasBackup: '1',
+        },
+      });
+      return;
+    }
+
+    if (res.isNewUser || res.requiresProfileSetup) {
+      router.replace('/auth/profile-setup' as any);
+      return;
+    }
+
+    router.replace('/(tabs)/messages' as any);
   };
 
   const handleDigitChange = (raw: string, index: number) => {

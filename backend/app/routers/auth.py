@@ -1956,7 +1956,12 @@ def _find_user_by_channel(
     if channel == "email":
         return (
             db.query(models.UserAccount)
-            .filter(func.lower(models.UserAccount.email) == normalized_identifier)
+            .filter(
+                or_(
+                    func.lower(models.UserAccount.email) == normalized_identifier,
+                    func.lower(models.UserAccount.recovery_email) == normalized_identifier,
+                )
+            )
             .first()
         )
     # Phone lookup: compare stripped digits so formatted legacy phones still match

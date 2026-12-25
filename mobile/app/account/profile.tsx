@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { AvailabilityPopover } from '@/components/AvailabilityPopover';
 import { FloatingSaveButton } from '@/components/FloatingSaveButton';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { StatusStory, StoryViewerModal } from '@/components/stories';
@@ -721,28 +722,11 @@ export default function HubProfilePage() {
                 {profile.handle || '@username'}
               </Text>
               <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setAvailabilityDropdownOpen(true);
-                }}
-                style={({ pressed }) => [
-                  styles.availabilityPill,
-                  {
-                    backgroundColor: `${currentAvailability.color}18`,
-                    borderColor: `${currentAvailability.color}40`,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-                hitSlop={6}
-                accessibilityLabel="Change availability status"
-              >
-                <View style={[styles.onlineDot, { backgroundColor: currentAvailability.color }]} />
-                <Text style={[styles.availabilityPillText, { color: colors.foreground }]}>
-                  {currentAvailability.label}
-                </Text>
-                <Ionicons name="chevron-down" size={12} color={colors.mutedForeground} />
-              </Pressable>
+              <AvailabilityPopover
+                value={profile.availabilityStatus}
+                onChange={(val) => void handleSelectAvailability(val)}
+                align="left"
+              />
               {Boolean(profile.location) && (
                 <>
                   <Text style={[styles.dotSep, { color: colors.mutedForeground }]}>·</Text>

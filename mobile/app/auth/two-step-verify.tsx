@@ -24,9 +24,10 @@ export default function TwoStepVerifyPage() {
   const insets = useSafeAreaInsets();
   const { verifyTwoStep, pendingTwoStepUser } = useAuth();
   const { isPasscodeSet } = usePasscode();
-  const { next, requiresProfileSetup } = useLocalSearchParams<{
+  const { next, requiresProfileSetup, hasBackup } = useLocalSearchParams<{
     next?: string;
     requiresProfileSetup?: string;
+    hasBackup?: string;
   }>();
 
   const [password, setPassword] = useState('');
@@ -47,11 +48,13 @@ export default function TwoStepVerifyPage() {
 
     if (result.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (next === 'restore') {
+      if (next === 'restore' && hasBackup === '1') {
         router.replace({
           pathname: '/auth/restore-backup' as any,
-          params: { requiresProfileSetup: requiresProfileSetup || '0' },
+          params: { requiresProfileSetup: requiresProfileSetup || '0', hasBackup: '1' },
         });
+      } else if (requiresProfileSetup === '1') {
+        router.replace('/auth/profile-setup' as any);
       } else if (isPasscodeSet) {
         router.replace('/auth/passcode-verify' as any);
       } else {
