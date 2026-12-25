@@ -464,7 +464,7 @@ export function UserProfileModal({
             </View>
 
             <View style={styles.bioBlock}>
-              <Text style={[styles.bioLabel, { color: colors.mutedForeground }]}>Bio</Text>
+              <Text style={[styles.bioLabel, { color: colors.primary }]}>BIO</Text>
               <Text style={[styles.bioText, { color: effectiveBio ? colors.foreground : colors.mutedForeground }]}>
                 {effectiveBio || 'Hey there! I am using MiniChat.'}
               </Text>
@@ -873,9 +873,10 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   bioLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginBottom: 2,
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 4,
   },
   bioText: {
     fontSize: 14.5,
