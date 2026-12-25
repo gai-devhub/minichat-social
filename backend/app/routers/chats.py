@@ -1990,12 +1990,26 @@ def discover_communities(
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> Any:
-    """Discover public broadcast channels and public groups."""
+    """Discover public broadcast channels/groups plus private ones the user already belongs to."""
+    my_community_ids = [
+        row.conversation_id
+        for row in db.query(models.ConversationMember.conversation_id)
+        .filter(models.ConversationMember.user_id == current_user.id)
+        .all()
+    ]
+    visibility_filter = (
+        or_(
+            models.Conversation.is_public.is_(True),
+            models.Conversation.id.in_(my_community_ids),
+        )
+        if my_community_ids
+        else models.Conversation.is_public.is_(True)
+    )
     query = (
         db.query(models.Conversation)
         .options(selectinload(models.Conversation.members))
         .filter(
-            models.Conversation.is_public.is_(True),
+            visibility_filter,
             models.Conversation.conversation_type.in_(["group", "channel"]),
         )
     )

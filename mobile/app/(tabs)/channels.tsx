@@ -77,7 +77,9 @@ export default function ChannelsScreen() {
       return items.filter((item) => item.is_member);
     }
     if (channelFilter === 'discover') {
-      return items.filter((item) => !item.is_member);
+      return items
+        .filter((item) => item.is_public)
+        .sort((a, b) => Number(a.is_member) - Number(b.is_member));
     }
     return items;
   }, [items, channelFilter]);
@@ -314,7 +316,7 @@ export default function ChannelsScreen() {
           options={[
             { key: 'all', label: 'All', badge: items.length },
             { key: 'subscribed', label: 'Subscribed', badge: items.filter((i) => i.is_member).length },
-            { key: 'discover', label: 'Discover', badge: items.filter((i) => !i.is_member).length },
+            { key: 'discover', label: 'Discover', badge: items.filter((i) => i.is_public).length },
           ]}
         />
       </View>

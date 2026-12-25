@@ -20,6 +20,7 @@ import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPre
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
+import { ChannelInfoModal } from '@/components/chat/ChannelInfoModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
 import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment, VoicePreviewField } from '@/components/chat/ChatMediaAttachments';
@@ -4610,7 +4611,15 @@ export default function ChatThreadScreen() {
         </Modal>
 
 
-        {profileModalVisible && !isChannel && (conversation.isTeam ? (
+        {profileModalVisible && (isChannel ? (
+          <ChannelInfoModal
+            visible={profileModalVisible}
+            onClose={() => setProfileModalVisible(false)}
+            conversation={conversation}
+            onOpenSearch={() => setSearchVisible(true)}
+            onOpenSharedMedia={() => setSharedMediaModalVisible(true)}
+          />
+        ) : conversation.isTeam ? (
           <GroupProfileModal
             visible={profileModalVisible}
             onClose={() => setProfileModalVisible(false)}
