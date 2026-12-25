@@ -14,17 +14,62 @@ AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_S3_REGION", "us-east-1"))
 AWS_S3_BUCKET = os.getenv("AWS_S3_BUCKET", os.getenv("AWS_BUCKET_NAME", ""))
 AWS_S3_ENDPOINT = os.getenv("AWS_S3_ENDPOINT", "")  # Optional custom endpoint (MinIO / Cloudflare R2)
 AWS_CLOUDFRONT_DOMAIN = os.getenv("AWS_CLOUDFRONT_DOMAIN", "").strip()  # Optional CloudFront CDN domain
+AWS_S3_PUBLIC_READ = os.getenv("AWS_S3_PUBLIC_READ", "false").strip().lower() in ("1", "true", "yes")
 
 
-def _build_public_s3_url(key: str) -> str:
+def _extract_s3_key(file_url: str) -> str | None:
+    if not file_url or not isinstance(file_url, str):
+        return None
+    parsed = urlparse(file_url)
+    path = unquote(parsed.path or "")
+    if "/api/upload/media/" in path:
+        key = path.split("/api/upload/media/", 1)[1].lstrip("/")
+        return key or None
+    if AWS_S3_BUCKET:
+        if f"/{AWS_S3_BUCKET}/" in path:
+            return path.split(f"/{AWS_S3_BUCKET}/", 1)[1].lstrip("/") or None
+        if parsed.netloc.lower().startswith(f"{AWS_S3_BUCKET.lower()}."):
+            return path.lstrip("/") or None
+    if ".amazonaws.com/" in file_url:
+        return file_url.split(".amazonaws.com/", 1)[1].split("?", 1)[0].lstrip("/") or None
+    return None
+
+
+def _build_public_s3_url(key: str, base_url: str | None = None) -> str:
+    clean_key = key.lstrip("/")
     if AWS_CLOUDFRONT_DOMAIN:
         base = AWS_CLOUDFRONT_DOMAIN if AWS_CLOUDFRONT_DOMAIN.startswith("http") else f"https://{AWS_CLOUDFRONT_DOMAIN}"
-        return f"{base.rstrip('/')}/{key}"
-    if AWS_S3_ENDPOINT:
-        return f"{AWS_S3_ENDPOINT.rstrip('/')}/{AWS_S3_BUCKET}/{key}"
-    if "." in AWS_S3_BUCKET:
-        return f"https://s3.{AWS_REGION}.amazonaws.com/{AWS_S3_BUCKET}/{key}"
-    return f"https://{AWS_S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{key}"
+        return f"{base.rstrip('/')}/{clean_key}"
+    if AWS_S3_PUBLIC_READ:
+        if AWS_S3_ENDPOINT:
+            return f"{AWS_S3_ENDPOINT.rstrip('/')}/{AWS_S3_BUCKET}/{clean_key}"
+        if "." in AWS_S3_BUCKET:
+            return f"https://s3.{AWS_REGION}.amazonaws.com/{AWS_S3_BUCKET}/{clean_key}"
+        return f"https://{AWS_S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{clean_key}"
+    # Private S3 bucket (AWS default / Block Public Access): serve via fast 302 redirect
+    # to a fresh presigned GET URL so URLs stored in DB never expire and zero media bytes
+    # flow through FastAPI RAM.
+    server_host = (base_url or os.getenv("SERVER_BASE_URL", "http://127.0.0.1:8000")).rstrip("/")
+    return f"{server_host}/api/upload/media/{clean_key}"
+
+
+def generate_presigned_get_url(key: str, expires_in: int = 3600) -> str | None:
+    """Sign a short-lived S3 GET URL locally (sub-millisecond, no AWS network call)."""
+    s3_client = get_s3_client()
+    if not s3_client or not AWS_S3_BUCKET:
+        return None
+    clean_key = (key or "").lstrip("/")
+    if not clean_key or ".." in clean_key:
+        return None
+    try:
+        return s3_client.generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": AWS_S3_BUCKET, "Key": clean_key},
+            ExpiresIn=expires_in,
+        )
+    except Exception as e:
+        print(f"Presigned GET URL error: {e}")
+        return None
 
 
 def create_presigned_upload(
@@ -32,6 +77,7 @@ def create_presigned_upload(
     content_type: str = "application/octet-stream",
     folder: str = "media",
     expires_in: int = 300,
+    base_url: str | None = None,
 ) -> dict:
     """
     Generate a short-lived S3 presigned PUT URL so clients upload directly to S3
@@ -59,7 +105,7 @@ def create_presigned_upload(
         return {
             "direct": True,
             "upload_url": upload_url,
-            "public_url": _build_public_s3_url(key),
+            "public_url": _build_public_s3_url(key, base_url=base_url),
             "key": key,
             "headers": {
                 "Content-Type": content_type or "application/octet-stream",
@@ -87,7 +133,13 @@ def get_s3_client():
     return boto3.client("s3", **kwargs)
 
 
-def upload_bytes(file_bytes: bytes, filename: str, content_type: str = "image/jpeg", folder: str = "media") -> str:
+def upload_bytes(
+    file_bytes: bytes,
+    filename: str,
+    content_type: str = "image/jpeg",
+    folder: str = "media",
+    base_url: str | None = None,
+) -> str:
     """
     Upload file bytes to AWS S3 (or local uploads directory if S3 is not configured).
     Returns the public URL to the file.
@@ -105,7 +157,7 @@ def upload_bytes(file_bytes: bytes, filename: str, content_type: str = "image/jp
                 ContentType=content_type,
                 CacheControl="public, max-age=31536000, immutable",
             )
-            return _build_public_s3_url(unique_name)
+            return _build_public_s3_url(unique_name, base_url=base_url)
         except Exception as e:
             print(f"Error uploading to S3, falling back to local storage: {e}")
 
@@ -128,22 +180,11 @@ def delete_file(file_url: str) -> bool:
     s3_client = get_s3_client()
     if s3_client and AWS_S3_BUCKET:
         try:
-            # Extract key from path-style, virtual-hosted, or custom URLs
-            key = None
-            if f"/{AWS_S3_BUCKET}/" in file_url:
-                key = file_url.split(f"/{AWS_S3_BUCKET}/", 1)[1]
-            elif f"{AWS_S3_BUCKET}/" in file_url:
-                key = file_url.split(f"{AWS_S3_BUCKET}/", 1)[1]
-            elif ".amazonaws.com/" in file_url:
-                key = file_url.split(".amazonaws.com/", 1)[1]
-
+            key = _extract_s3_key(file_url)
             if key:
-                # Strip any query parameters (presigned params, cachebusters)
-                key = key.split("?")[0].strip()
-                if key:
-                    s3_client.delete_object(Bucket=AWS_S3_BUCKET, Key=key)
-                    print(f"Automatically deleted S3 object from bucket '{AWS_S3_BUCKET}': {key}")
-                    return True
+                s3_client.delete_object(Bucket=AWS_S3_BUCKET, Key=key)
+                print(f"Automatically deleted S3 object from bucket '{AWS_S3_BUCKET}': {key}")
+                return True
         except Exception as e:
             print(f"Error deleting file from S3: {e}")
 
@@ -171,7 +212,7 @@ def is_managed_upload_url(file_url: str) -> bool:
     if not file_url:
         return False
     parsed_url = urlparse(file_url)
-    if "/uploads/" in parsed_url.path:
+    if "/uploads/" in parsed_url.path or "/api/upload/media/" in parsed_url.path:
         return True
     if AWS_S3_BUCKET and (
         AWS_S3_BUCKET in parsed_url.netloc or f"/{AWS_S3_BUCKET}/" in parsed_url.path
@@ -200,11 +241,7 @@ def get_file_size_bytes(file_url: str) -> int:
     if not client or not AWS_S3_BUCKET:
         return 0
 
-    key = None
-    if f"/{AWS_S3_BUCKET}/" in path:
-        key = path.split(f"/{AWS_S3_BUCKET}/", 1)[1]
-    elif parsed.netloc.lower().startswith(f"{AWS_S3_BUCKET.lower()}."):
-        key = path.lstrip("/")
+    key = _extract_s3_key(file_url)
     if not key:
         return 0
 

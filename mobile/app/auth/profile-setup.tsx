@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvailabilityPopover, normalizeAvailabilityValue } from '@/components/AvailabilityPopover';
 import { useAuth } from '@/context/auth-context';
+import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { detectDeviceLocation } from '@/services/locationService';
 import { STORY_TOPICS } from '@/services/storyService';
@@ -80,11 +81,17 @@ export default function ProfileSetupScreen() {
     Array.isArray(user?.socialLinks) ? user.socialLinks : [],
   );
   const [avatarUri, setAvatarUri] = useState<string | null>(user?.avatarUrl || null);
+  const [avatarPreviewUri, setAvatarPreviewUri] = useState<string | null>(
+    user?.avatarUrl ? (normalizeServerMediaUrl(user.avatarUrl) || user.avatarUrl) : null,
+  );
 
   const animateLayout = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
   };
   const [coverUri, setCoverUri] = useState<string | null>(user?.coverUrl || null);
+  const [coverPreviewUri, setCoverPreviewUri] = useState<string | null>(
+    user?.coverUrl ? (normalizeServerMediaUrl(user.coverUrl) || user.coverUrl) : null,
+  );
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
 
@@ -92,6 +99,7 @@ export default function ProfileSetupScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const uploadPickedPhoto = async (localUri: string) => {
+    setAvatarPreviewUri(localUri);
     setAvatarUri(localUri);
     setUploadingAvatar(true);
     setErrorMessage('');
@@ -109,6 +117,7 @@ export default function ProfileSetupScreen() {
   };
 
   const uploadPickedCover = async (localUri: string) => {
+    setCoverPreviewUri(localUri);
     setCoverUri(localUri);
     setUploadingCover(true);
     setErrorMessage('');
@@ -183,7 +192,16 @@ export default function ProfileSetupScreen() {
         },
       },
       ...(coverUri
-        ? [{ text: 'Remove Cover', style: 'destructive' as const, onPress: () => setCoverUri(null) }]
+        ? [
+            {
+              text: 'Remove Cover',
+              style: 'destructive' as const,
+              onPress: () => {
+                setCoverUri(null);
+                setCoverPreviewUri(null);
+              },
+            },
+          ]
         : []),
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -247,7 +265,16 @@ export default function ProfileSetupScreen() {
         },
       },
       ...(avatarUri
-        ? [{ text: 'Remove Photo', style: 'destructive' as const, onPress: () => setAvatarUri(null) }]
+        ? [
+            {
+              text: 'Remove Photo',
+              style: 'destructive' as const,
+              onPress: () => {
+                setAvatarUri(null);
+                setAvatarPreviewUri(null);
+              },
+            },
+          ]
         : []),
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -361,9 +388,9 @@ export default function ProfileSetupScreen() {
               },
             ]}
           >
-            {coverUri ? (
+            {coverPreviewUri ? (
               <>
-                <Image source={{ uri: coverUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <Image source={{ uri: coverPreviewUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
                 <LinearGradient
                   colors={['rgba(0,0,0,0.48)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0.32)']}
                   style={StyleSheet.absoluteFill}
@@ -422,8 +449,8 @@ export default function ProfileSetupScreen() {
               },
             ]}
           >
-            {avatarUri ? (
-              <Image source={{ uri: avatarUri }} style={styles.avatarImage} resizeMode="cover" />
+            {avatarPreviewUri ? (
+              <Image source={{ uri: avatarPreviewUri }} style={styles.avatarImage} resizeMode="cover" />
             ) : (
               <Ionicons name="camera" size={32} color={colors.mutedForeground} />
             )}

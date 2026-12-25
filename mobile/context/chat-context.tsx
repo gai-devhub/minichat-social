@@ -188,7 +188,13 @@ export function normalizeServerMediaUrl(url?: string | null): string | undefined
   if (!url) return undefined;
   // Device-local URIs cannot be shared between users or simulator instances.
   // Media rendered from server records must use a hosted URL.
-  if (!/^https?:\/\//i.test(url) && !url.startsWith('/uploads')) return undefined;
+  if (
+    !/^https?:\/\//i.test(url) &&
+    !url.startsWith('/uploads') &&
+    !url.startsWith('/api/upload/media/')
+  ) {
+    return undefined;
+  }
 
   let normalized = url;
 
@@ -204,9 +210,13 @@ export function normalizeServerMediaUrl(url?: string | null): string | undefined
   }
 
   const hostIp = getHostIp();
+  const defaultHost = hostIp || (Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1');
 
-  if (normalized.startsWith('/uploads')) {
-    const defaultHost = hostIp || (Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1');
+  // Route legacy raw private S3 URLs through our presigned redirect endpoint
+  const rawS3Match = normalized.match(/^https?:\/\/s3\.[^/]+\.amazonaws\.com\/minichat\.social\/([^?]+)$/);
+  if (rawS3Match) {
+    normalized = `http://${defaultHost}:8000/api/upload/media/${rawS3Match[1]}`;
+  } else if (normalized.startsWith('/uploads') || normalized.startsWith('/api/upload/media/')) {
     normalized = `http://${defaultHost}:8000${normalized}`;
   } else if (hostIp) {
     normalized = normalized

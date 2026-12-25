@@ -311,11 +311,18 @@ export default function HubSettingsPage() {
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
             <View style={styles.listRow}>
-              <View style={styles.rowLeft}>
+              <View style={[styles.rowLeft, { flex: 1, marginRight: 12 }]}>
                 <Ionicons name="cloud-offline-outline" size={19} color={offlineSendEnabled ? colors.primary : colors.mutedForeground} />
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>Offline & Emergency Texts</Text>
-                  <Text style={{ fontSize: 11.5, color: colors.mutedForeground, marginTop: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.mutedForeground,
+                      marginTop: 2,
+                      lineHeight: 16,
+                    }}
+                  >
                     Send without coming online · {offlineQuota.remaining}/{offlineQuota.limit} left this month
                   </Text>
                 </View>

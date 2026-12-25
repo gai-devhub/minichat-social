@@ -86,7 +86,9 @@ const API_ROOT = getApiBaseUrl().replace(/\/api\/?$/, '');
 /** Absolute URL for a stored relative upload path. */
 export function resolveMediaUrl(url: string | undefined | null): string {
   if (!url) return '';
+  const rawS3Match = url.match(/^https?:\/\/s3\.[^/]+\.amazonaws\.com\/minichat\.social\/([^?]+)$/);
+  if (rawS3Match) return `${API_ROOT}/api/upload/media/${rawS3Match[1]}`;
   if (/^(https?:|data:|blob:)/.test(url)) return url;
-  if (url.startsWith('/uploads')) return `${API_ROOT}${url}`;
+  if (url.startsWith('/uploads') || url.startsWith('/api/upload/media/')) return `${API_ROOT}${url}`;
   return url;
 }
