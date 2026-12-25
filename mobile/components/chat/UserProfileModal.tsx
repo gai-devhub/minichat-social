@@ -358,57 +358,9 @@ export function UserProfileModal({
                 <Ionicons name="close" size={20} color={colors.primary} />
               </Pressable>
             </View>
-
-            {/* Message / Audio / Video Icon Actions on Cover Image */}
-            {!isCurrentUser && (
-              <View style={styles.coverQuickActions}>
-                <Pressable
-                  onPress={handleOpenPrivateMessage}
-                  style={({ pressed }) => [
-                    styles.glassCircleBtn,
-                    {
-                      opacity: pressed ? 0.72 : 1,
-                      transform: [{ scale: pressed ? 0.94 : 1 }],
-                    },
-                  ]}
-                  hitSlop={6}
-                  accessibilityLabel="Message"
-                >
-                  <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
-                </Pressable>
-                <Pressable
-                  onPress={() => handleStartCall('voice')}
-                  style={({ pressed }) => [
-                    styles.glassCircleBtn,
-                    {
-                      opacity: pressed ? 0.72 : 1,
-                      transform: [{ scale: pressed ? 0.94 : 1 }],
-                    },
-                  ]}
-                  hitSlop={6}
-                  accessibilityLabel="Audio call"
-                >
-                  <Ionicons name="call-outline" size={18} color={colors.primary} />
-                </Pressable>
-                <Pressable
-                  onPress={() => handleStartCall('video')}
-                  style={({ pressed }) => [
-                    styles.glassCircleBtn,
-                    {
-                      opacity: pressed ? 0.72 : 1,
-                      transform: [{ scale: pressed ? 0.94 : 1 }],
-                    },
-                  ]}
-                  hitSlop={6}
-                  accessibilityLabel="Video call"
-                >
-                  <Ionicons name="videocam-outline" size={18} color={colors.primary} />
-                </Pressable>
-              </View>
-            )}
           </View>
 
-          {/* 2. Borderless Squircle Avatar & Identity */}
+          {/* 2. Borderless Squircle Avatar & Under-Cover Quick Actions */}
           <View style={styles.contentPad}>
             <View style={styles.avatarRow}>
               <UserAvatar
@@ -419,6 +371,58 @@ export function UserProfileModal({
                 shape="squircle"
                 showStatusDot={false}
               />
+              {!isCurrentUser && (
+                <View style={styles.quickActions}>
+                  <Pressable
+                    onPress={handleOpenPrivateMessage}
+                    style={({ pressed }) => [
+                      styles.actionCircleBtn,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.72 : 1,
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      },
+                    ]}
+                    hitSlop={6}
+                    accessibilityLabel="Message"
+                  >
+                    <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleStartCall('voice')}
+                    style={({ pressed }) => [
+                      styles.actionCircleBtn,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.72 : 1,
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      },
+                    ]}
+                    hitSlop={6}
+                    accessibilityLabel="Audio call"
+                  >
+                    <Ionicons name="call-outline" size={18} color={colors.primary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleStartCall('video')}
+                    style={({ pressed }) => [
+                      styles.actionCircleBtn,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.72 : 1,
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      },
+                    ]}
+                    hitSlop={6}
+                    accessibilityLabel="Video call"
+                  >
+                    <Ionicons name="videocam-outline" size={18} color={colors.primary} />
+                  </Pressable>
+                </View>
+              )}
             </View>
 
             <View style={styles.nameBlock}>
@@ -808,21 +812,16 @@ const styles = StyleSheet.create({
   quickActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: -2,
+    gap: 8,
+    marginBottom: 2,
   },
   actionCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 3, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 4,
-    elevation: 4,
   },
   nameBlock: {
     marginTop: 12,
