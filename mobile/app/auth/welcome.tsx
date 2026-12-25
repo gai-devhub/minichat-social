@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 import { APP_LANGUAGES, getLanguageById, useTranslation } from '@/i18n/translations';
@@ -207,12 +208,11 @@ export default function WelcomeScreen() {
               { backgroundColor: colors.background },
             ]}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {t('welcome.chooseLanguage')}
-              </Text>
-              <ModalCloseButton onPress={() => setLangModalVisible(false)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="LANGUAGE"
+              title={t('welcome.chooseLanguage')}
+              onClose={() => setLangModalVisible(false)}
+            />
             <View
               style={{
                 flexDirection: 'row',

@@ -14,6 +14,7 @@ import { useFonts } from '@/hooks/useFonts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { DEFAULT_MOBILE_SYSTEM_PREFS, ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
 import { SeasonalHatSvg } from '@/components/SeasonalDecor';
@@ -1096,20 +1097,15 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowLanguageModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  {t('appearance.selectLanguage')}
-                </Text>
-                <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  {t('appearance.selectLanguageSub')}
-                </Text>
-              </View>
-              <ModalCloseButton onPress={() => setShowLanguageModal(false)} />
-            </View>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
+            <ModalSheetHeader
+              eyebrow="DISPLAY"
+              title={t('appearance.selectLanguage')}
+              subtitle={t('appearance.selectLanguageSub')}
+              onClose={() => setShowLanguageModal(false)}
+            />
 
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: 20 }]}>
               <Ionicons name="search-outline" size={17} color={colors.mutedForeground} style={styles.searchIcon} />
               <TextInput
                 value={languageSearch}
@@ -1130,7 +1126,7 @@ export default function AppearanceScreen() {
 
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -1205,22 +1201,16 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowFontModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            {/* Modal Header */}
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  Select System Font
-                </Text>
-                <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  Applied to entire app &amp; system UI
-                </Text>
-              </View>
-              <ModalCloseButton onPress={() => setShowFontModal(false)} />
-            </View>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
+            <ModalSheetHeader
+              eyebrow="DISPLAY"
+              title="Select System Font"
+              subtitle="Applied to entire app & system UI"
+              onClose={() => setShowFontModal(false)}
+            />
 
             {/* Clean Search Input */}
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: 20 }]}>
               <Ionicons name="search-outline" size={17} color={colors.mutedForeground} style={styles.searchIcon} />
               <TextInput
                 value={searchQuery}
@@ -1242,7 +1232,7 @@ export default function AppearanceScreen() {
             {/* Just List the Fonts (Clean, Direct on Modal Background, No Card) */}
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >

@@ -9,6 +9,7 @@ import {
   ActivityIndicator, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/ModalSheetHeader';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
@@ -404,22 +405,13 @@ export function SharedMediaModal({
             },
           ]}
         >
-          {/* Header Bar */}
-          <View style={[styles.topBar, compact && styles.topBarCompact]}>
-            <View style={styles.headerTitleContainer}>
-              <Text style={[styles.modalTitle, compact && styles.modalTitleCompact, { color: colors.foreground }]}>
-                Shared Media
-              </Text>
-              <Text
-                style={[styles.modalSubtitle, compact && styles.modalSubtitleCompact, { color: colors.mutedForeground }]}
-                numberOfLines={1}
-              >
-                with {contactName}
-              </Text>
-            </View>
-
-            <ModalCloseButton onPress={onClose} />
-          </View>
+          {/* Uniform Modal Header */}
+          <ModalSheetHeader
+            eyebrow="CONVERSATION"
+            title="Shared Media"
+            subtitle={`with ${contactName}`}
+            onClose={onClose}
+          />
 
         {/* Search Bar + Filter Tab (Flex Row) */}
         <View style={[styles.searchContainer, compact && styles.searchContainerCompact, styles.searchFilterRow]}>
