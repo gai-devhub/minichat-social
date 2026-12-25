@@ -401,7 +401,7 @@ class DiscoverCommunityOut(BaseModel):
 
 class ConversationSettingsUpdate(BaseModel):
     is_muted: bool
-    disappearing_seconds: Literal[0, 86400, 604800]
+    disappearing_seconds: Optional[Literal[0, 86400, 604800]] = None
 
 
 class CallCreate(BaseModel):
