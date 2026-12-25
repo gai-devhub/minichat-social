@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
+import { useCall } from '@/context/call-context';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { SegmentedFilter } from '@/components/SegmentedFilter';
@@ -77,6 +78,7 @@ type ContactListRow =
 export default function ContactsScreen() {
   const colors = useColors();
   const { user } = useAuth();
+  const { startCall } = useCall();
   const { refreshChatsFromDatabase } = useChat();
   const [tab, setTab] = useState<'contacts' | 'discover'>('contacts');
   const [query, setQuery] = useState('');
@@ -216,6 +218,28 @@ export default function ContactsScreen() {
       router.push(`/chat/${conv.id}` as any);
     } catch (err: any) {
       Alert.alert('Could not open chat', err?.message || 'Please try again.');
+    }
+  };
+
+  const handleCallPerson = async (person: PublicProfile) => {
+    Haptics.selectionAsync();
+    try {
+      const conv = await createDirectChat(person);
+      await refreshChatsFromDatabase();
+      startCall({
+        type: 'voice',
+        callerName: person.full_name,
+        callerHandle: person.username ? `@${person.username.replace(/^@/, '')}` : '',
+        callerAvatarUrl: person.avatar_url || undefined,
+        conversationId: conv.id,
+      });
+    } catch {
+      startCall({
+        type: 'voice',
+        callerName: person.full_name,
+        callerHandle: person.username ? `@${person.username.replace(/^@/, '')}` : '',
+        callerAvatarUrl: person.avatar_url || undefined,
+      });
     }
   };
 
@@ -687,7 +711,7 @@ export default function ContactsScreen() {
                         @{p.username}{p.location ? ` · ${p.location}` : ''}
                       </Text>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                       {!p.is_contact && (
                         <Pressable
                           onPress={(e) => {
@@ -702,7 +726,28 @@ export default function ContactsScreen() {
                           </Text>
                         </Pressable>
                       )}
-                      <Ionicons name="chatbubble-outline" size={18} color={colors.mutedForeground} />
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          void handleCallPerson(p);
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel={`Call ${p.full_name}`}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                      >
+                        <Ionicons name="call-outline" size={18} color={colors.primary} />
+                      </Pressable>
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          void openChat(p);
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel={`Message ${p.full_name}`}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                      >
+                        <Ionicons name="chatbubble-outline" size={18} color={colors.mutedForeground} />
+                      </Pressable>
                     </View>
                   </View>
                 </Pressable>
