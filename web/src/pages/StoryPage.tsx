@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Camera, ChevronRight, Mic, Plus, Type } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, Camera, ChevronRight, Film, Heart, Mic, Plus, Repeat2, Send, Type, X } from 'lucide-react';
 
 import { Avatar } from '../components/common/Avatar';
 import { EmptyState, LoadingBlock } from '../components/common/EmptyState';
@@ -13,6 +13,15 @@ import { relativeTime } from '../lib/format';
 import { navigate } from '../lib/router';
 import type { StatusStory } from '../lib/types';
 import { commentOnStory, deleteStory, fetchStories, markStoryViewed, toggleStoryLike } from '../services/status';
+import {
+  addReelComment,
+  createReel,
+  fetchReels,
+  toggleReelLike,
+  toggleReelRepost,
+  toggleReelSave,
+  type ReelItem,
+} from '../services/reels';
 import { preloadStoryMedia } from '../services/mediaPreload';
 import { resolveMediaUrl } from '../services/upload';
 
@@ -34,6 +43,44 @@ export default function StoryPage() {
   const [composerMode, setComposerMode] = useState<'text' | 'media' | 'audio'>('text');
   const [showComposerMenu, setShowComposerMenu] = useState(false);
   const [viewerGroupIndex, setViewerGroupIndex] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<'stories' | 'reels'>('stories');
+  const [reels, setReels] = useState<ReelItem[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(false);
+  const [reelModalOpen, setReelModalOpen] = useState(false);
+  const [reelFile, setReelFile] = useState<File | null>(null);
+  const [reelCaption, setReelCaption] = useState('');
+  const [reelPublishing, setReelPublishing] = useState(false);
+  const [reelCommentDrafts, setReelCommentDrafts] = useState<Record<string, string>>({});
+  const reelFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'reels') return;
+    setReelsLoading(true);
+    void fetchReels()
+      .then((list) => setReels(list))
+      .catch(() => setReels([]))
+      .finally(() => setReelsLoading(false));
+  }, [activeTab]);
+
+  const handlePublishReel = async () => {
+    if (!reelFile && !reelCaption.trim()) {
+      notifyError('Pick a video/photo or write a caption');
+      return;
+    }
+    setReelPublishing(true);
+    try {
+      const created = await createReel({ file: reelFile, caption: reelCaption });
+      setReels((prev) => [created, ...prev]);
+      setReelFile(null);
+      setReelCaption('');
+      setReelModalOpen(false);
+      notify('Reel published to S3 & database');
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : 'Could not publish reel');
+    } finally {
+      setReelPublishing(false);
+    }
+  };
 
   const updateStory = (next: StatusStory) => {
     stories.setData((stories.data ?? []).map((story) => (story.id === next.id ? next : story)));
@@ -91,36 +138,246 @@ export default function StoryPage() {
     <div className="page page--wide">
       <header className="page__header">
         <div>
-          <div className="page__eyebrow">Your space</div>
-          <h1 className="page__title">Status</h1>
+          <div className="page__eyebrow">Discover &amp; Moments</div>
+          <h1 className="page__title">{activeTab === 'reels' ? 'Reels' : 'Stories'}</h1>
         </div>
-        <div className="page__actions">
-          <div className="dropdown">
+        <div className="page__actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'inline-flex', borderRadius: 999, padding: 3, background: 'var(--bg-elevated, rgba(255,255,255,0.06))', border: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('stories')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '6px 14px',
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: activeTab === 'stories' ? 'var(--accent, #FF6B55)' : 'transparent',
+                color: activeTab === 'stories' ? '#fff' : 'var(--text-muted)',
+              }}
+            >
+              Stories
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('reels')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '6px 14px',
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: activeTab === 'reels' ? 'var(--accent, #FF6B55)' : 'transparent',
+                color: activeTab === 'reels' ? '#fff' : 'var(--text-muted)',
+              }}
+            >
+              Reels
+            </button>
+          </div>
+
+          {activeTab === 'reels' ? (
             <button
               type="button"
               className="status-header-btn is-primary"
-              onClick={() => setShowComposerMenu(!showComposerMenu)}
-              title="Add status"
-              aria-label="Add status"
+              onClick={() => setReelModalOpen(true)}
+              title="Create Reel"
+              aria-label="Create Reel"
             >
-              <Plus size={18} />
+              <Film size={17} />
             </button>
-            {showComposerMenu && (
-              <div className="dropdown__menu" role="menu">
-                <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('text')}>
-                  <Type size={16} /> Text
-                </button>
-                <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('media')}>
-                  <Camera size={16} /> Media
-                </button>
-                <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('audio')}>
-                  <Mic size={16} /> Audio
-                </button>
-              </div>
-            )}
-          </div>
+          ) : (
+            <div className="dropdown">
+              <button
+                type="button"
+                className="status-header-btn is-primary"
+                onClick={() => setShowComposerMenu(!showComposerMenu)}
+                title="Add story"
+                aria-label="Add story"
+              >
+                <Plus size={18} />
+              </button>
+              {showComposerMenu && (
+                <div className="dropdown__menu" role="menu">
+                  <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('text')}>
+                    <Type size={16} /> Text
+                  </button>
+                  <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('media')}>
+                    <Camera size={16} /> Media
+                  </button>
+                  <button role="menuitem" type="button" className="dropdown__item" onClick={() => openComposer('audio')}>
+                    <Mic size={16} /> Audio
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </header>
+
+      {activeTab === 'reels' ? (
+        <section style={{ marginTop: 12 }}>
+          {reelsLoading ? (
+            <LoadingBlock />
+          ) : reels.length === 0 ? (
+            <div style={{ minHeight: '42vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+              <EmptyState title="No Reels yet" body="Post a video or photo Reel — stored in S3 & PostgreSQL." />
+              <button type="button" className="btn btn--primary" onClick={() => setReelModalOpen(true)}>
+                <Film size={15} /> Create Reel
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+              {reels.map((reel) => {
+                const mediaSrc = resolveMediaUrl(reel.media_url);
+                return (
+                  <article
+                    key={reel.id}
+                    style={{
+                      borderRadius: 18,
+                      overflow: 'hidden',
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-card)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div style={{ position: 'relative', aspectRatio: '9 / 12', background: reel.bg_color || '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {reel.media_type === 'video' && mediaSrc ? (
+                        <video src={mediaSrc} controls playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : reel.media_type === 'image' && mediaSrc ? (
+                        <img src={mediaSrc} alt={reel.caption || 'Reel'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        <div style={{ padding: 20, color: '#fff', fontSize: 18, fontWeight: 700, textAlign: 'center' }}>
+                          {reel.caption || 'Reel'}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Avatar name={reel.user_name} src={reel.user_avatar || undefined} size="sm" />
+                          <div>
+                            <div style={{ fontSize: 13.5, fontWeight: 700 }}>{reel.user_name}</div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{reel.time_ago}</div>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => {
+                              void toggleReelLike(reel.id).then((res) => {
+                                setReels((prev) => prev.map((r) => (r.id === reel.id ? { ...r, is_liked: res.is_liked, likes_count: res.likes_count } : r)));
+                              });
+                            }}
+                            title="Like"
+                          >
+                            <Heart size={16} color={reel.is_liked ? '#FF3B5C' : undefined} fill={reel.is_liked ? '#FF3B5C' : 'none'} />
+                            <span style={{ fontSize: 12, marginLeft: 4 }}>{reel.likes_count}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => {
+                              void toggleReelRepost(reel.id).then((res) => {
+                                setReels((prev) => prev.map((r) => (r.id === reel.id ? { ...r, is_reposted: res.is_reposted, reposts_count: res.reposts_count } : r)));
+                              });
+                            }}
+                            title="Repost"
+                          >
+                            <Repeat2 size={16} color={reel.is_reposted ? '#22C55E' : undefined} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => {
+                              void toggleReelSave(reel.id).then((res) => {
+                                setReels((prev) => prev.map((r) => (r.id === reel.id ? { ...r, is_saved: res.is_saved, saves_count: res.saves_count } : r)));
+                              });
+                            }}
+                            title="Save"
+                          >
+                            <Bookmark size={16} color={reel.is_saved ? '#FBBF24' : undefined} fill={reel.is_saved ? '#FBBF24' : 'none'} />
+                          </button>
+                        </div>
+                      </div>
+                      {reel.caption && <p style={{ margin: 0, fontSize: 13 }}>{reel.caption}</p>}
+                      {reel.allow_comments && (
+                        <form
+                          style={{ display: 'flex', gap: 6, marginTop: 4 }}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const text = (reelCommentDrafts[reel.id] || '').trim();
+                            if (!text) return;
+                            void addReelComment(reel.id, text).then((saved) => {
+                              setReels((prev) => prev.map((r) => (r.id === reel.id ? { ...r, comments: [...r.comments, saved] } : r)));
+                              setReelCommentDrafts((prev) => ({ ...prev, [reel.id]: '' }));
+                            });
+                          }}
+                        >
+                          <input
+                            className="input"
+                            placeholder={`Comment (${reel.comments.length})...`}
+                            value={reelCommentDrafts[reel.id] || ''}
+                            onChange={(e) => setReelCommentDrafts((prev) => ({ ...prev, [reel.id]: e.target.value }))}
+                            style={{ flex: 1, height: 34, fontSize: 12.5 }}
+                          />
+                          <button type="submit" className="icon-btn" aria-label="Send comment">
+                            <Send size={15} />
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {reelModalOpen && (
+            <div className="view-once-modal-backdrop" role="dialog" aria-modal="true" onClick={() => !reelPublishing && setReelModalOpen(false)}>
+              <div className="view-once-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+                <header className="view-once-modal__head">
+                  <span className="view-once-modal__badge"><Film size={14} /> Create Reel</span>
+                  <button type="button" className="icon-btn" onClick={() => !reelPublishing && setReelModalOpen(false)} aria-label="Close">
+                    <X size={18} />
+                  </button>
+                </header>
+                <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <input
+                    ref={reelFileInputRef}
+                    type="file"
+                    accept="video/*,image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => setReelFile(e.target.files?.[0] || null)}
+                  />
+                  <button type="button" className="btn" onClick={() => reelFileInputRef.current?.click()}>
+                    <Camera size={15} /> {reelFile ? reelFile.name : 'Choose Video or Photo'}
+                  </button>
+                  <textarea
+                    className="input"
+                    rows={3}
+                    placeholder="Write a caption... (e.g. #food #music)"
+                    value={reelCaption}
+                    onChange={(e) => setReelCaption(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={reelPublishing || (!reelFile && !reelCaption.trim())}
+                    onClick={() => void handlePublishReel()}
+                  >
+                    {reelPublishing ? 'Uploading Reel...' : 'Post Reel'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : (
+      <>
 
       <div
         className="my-status-banner"
@@ -217,10 +474,12 @@ export default function StoryPage() {
           </div>
         ) : !stories.error ? (
           <div style={{ minHeight: '42vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <EmptyState title="Nothing new yet" body="When teammates post a status, you'll find it here." />
+            <EmptyState title="Nothing new yet" body="When people post a story, you'll find it here." />
           </div>
         ) : null}
       </section>
+      </>
+      )}
 
       <CreateStatusModal
         open={composerOpen}

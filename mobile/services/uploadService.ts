@@ -183,6 +183,36 @@ export async function uploadMediaFile(
           ? 'audio/mpeg'
           : 'image/jpeg');
 
+      // Fast path: upload directly to S3 via presigned PUT URL (zero backend RAM/bandwidth).
+      // Falls back automatically to multipart /api/upload if S3 presign is unavailable.
+      try {
+        const presignRes = await fetch(`${getApiBaseUrl()}/upload/presign`, {
+          method: 'POST',
+          headers: { ...uploadHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename,
+            content_type: detectedType,
+            folder,
+          }),
+        });
+        if (presignRes.ok) {
+          const presign = await presignRes.json();
+          if (presign?.direct && presign?.upload_url && presign?.public_url) {
+            const FileSystemLegacy = require('expo-file-system/legacy');
+            const putRes = await FileSystemLegacy.uploadAsync(presign.upload_url, localUri, {
+              httpMethod: 'PUT',
+              uploadType: FileSystemLegacy.FileSystemUploadType.BINARY_CONTENT,
+              headers: presign.headers || { 'Content-Type': detectedType },
+            });
+            if (putRes && putRes.status >= 200 && putRes.status < 300) {
+              return presign.public_url;
+            }
+          }
+        }
+      } catch {
+        // Fall back to standard backend multipart upload below
+      }
+
       // Expo's newer fetch/FormData implementation doesn't accept React
       // Native's { uri, name, type } file part. Use Expo's native multipart
       // uploader so iOS and Android stream the selected file correctly.

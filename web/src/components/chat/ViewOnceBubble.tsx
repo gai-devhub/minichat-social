@@ -13,6 +13,7 @@ export function ViewOnceBubble({
   mediaUrl,
   mediaType,
   mine,
+  status,
 }: {
   messageId: string;
   maxViews: EphemeralViewLimit;
@@ -20,12 +21,18 @@ export function ViewOnceBubble({
   mediaUrl?: string | null;
   mediaType?: string | null;
   mine: boolean;
+  status?: string;
 }) {
   const [viewsUsed, setViewsUsed] = useState<number>(() => getEphemeralViewCount(messageId));
   const [viewerOpen, setViewerOpen] = useState(false);
 
-  const remaining = Math.max(0, maxViews - viewsUsed);
-  const isExhausted = remaining <= 0;
+  const safeMax = Math.min(2, Math.max(1, Number.isFinite(Number(maxViews)) ? Number(maxViews) : 1));
+  const remaining = Math.max(0, safeMax - viewsUsed);
+  // Sender cannot open their own View Once/Twice media; only sees feedback once opened/read.
+  const isOpenedByRecipient = mine && status === 'read';
+  const isExhausted = mine ? isOpenedByRecipient : remaining <= 0;
+  const canOpen = !mine && !isExhausted;
+
   const kindLabel =
     mediaType === 'image'
       ? 'Photo'
@@ -33,10 +40,15 @@ export function ViewOnceBubble({
         ? 'Video'
         : mediaType === 'document'
           ? 'File'
-          : 'Secret message';
+          : 'Message';
 
   const handleOpen = () => {
-    if (isExhausted) return;
+    if (!canOpen) return;
+    const currentUsed = Math.max(viewsUsed, getEphemeralViewCount(messageId));
+    if (currentUsed >= safeMax) {
+      setViewsUsed(currentUsed);
+      return;
+    }
     const next = incrementEphemeralViewCount(messageId);
     setViewsUsed(next);
     setViewerOpen(true);
@@ -48,29 +60,18 @@ export function ViewOnceBubble({
         type="button"
         className={`view-once-pill${isExhausted ? ' is-opened' : ''}${mine ? ' is-mine' : ''}`}
         onClick={handleOpen}
-        disabled={isExhausted}
+        disabled={!canOpen}
       >
         <span className="view-once-pill__ring">
-          {isExhausted ? <EyeOff size={13} /> : <span>{remaining}</span>}
+          {isExhausted ? <EyeOff size={13} /> : <span>{mine ? safeMax : remaining}</span>}
         </span>
         <span className="view-once-pill__text">
-          <strong>
-            {isExhausted
-              ? 'Opened'
-              : maxViews === 1
-                ? `View Once ${kindLabel}`
-                : `View Twice ${kindLabel}`}
-          </strong>
-          {!isExhausted && (
-            <small>
-              {remaining === 1 ? '1 view left · Tap to reveal' : `${remaining} views left · Tap to reveal`}
-            </small>
-          )}
+          <strong>{isExhausted ? 'Opened' : kindLabel}</strong>
         </span>
-        {!isExhausted && <Eye size={14} className="view-once-pill__eye" />}
+        {canOpen && <Eye size={14} className="view-once-pill__eye" />}
       </button>
 
-      {viewerOpen && (
+      {!mine && viewerOpen && (
         <div
           className="view-once-modal-backdrop"
           role="dialog"
@@ -82,8 +83,8 @@ export function ViewOnceBubble({
               <span className="view-once-modal__badge">
                 <Flame size={14} />
                 {remaining === 0
-                  ? 'Final view — closes permanently'
-                  : `${remaining} view${remaining === 1 ? '' : 's'} remaining after this`}
+                  ? 'Final view · Protected'
+                  : `${remaining} view${remaining === 1 ? '' : 's'} left · Protected`}
               </span>
               <button
                 type="button"

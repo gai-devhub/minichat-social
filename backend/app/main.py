@@ -155,6 +155,19 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS stickers JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS reactions JSONB DEFAULT '{}'::jsonb;"))
+            # High-throughput composite indexes for hot chat, stories, reels, and notes queries
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_user_conv ON conversation_members(user_id, conversation_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_conv_user ON conversation_members(conversation_id, user_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_expires_created ON status_stories(expires_at, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_user_created ON status_stories(user_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_created_desc ON reels(created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_user_created ON reels(user_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_likes_reel_user ON reel_likes(reel_id, user_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_comments_reel_created ON reel_comments(reel_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_notes_expires_created ON user_notes(expires_at, created_at DESC);"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_offline_quota_user_month ON user_offline_quotas(user_id, month_key);"))
         except Exception as col_err:
             print(f"Warning verifying columns/tables: {col_err}")
 
@@ -185,7 +198,9 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
-    # Start background cleaner tasks
+    # Start background cleaner tasks + cross-node Redis Pub/Sub bridge (if REDIS_URL is set)
+    from .ws_manager import start_redis_pubsub, stop_redis_pubsub
+    await start_redis_pubsub()
     cleaner_task = asyncio.create_task(cleanup_inactive_accounts_loop())
     expired_messages_task = asyncio.create_task(cleanup_expired_messages_loop())
     expired_statuses_task = asyncio.create_task(cleanup_expired_statuses_loop())
@@ -193,6 +208,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
+    await stop_redis_pubsub()
     cleaner_task.cancel()
     expired_messages_task.cancel()
     expired_statuses_task.cancel()

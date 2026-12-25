@@ -13,6 +13,62 @@ AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
 AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_S3_REGION", "us-east-1"))
 AWS_S3_BUCKET = os.getenv("AWS_S3_BUCKET", os.getenv("AWS_BUCKET_NAME", ""))
 AWS_S3_ENDPOINT = os.getenv("AWS_S3_ENDPOINT", "")  # Optional custom endpoint (MinIO / Cloudflare R2)
+AWS_CLOUDFRONT_DOMAIN = os.getenv("AWS_CLOUDFRONT_DOMAIN", "").strip()  # Optional CloudFront CDN domain
+
+
+def _build_public_s3_url(key: str) -> str:
+    if AWS_CLOUDFRONT_DOMAIN:
+        base = AWS_CLOUDFRONT_DOMAIN if AWS_CLOUDFRONT_DOMAIN.startswith("http") else f"https://{AWS_CLOUDFRONT_DOMAIN}"
+        return f"{base.rstrip('/')}/{key}"
+    if AWS_S3_ENDPOINT:
+        return f"{AWS_S3_ENDPOINT.rstrip('/')}/{AWS_S3_BUCKET}/{key}"
+    if "." in AWS_S3_BUCKET:
+        return f"https://s3.{AWS_REGION}.amazonaws.com/{AWS_S3_BUCKET}/{key}"
+    return f"https://{AWS_S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{key}"
+
+
+def create_presigned_upload(
+    filename: str,
+    content_type: str = "application/octet-stream",
+    folder: str = "media",
+    expires_in: int = 300,
+) -> dict:
+    """
+    Generate a short-lived S3 presigned PUT URL so clients upload directly to S3
+    without buffering media bytes through FastAPI RAM.
+    """
+    s3_client = get_s3_client()
+    if not s3_client or not AWS_S3_BUCKET:
+        return {"direct": False}
+
+    ext = os.path.splitext(filename or "")[1] or ".bin"
+    safe_folder = (folder or "media").strip("/").replace("..", "")
+    key = f"{safe_folder}/{uuid.uuid4().hex}{ext}"
+
+    try:
+        upload_url = s3_client.generate_presigned_url(
+            ClientMethod="put_object",
+            Params={
+                "Bucket": AWS_S3_BUCKET,
+                "Key": key,
+                "ContentType": content_type or "application/octet-stream",
+                "CacheControl": "public, max-age=31536000, immutable",
+            },
+            ExpiresIn=expires_in,
+        )
+        return {
+            "direct": True,
+            "upload_url": upload_url,
+            "public_url": _build_public_s3_url(key),
+            "key": key,
+            "headers": {
+                "Content-Type": content_type or "application/octet-stream",
+                "Cache-Control": "public, max-age=31536000, immutable",
+            },
+        }
+    except Exception as e:
+        print(f"Presigned upload URL error: {e}")
+        return {"direct": False}
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -49,11 +105,7 @@ def upload_bytes(file_bytes: bytes, filename: str, content_type: str = "image/jp
                 ContentType=content_type,
                 CacheControl="public, max-age=31536000, immutable",
             )
-            if AWS_S3_ENDPOINT:
-                return f"{AWS_S3_ENDPOINT.rstrip('/')}/{AWS_S3_BUCKET}/{unique_name}"
-            if "." in AWS_S3_BUCKET:
-                return f"https://s3.{AWS_REGION}.amazonaws.com/{AWS_S3_BUCKET}/{unique_name}"
-            return f"https://{AWS_S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{unique_name}"
+            return _build_public_s3_url(unique_name)
         except Exception as e:
             print(f"Error uploading to S3, falling back to local storage: {e}")
 

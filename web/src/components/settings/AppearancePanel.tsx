@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   Clock,
+  CloudOff,
   Contrast,
   CornerDownLeft,
   Eye,
@@ -30,6 +31,13 @@ import {
 } from 'lucide-react';
 
 import { useToast } from '../common/Toast';
+import {
+  getOfflineSendMode,
+  OFFLINE_MONTHLY_LIMIT,
+  setOfflineSendMode,
+  syncOfflineQuota,
+  type OfflineQuotaState,
+} from '../../services/offlineMessaging';
 import { ensureFontLoaded, FONTS_LIST, getFontById } from '../../hooks/useFonts';
 import {
   DEFAULT_ACCENT_COLOR,
@@ -123,6 +131,17 @@ export function AppearancePanel() {
   const [activeTab, setActiveTab] = useState<PrefTab>('display');
   const [fontPopoverAnchor, setFontPopoverAnchor] = useState<'preview-chat' | 'display-system' | null>(null);
   const [fontSearch, setFontSearch] = useState('');
+  const [offlineEnabled, setOfflineEnabled] = useState<boolean>(() => getOfflineSendMode());
+  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
+    month: '',
+    used: 0,
+    limit: OFFLINE_MONTHLY_LIMIT,
+    remaining: OFFLINE_MONTHLY_LIMIT,
+  });
+
+  useEffect(() => {
+    void syncOfflineQuota().then(setOfflineQuota);
+  }, []);
 
   const svPanelRef = useRef<HTMLDivElement>(null);
   const hueSliderRef = useRef<HTMLDivElement>(null);
@@ -779,6 +798,16 @@ export function AppearancePanel() {
             })()}
 
             {/* Chat Controls */}
+            <ToggleRow
+              icon={<CloudOff size={16} />}
+              title="Offline & Emergency Texts"
+              hint={`Send text messages without coming online (${offlineQuota.remaining}/${offlineQuota.limit} left this month)`}
+              checked={offlineEnabled}
+              onChange={(checked) => {
+                setOfflineEnabled(checked);
+                setOfflineSendMode(checked);
+              }}
+            />
             <ToggleRow
               icon={<Link2 size={16} />}
               title="Rich Link Previews"

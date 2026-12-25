@@ -43,6 +43,16 @@ import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { useChatTyping } from '@/hooks/chat/useChatTyping';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import {
+  flushOfflineOutbox,
+  getOfflineSendMode,
+  OFFLINE_MONTHLY_LIMIT,
+  openEmergencySmsFallback,
+  sendOfflineEmergencyText,
+  setOfflineSendMode,
+  syncOfflineQuota,
+  type OfflineQuotaState,
+} from '@/services/offlineMessagingService';
 import { isImagePreloaded, markImageLoaded, preloadImages, preloadVideo } from '@/services/mediaPreload';
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
@@ -1838,6 +1848,21 @@ export default function ChatThreadScreen() {
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const { systemPrefs } = useThemePreference();
   const [draft, setDraft] = useState('');
+  const [offlineSendMode, setOfflineSendModeState] = useState(false);
+  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
+    month: '',
+    used: 0,
+    limit: OFFLINE_MONTHLY_LIMIT,
+    remaining: OFFLINE_MONTHLY_LIMIT,
+  });
+
+  useEffect(() => {
+    void getOfflineSendMode().then(setOfflineSendModeState);
+    void syncOfflineQuota().then(setOfflineQuota);
+    void flushOfflineOutbox().then((sent) => {
+      if (sent > 0) void syncOfflineQuota().then(setOfflineQuota);
+    });
+  }, [conversation?.id]);
   const updateTypingState = useChatTyping(conversation?.id, sendTyping);
   const [inputHeight, setInputHeight] = useState(44);
   const inputContentBaseHeightRef = useRef<number | null>(null);
@@ -2716,6 +2741,43 @@ export default function ChatThreadScreen() {
     setSelectedMediaName(null);
     setReplyingTo(null);
 
+    // Offline / Emergency text mode (250 texts/month without coming online)
+    if (offlineSendMode && !selectedMedia && cleanText) {
+      void sendOfflineEmergencyText({
+        conversationId: conversation.id,
+        text: cleanText,
+        recipientPhone: (conversation as any)?.phone,
+      }).then((res) => {
+        setOfflineQuota(res.quota);
+        if (!res.ok) {
+          Alert.alert('Offline Text Limit', res.error || 'Could not send offline message.');
+        } else if (res.queued) {
+          const recipientPhone = (conversation as any)?.phone;
+          if (recipientPhone) {
+            Alert.alert(
+              'Queued for Offline Delivery',
+              `Saved (${res.quota.remaining}/${res.quota.limit} offline texts left this month). It will send automatically when signal returns, or send via cellular SMS now.`,
+              [
+                { text: 'Keep Queued', style: 'cancel' },
+                {
+                  text: 'Emergency SMS',
+                  onPress: () => void openEmergencySmsFallback(recipientPhone, cleanText),
+                },
+              ],
+            );
+          } else {
+            Alert.alert(
+              'Queued for Offline Delivery',
+              `Saved (${res.quota.remaining}/${res.quota.limit} offline texts left this month). It will deliver automatically without bringing you online once signal returns.`,
+            );
+          }
+        }
+      });
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      inputRef.current?.focus();
+      return;
+    }
+
     void sendMessage(
       conversation.id,
       cleanText,
@@ -3343,6 +3405,45 @@ export default function ChatThreadScreen() {
             </View>
           ) : (
             <>
+          {/* Offline / Emergency Text Mode Banner */}
+          {offlineSendMode && (
+            <View
+              style={{
+                position: emojiModalVisible ? 'relative' : 'absolute',
+                left: emojiModalVisible ? 0 : 16,
+                right: emojiModalVisible ? 0 : 16,
+                bottom: emojiModalVisible ? 4 : composerBottomPadding + Math.max(44, Math.min(112, inputHeight)) + 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 12,
+                backgroundColor: colors.card,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: `${activeAccent}55`,
+                zIndex: 15,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                <Ionicons name="cloud-offline-outline" size={14} color={activeAccent} />
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.foreground }} numberOfLines={1}>
+                  Offline Mode · {offlineQuota.remaining}/{offlineQuota.limit} texts left
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setOfflineSendModeState(false);
+                  void setOfflineSendMode(false);
+                }}
+                hitSlop={8}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: activeAccent }}>Go Online</Text>
+              </Pressable>
+            </View>
+          )}
+
           {/* Composer Row */}
           <View style={[styles.composerRow, { position: emojiModalVisible ? 'relative' : 'absolute', left: emojiModalVisible ? 0 : 16, right: emojiModalVisible ? 0 : 16, bottom: emojiModalVisible ? 0 : composerBottomPadding }]}>
             {/* 1. Left Standalone Attachment Button (Paperclip) */}

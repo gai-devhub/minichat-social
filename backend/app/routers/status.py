@@ -6,9 +6,39 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, database, models, recommendation, schemas, storage
-from ..ws_manager import broadcast_all_async
+from ..ws_manager import schedule_targeted_broadcast
 
 router = APIRouter(prefix="/api/status", tags=["Status Stories"])
+
+
+def _get_story_audience_keys(
+    db: Session,
+    owner_user_id: UUID,
+    extra_user_id: Optional[UUID] = None,
+) -> List[str]:
+    """Return user_id keys of the story owner + their conversation peers for targeted WS fan-out."""
+    keys = {str(owner_user_id)}
+    if extra_user_id:
+        keys.add(str(extra_user_id))
+    try:
+        conv_ids = [
+            row.conversation_id
+            for row in db.query(models.ConversationMember.conversation_id)
+            .filter(models.ConversationMember.user_id == owner_user_id)
+            .all()
+        ]
+        if conv_ids:
+            peer_ids = (
+                db.query(models.ConversationMember.user_id)
+                .filter(models.ConversationMember.conversation_id.in_(conv_ids))
+                .distinct()
+                .all()
+            )
+            for row in peer_ids:
+                keys.add(str(row.user_id))
+    except Exception:
+        pass
+    return list(keys)
 
 # In-memory user status settings cache (defaults fallback)
 USER_STATUS_SETTINGS_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -94,7 +124,7 @@ def get_statuses(
             )
         )
 
-    stories = base_query.order_by(models.StatusStory.created_at.desc()).all()
+    stories = base_query.order_by(models.StatusStory.created_at.desc()).limit(120).all()
 
     # Batch-load viewer receipt settings & author comment settings in a single query
     all_viewer_ids = {view.viewer_id for story in stories for view in story.views}
@@ -396,10 +426,13 @@ async def create_status(
         "created_at": story.created_at.isoformat() if story.created_at else None,
         "expires_at": story.expires_at.isoformat() if story.expires_at else None,
     }
-    await broadcast_all_async({
-        "type": "status_created",
-        "story": story_payload,
-    })
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, current_user.id),
+        {
+            "type": "status_created",
+            "story": story_payload,
+        },
+    )
 
     return schemas.StatusStoryOut(
         id=str(story.id),
@@ -904,13 +937,16 @@ async def react_to_story(
 
     recommendation.record_engagement(db, current_user, story, "react")
 
-    await broadcast_all_async({
-        "type": "status_reaction",
-        "status_id": str(story.id),
-        "emoji": emoji,
-        "reactions": reactions,
-        "user_name": current_user.full_name or "User",
-    })
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, story.user_id, current_user.id),
+        {
+            "type": "status_reaction",
+            "status_id": str(story.id),
+            "emoji": emoji,
+            "reactions": reactions,
+            "user_name": current_user.full_name or "User",
+        },
+    )
     return {"status": "ok", "reactions": reactions}
 
 
@@ -1002,19 +1038,22 @@ async def update_status(
     for old_url in replaced_media:
         storage.delete_file(old_url)
 
-    await broadcast_all_async({
-        "type": "status_updated",
-        "status_id": str(story.id),
-        "text": story.text,
-        "image_url": story.image_url,
-        "video_url": story.video_url,
-        "audio_url": story.audio_url,
-        "audio_title": story.audio_title,
-        "audio_duration": story.audio_duration,
-        "media_type": story.media_type,
-        "bg_color": story.bg_color,
-        "font_family": story.font_family,
-    })
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, story.user_id, current_user.id),
+        {
+            "type": "status_updated",
+            "status_id": str(story.id),
+            "text": story.text,
+            "image_url": story.image_url,
+            "video_url": story.video_url,
+            "audio_url": story.audio_url,
+            "audio_title": story.audio_title,
+            "audio_duration": story.audio_duration,
+            "media_type": story.media_type,
+            "bg_color": story.bg_color,
+            "font_family": story.font_family,
+        },
+    )
     return {"status": "success", "status_id": str(story.id)}
 
 
@@ -1077,17 +1116,20 @@ async def toggle_status_like(
             "reaction": "❤️",
         })
 
-    # Real-time WebSocket broadcast to all connected clients
-    await broadcast_all_async({
-        "type": "status_like_update",
-        "status_id": str(story.id),
-        "user_id": str(current_user.id),
-        "user_name": current_user.full_name or "User",
-        "user_avatar": current_user.avatar_url,
-        "is_liked": is_liked,
-        "likes_count": story.likes_count,
-        "likers": likers_data,
-    })
+    # Targeted non-blocking WebSocket broadcast to story audience
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, story.user_id, current_user.id),
+        {
+            "type": "status_like_update",
+            "status_id": str(story.id),
+            "user_id": str(current_user.id),
+            "user_name": current_user.full_name or "User",
+            "user_avatar": current_user.avatar_url,
+            "is_liked": is_liked,
+            "likes_count": story.likes_count,
+            "likers": likers_data,
+        },
+    )
 
     return {
         "status": "success",
@@ -1145,21 +1187,24 @@ async def add_status_comment(
             "text": comment.reply_to_text or "",
         }
 
-    # Real-time WebSocket broadcast for new comment
-    await broadcast_all_async({
-        "type": "status_comment_added",
-        "status_id": str(story.id),
-        "comment": {
-            "id": str(comment.id),
-            "user_id": str(current_user.id),
-            "author": current_user.full_name or "User",
-            "avatar": current_user.avatar_url,
-            "text": comment.text,
-            "time": "Just now",
-            "created_at": comment.created_at.isoformat() if comment.created_at else None,
-            "reply_to": reply_dict,
+    # Targeted non-blocking WebSocket broadcast for new comment
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, story.user_id, current_user.id),
+        {
+            "type": "status_comment_added",
+            "status_id": str(story.id),
+            "comment": {
+                "id": str(comment.id),
+                "user_id": str(current_user.id),
+                "author": current_user.full_name or "User",
+                "avatar": current_user.avatar_url,
+                "text": comment.text,
+                "time": "Just now",
+                "created_at": comment.created_at.isoformat() if comment.created_at else None,
+                "reply_to": reply_dict,
+            },
         },
-    })
+    )
 
     return schemas.StatusCommentOut(
         id=str(comment.id),
@@ -1231,17 +1276,20 @@ async def record_status_view(
             "time": format_relative_time(v.viewed_at),
         })
 
-    # Real-time WebSocket broadcast for view only if read receipts are enabled
+    # Targeted non-blocking WebSocket broadcast for view (only to story owner + viewer)
     if viewer_receipts_enabled:
-        await broadcast_all_async({
-            "type": "status_view_update",
-            "status_id": str(story.id),
-            "viewer_id": str(current_user.id),
-            "viewer_name": current_user.full_name or "User",
-            "viewer_avatar": current_user.avatar_url,
-            "views_count": len(visible_views),
-            "viewers": viewers_data,
-        })
+        schedule_targeted_broadcast(
+            [str(story.user_id), str(current_user.id)],
+            {
+                "type": "status_view_update",
+                "status_id": str(story.id),
+                "viewer_id": str(current_user.id),
+                "viewer_name": current_user.full_name or "User",
+                "viewer_avatar": current_user.avatar_url,
+                "views_count": len(visible_views),
+                "viewers": viewers_data,
+            },
+        )
 
     return {"status": "success", "views_count": len(visible_views), "viewers": viewers_data}
 
@@ -1267,8 +1315,11 @@ async def delete_status(
     db.delete(story)
     db.commit()
 
-    # Real-time WebSocket broadcast for story deletion
-    await broadcast_all_async({
-        "type": "status_deleted",
-        "status_id": status_id,
-    })
+    # Targeted non-blocking WebSocket broadcast for story deletion
+    schedule_targeted_broadcast(
+        _get_story_audience_keys(db, current_user.id),
+        {
+            "type": "status_deleted",
+            "status_id": status_id,
+        },
+    )

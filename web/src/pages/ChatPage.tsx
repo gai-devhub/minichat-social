@@ -19,6 +19,12 @@ import { LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreview
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
 import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
 import {
+  flushOfflineOutbox,
+  getOfflineSendMode,
+  sendOfflineEmergencyText,
+  syncOfflineQuota,
+} from '../services/offlineMessaging';
+import {
   computeChatStreak,
   encodeEphemeralText,
   parseEphemeralText,
@@ -555,6 +561,39 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
         : undefined;
 
       const outgoingText = encodeEphemeralText(text, viewLimit);
+      if (getOfflineSendMode() && !viewLimit) {
+        const offlineRes = await sendOfflineEmergencyText({
+          conversationId: selected.id,
+          text: outgoingText,
+        });
+        if (!offlineRes.ok) {
+          notifyError(offlineRes.error || 'Offline text limit reached');
+          return;
+        }
+        const localMsg: Message = {
+          id: `offline-${Date.now()}`,
+          conversation_id: selected.id,
+          sender_id: user?.id || 'me',
+          text: outgoingText,
+          status: offlineRes.queued ? 'sent' : 'sent',
+          created_at: new Date().toISOString(),
+          is_me: true,
+          sender: 'me',
+        };
+        thread.setData([...currentMessages, localMsg]);
+        setDraft('');
+        setReplyingTo(null);
+        notify(
+          offlineRes.queued
+            ? `Queued offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`
+            : `Sent offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`,
+        );
+        playMessageCue('sent');
+        void flushOfflineOutbox();
+        void syncOfflineQuota();
+        return;
+      }
+
       const message = await sendMessage(selected.id, {
         text: outgoingText,
         reply_to_id: replyingTo?.id,
@@ -2494,6 +2533,7 @@ function MessageBubble({
                   mediaUrl={resolvedMedia || null}
                   mediaType={message.media_type}
                   mine={mine}
+                  status={message.status}
                 />
               ) : (
                 <>

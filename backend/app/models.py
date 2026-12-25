@@ -720,3 +720,17 @@ class ReelSave(Base):
 
     reel = relationship("Reel", back_populates="saves")
     user = relationship("UserAccount")
+
+
+class UserOfflineQuota(Base):
+    """Tracks each user's 250/month offline & emergency text message allowance."""
+    __tablename__ = "user_offline_quotas"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    month_key = Column(String(7), nullable=False, index=True)  # e.g. "2026-12"
+    used_count = Column(Integer, default=0, nullable=False)
+    monthly_limit = Column(Integer, default=250, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("UserAccount")

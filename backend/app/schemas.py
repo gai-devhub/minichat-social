@@ -946,3 +946,25 @@ class ReelOut(BaseModel):
     time_ago: str
     timestamp: str
     comments: List[ReelCommentOut] = []
+
+
+class OfflineQuotaOut(BaseModel):
+    month: str
+    used: int
+    limit: int = 250
+    remaining: int
+
+
+class OfflineMessageSendIn(BaseModel):
+    conversation_id: UUID
+    text: str = Field(min_length=1, max_length=2000)
+    emergency_sms: bool = False
+    client_queued_at: Optional[str] = None
+
+
+class OfflineMessageSendOut(BaseModel):
+    status: str = "sent"
+    message_id: str
+    conversation_id: str
+    sms_relayed: bool = False
+    quota: OfflineQuotaOut

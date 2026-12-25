@@ -2,10 +2,33 @@ import os
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from pydantic import BaseModel
 from typing import Optional
 from .. import auth, models, storage
 
 router = APIRouter(prefix="/api/upload", tags=["Media Upload"])
+
+
+class PresignUploadRequest(BaseModel):
+    filename: str = "upload.bin"
+    content_type: str = "application/octet-stream"
+    folder: Optional[str] = "media"
+
+
+@router.post("/presign")
+def presign_media_upload(
+    payload: PresignUploadRequest,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+):
+    """
+    Return a short-lived S3 presigned PUT URL so mobile/web clients upload media
+    directly to S3 without passing large files through the API server.
+    """
+    return storage.create_presigned_upload(
+        filename=payload.filename,
+        content_type=payload.content_type,
+        folder=payload.folder or "media",
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

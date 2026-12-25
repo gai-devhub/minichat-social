@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, database, models, schemas
 from ..storage import delete_file
-from ..ws_manager import connected_clients
+from ..ws_manager import connected_clients, send_many_concurrent
 
 router = APIRouter(prefix="/api/chats", tags=["Chats & Messaging"])
 
@@ -98,12 +98,12 @@ async def broadcast_message_state(
         return
 
     async def _fanout() -> None:
-        for sockets, payload in deliveries:
-            for socket in sockets:
-                try:
-                    await socket.send_json(payload)
-                except Exception:
-                    pass
+        flat_deliveries = [
+            (socket, payload)
+            for sockets, payload in deliveries
+            for socket in sockets
+        ]
+        await send_many_concurrent(flat_deliveries)
 
     asyncio.create_task(_fanout())
 
@@ -2296,3 +2296,148 @@ def global_search(
             for u in people
         ],
     }
+
+
+OFFLINE_MONTHLY_TEXT_LIMIT = 250
+
+
+def _current_month_key() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def _get_or_create_offline_quota(db: Session, user_id: UUID) -> models.UserOfflineQuota:
+    month_key = _current_month_key()
+    quota = (
+        db.query(models.UserOfflineQuota)
+        .filter(
+            models.UserOfflineQuota.user_id == user_id,
+            models.UserOfflineQuota.month_key == month_key,
+        )
+        .first()
+    )
+    if not quota:
+        quota = models.UserOfflineQuota(
+            user_id=user_id,
+            month_key=month_key,
+            used_count=0,
+            monthly_limit=OFFLINE_MONTHLY_TEXT_LIMIT,
+        )
+        db.add(quota)
+        db.commit()
+        db.refresh(quota)
+    return quota
+
+
+@router.get("/offline-quota", response_model=schemas.OfflineQuotaOut)
+def get_offline_quota(
+    db: Session = Depends(database.get_db),
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+) -> Any:
+    """Return the user's remaining 250/month offline & emergency text message allowance."""
+    quota = _get_or_create_offline_quota(db, current_user.id)
+    limit = int(quota.monthly_limit or OFFLINE_MONTHLY_TEXT_LIMIT)
+    used = int(quota.used_count or 0)
+    return schemas.OfflineQuotaOut(
+        month=quota.month_key,
+        used=used,
+        limit=limit,
+        remaining=max(0, limit - used),
+    )
+
+
+@router.post("/offline-send", response_model=schemas.OfflineMessageSendOut)
+async def send_offline_emergency_message(
+    payload: schemas.OfflineMessageSendIn,
+    db: Session = Depends(database.get_db),
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+) -> Any:
+    """
+    Send a text-only message without coming online (deducts 1 from the 250/month
+    offline & emergency text allowance). Does NOT update `is_online` or `last_seen_at`.
+    Optionally relays via Twilio SMS when `emergency_sms=True` and recipient is offline.
+    """
+    clean_text = (payload.text or "").strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Offline messages must contain text.")
+
+    quota = _get_or_create_offline_quota(db, current_user.id)
+    limit = int(quota.monthly_limit or OFFLINE_MONTHLY_TEXT_LIMIT)
+    used = int(quota.used_count or 0)
+    if used >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"You have used all {limit} offline/emergency text messages for {quota.month_key}. Resets next month.",
+        )
+
+    conv = (
+        db.query(models.Conversation)
+        .options(selectinload(models.Conversation.members).selectinload(models.ConversationMember.user))
+        .filter_by(id=payload.conversation_id)
+        .first()
+    )
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    member_ids = [m.user_id for m in conv.members]
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=403, detail="Not a member of this conversation")
+
+    now_ts = datetime.now(timezone.utc)
+    msg_id = uuid.uuid4()
+    expires_at = (
+        now_ts + timedelta(seconds=conv.disappearing_seconds)
+        if conv.disappearing_seconds
+        else None
+    )
+    msg = models.Message(
+        id=msg_id,
+        conversation_id=payload.conversation_id,
+        sender_id=current_user.id,
+        text=clean_text,
+        status="sent",
+        created_at=now_ts,
+        expires_at=expires_at,
+    )
+    db.add(msg)
+    setattr(conv, "updated_at", now_ts)
+    quota.used_count = used + 1
+    db.add(conv)
+    db.add(quota)
+    db.commit()
+    db.refresh(msg)
+
+    # Deliver in real time to recipient sockets without bringing sender online
+    await broadcast_message_state(
+        db=db,
+        conversation_id=payload.conversation_id,
+        message=msg,
+        current_user_id=current_user.id,
+        event_type="new_message",
+        member_ids=member_ids,
+    )
+
+    sms_relayed = False
+    if payload.emergency_sms:
+        try:
+            from .auth import _send_sms_via_twilio
+            sender_label = current_user.full_name or current_user.username or "MiniChat"
+            for m in conv.members:
+                if m.user_id != current_user.id and m.user and m.user.phone:
+                    if _send_sms_via_twilio(m.user.phone, f"[MiniChat Emergency] {sender_label}: {clean_text}"):
+                        sms_relayed = True
+        except Exception:
+            pass
+
+    next_used = int(quota.used_count or 0)
+    return schemas.OfflineMessageSendOut(
+        status="sent",
+        message_id=str(msg.id),
+        conversation_id=str(payload.conversation_id),
+        sms_relayed=sms_relayed,
+        quota=schemas.OfflineQuotaOut(
+            month=quota.month_key,
+            used=next_used,
+            limit=limit,
+            remaining=max(0, limit - next_used),
+        ),
+    )

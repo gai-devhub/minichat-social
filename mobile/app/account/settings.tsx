@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useState, useCallback } from 'react';
 import {
-  Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+  Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
@@ -16,6 +16,13 @@ import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
+import {
+  getOfflineSendMode,
+  OFFLINE_MONTHLY_LIMIT,
+  setOfflineSendMode,
+  syncOfflineQuota,
+  type OfflineQuotaState,
+} from '@/services/offlineMessagingService';
 
 const getApiBaseUrl = () => {
   if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
@@ -39,9 +46,18 @@ export default function HubSettingsPage() {
   // Settings states
   const [menuVisible, setMenuVisible] = useState(false);
   const [statusExpiryText, setStatusExpiryText] = useState('24h Expiry');
+  const [offlineSendEnabled, setOfflineSendEnabled] = useState(false);
+  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
+    month: '',
+    used: 0,
+    limit: OFFLINE_MONTHLY_LIMIT,
+    remaining: OFFLINE_MONTHLY_LIMIT,
+  });
 
   useFocusEffect(
     useCallback(() => {
+      void getOfflineSendMode().then(setOfflineSendEnabled);
+      void syncOfflineQuota().then(setOfflineQuota);
       // 1. Read cached status settings
       AsyncStorage.getItem('mini_chat_status_settings_v1')
         .then((res) => {
@@ -292,6 +308,28 @@ export default function HubSettingsPage() {
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{statusExpiryText}</Text>
             </Pressable>
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.listRow}>
+              <View style={styles.rowLeft}>
+                <Ionicons name="cloud-offline-outline" size={19} color={offlineSendEnabled ? colors.primary : colors.mutedForeground} />
+                <View>
+                  <Text style={[styles.rowLabel, { color: colors.foreground }]}>Offline & Emergency Texts</Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedForeground, marginTop: 1 }}>
+                    Send without coming online · {offlineQuota.remaining}/{offlineQuota.limit} left this month
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={offlineSendEnabled}
+                onValueChange={(val) => {
+                  Haptics.selectionAsync();
+                  setOfflineSendEnabled(val);
+                  void setOfflineSendMode(val);
+                }}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
             <Pressable
