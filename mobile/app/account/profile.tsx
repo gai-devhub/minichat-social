@@ -698,13 +698,21 @@ export default function HubProfilePage() {
               disabled={uploadingAvatar}
               style={styles.squircleAvatarRing}
             >
-              <UserAvatar
-                url={profile.avatarUrl}
-                name={profile.name || 'User'}
-                size={88}
-                shape="squircle"
-                showStatusDot={false}
-              />
+              <View
+                style={[
+                  styles.squircleAvatarFrame,
+                  { borderColor: colors.background, backgroundColor: colors.card },
+                ]}
+              >
+                <UserAvatar
+                  url={profile.avatarUrl}
+                  name={profile.name || 'User'}
+                  size={84}
+                  shape="squircle"
+                  borderRadius={18}
+                  showStatusDot={false}
+                />
+              </View>
               <View style={[styles.avatarCameraBadge, { backgroundColor: colors.background }]}>
                 {uploadingAvatar ? (
                   <ActivityIndicator size="small" color={colors.primary} />
@@ -2046,13 +2054,18 @@ const styles = StyleSheet.create({
   squircleAvatarRing: {
     position: 'relative',
   },
+  squircleAvatarFrame: {
+    borderRadius: 22,
+    borderWidth: 3.5,
+    overflow: 'hidden',
+  },
   avatarCameraBadge: {
     position: 'absolute',
-    right: -10,
-    bottom: -6,
+    right: -4,
+    bottom: -4,
     width: 26,
     height: 26,
-    borderRadius: 8,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },

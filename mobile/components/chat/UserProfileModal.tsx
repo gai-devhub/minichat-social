@@ -360,17 +360,25 @@ export function UserProfileModal({
             </View>
           </View>
 
-          {/* 2. Borderless Squircle Avatar & Under-Cover Quick Actions */}
+          {/* 2. Squircle Avatar & Under-Cover Quick Actions */}
           <View style={styles.contentPad}>
             <View style={styles.avatarRow}>
-              <UserAvatar
-                url={effectiveAvatar}
-                name={effectiveName}
-                initials={initials}
-                size={84}
-                shape="squircle"
-                showStatusDot={false}
-              />
+              <View
+                style={[
+                  styles.avatarFrame,
+                  { borderColor: colors.background, backgroundColor: colors.card },
+                ]}
+              >
+                <UserAvatar
+                  url={effectiveAvatar}
+                  name={effectiveName}
+                  initials={initials}
+                  size={84}
+                  shape="squircle"
+                  borderRadius={18}
+                  showStatusDot={false}
+                />
+              </View>
               {!isCurrentUser && (
                 <View style={styles.quickActions}>
                   <Pressable
@@ -807,7 +815,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: -42,
+    marginTop: -44,
+  },
+  avatarFrame: {
+    borderRadius: 22,
+    borderWidth: 3.5,
+    overflow: 'hidden',
   },
   quickActions: {
     flexDirection: 'row',

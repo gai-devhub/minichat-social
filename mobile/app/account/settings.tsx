@@ -241,13 +241,24 @@ export default function HubSettingsPage() {
             { alignItems: 'center', marginTop: -50, paddingBottom: 10, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <UserAvatar
-            url={user?.avatarUrl}
-            name={user?.fullName}
-            size={76}
-            shape="squircle"
-            showStatusDot={false}
-          />
+          <View
+            style={{
+              borderRadius: 20,
+              borderWidth: 3.5,
+              borderColor: colors.background,
+              backgroundColor: colors.card,
+              overflow: 'hidden',
+            }}
+          >
+            <UserAvatar
+              url={user?.avatarUrl}
+              name={user?.fullName}
+              size={76}
+              shape="squircle"
+              borderRadius={16}
+              showStatusDot={false}
+            />
+          </View>
           <Text style={[styles.heroName, { color: colors.foreground, marginTop: 10, fontSize: 21 }]}>
             {user?.fullName || 'User'}
           </Text>
