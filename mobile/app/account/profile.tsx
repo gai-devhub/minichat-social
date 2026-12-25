@@ -1499,21 +1499,21 @@ export default function HubProfilePage() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <View style={styles.fieldLabelRow}>
-                  <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Bio</Text>
+                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Bio</Text>
+                <View style={[styles.bioInputWrap, { borderBottomColor: colors.border }]}>
+                  <TextInput
+                    style={[styles.lineInputNoBorder, styles.textArea, { color: colors.foreground }]}
+                    value={editForm.bio}
+                    onChangeText={(bio) => setEditForm((p) => ({ ...p, bio: bio.slice(0, 200) }))}
+                    placeholder="Write a short bio about yourself"
+                    placeholderTextColor={colors.mutedForeground}
+                    multiline
+                    maxLength={200}
+                  />
                   <Text style={[styles.bioCounter, { color: colors.mutedForeground }]}>
                     {editForm.bio.length}/200
                   </Text>
                 </View>
-                <TextInput
-                  style={[styles.lineInput, styles.textArea, { borderBottomColor: colors.border, color: colors.foreground }]}
-                  value={editForm.bio}
-                  onChangeText={(bio) => setEditForm((p) => ({ ...p, bio: bio.slice(0, 200) }))}
-                  placeholder="Write a short bio about yourself"
-                  placeholderTextColor={colors.mutedForeground}
-                  multiline
-                  maxLength={200}
-                />
               </View>
 
               <View style={styles.fieldGroup}>
@@ -2453,13 +2453,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     backgroundColor: 'transparent',
   },
+  bioInputWrap: {
+    borderBottomWidth: 1,
+    paddingBottom: 4,
+  },
   textArea: {
-    minHeight: 76,
+    minHeight: 36,
+    paddingBottom: 2,
     textAlignVertical: 'top',
   },
   bioCounter: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '500',
+    textAlign: 'right',
+    marginTop: 2,
   },
   addedChipRow: {
     flexDirection: 'row',
