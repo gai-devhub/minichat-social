@@ -79,16 +79,6 @@ class UserAccount(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-
-def _sync_user_phone_digits(_mapper, _connection, target: "UserAccount") -> None:
-    digits = re.sub(r"\D+", "", target.phone or "")
-    target.phone_digits = digits or None
-    target.phone_last9 = digits[-9:] if len(digits) >= 9 else (digits or None)
-
-
-event.listen(UserAccount, "before_insert", _sync_user_phone_digits)
-event.listen(UserAccount, "before_update", _sync_user_phone_digits)
-
     # Relationships
     security_keys = relationship(
         "UserSecurityKey", back_populates="user", cascade="all, delete-orphan"
@@ -754,3 +744,13 @@ class UserOfflineQuota(Base):
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user = relationship("UserAccount")
+
+
+def _sync_user_phone_digits(_mapper, _connection, target: UserAccount) -> None:
+    digits = re.sub(r"\D+", "", target.phone or "")
+    target.phone_digits = digits or None
+    target.phone_last9 = digits[-9:] if len(digits) >= 9 else (digits or None)
+
+
+event.listen(UserAccount, "before_insert", _sync_user_phone_digits)
+event.listen(UserAccount, "before_update", _sync_user_phone_digits)
