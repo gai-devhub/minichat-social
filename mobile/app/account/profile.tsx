@@ -1499,14 +1499,20 @@ export default function HubProfilePage() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Bio</Text>
+                <View style={styles.fieldLabelRow}>
+                  <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Bio</Text>
+                  <Text style={[styles.bioCounter, { color: colors.mutedForeground }]}>
+                    {editForm.bio.length}/200
+                  </Text>
+                </View>
                 <TextInput
                   style={[styles.lineInput, styles.textArea, { borderBottomColor: colors.border, color: colors.foreground }]}
                   value={editForm.bio}
-                  onChangeText={(bio) => setEditForm((p) => ({ ...p, bio }))}
+                  onChangeText={(bio) => setEditForm((p) => ({ ...p, bio: bio.slice(0, 200) }))}
                   placeholder="Write a short bio about yourself"
                   placeholderTextColor={colors.mutedForeground}
                   multiline
+                  maxLength={200}
                 />
               </View>
 
@@ -2448,8 +2454,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   textArea: {
-    minHeight: 56,
+    minHeight: 76,
     textAlignVertical: 'top',
+  },
+  bioCounter: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
   addedChipRow: {
     flexDirection: 'row',
