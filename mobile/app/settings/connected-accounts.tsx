@@ -1,20 +1,161 @@
-import React from 'react';
-import { Text } from '@/context/theme-context';
-import { View, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Text, TextInput } from '@/context/theme-context';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/auth-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+
+type ProviderId = 'google' | 'apple' | 'linkedin' | 'github';
+
+interface ConnectedAccountState {
+  provider: ProviderId;
+  connected: boolean;
+  account_label: string | null;
+}
+
+const PROVIDER_META: Record<
+  ProviderId,
+  { name: string; icon: keyof typeof Ionicons.glyphMap; placeholder: string }
+> = {
+  google: { name: 'Google', icon: 'logo-google', placeholder: 'yourname@gmail.com' },
+  apple: { name: 'Apple', icon: 'logo-apple', placeholder: 'yourname@icloud.com' },
+  linkedin: { name: 'LinkedIn', icon: 'logo-linkedin', placeholder: 'linkedin.com/in/yourhandle' },
+  github: { name: 'GitHub', icon: 'logo-github', placeholder: '@yourgithub' },
+};
+
+const DEFAULT_ACCOUNTS: ConnectedAccountState[] = [
+  { provider: 'google', connected: false, account_label: null },
+  { provider: 'apple', connected: false, account_label: null },
+  { provider: 'linkedin', connected: false, account_label: null },
+  { provider: 'github', connected: false, account_label: null },
+];
 
 export default function ConnectedAccountsScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  const [accounts, setAccounts] = useState<ConnectedAccountState[]>(DEFAULT_ACCOUNTS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [connectTarget, setConnectTarget] = useState<ProviderId | null>(null);
+  const [accountInput, setAccountInput] = useState('');
+
+  const fetchAccounts = useCallback(async () => {
+    try {
+      const token = await AsyncStorage.getItem('@minichat_access_token');
+      if (!token) return;
+      const res = await fetch(`${getApiBaseUrl()}/auth/connected-accounts`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.accounts)) {
+          setAccounts(data.accounts);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to fetch connected accounts:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAccounts();
+  }, [fetchAccounts]);
+
+  const openConnectModal = (provider: ProviderId) => {
+    Haptics.selectionAsync();
+    setConnectTarget(provider);
+    if (provider === 'google' && user?.email) {
+      setAccountInput(user.email);
+    } else {
+      setAccountInput('');
+    }
+  };
+
+  const handleConfirmConnect = async () => {
+    if (!connectTarget) return;
+    const label = accountInput.trim();
+    if (!label) {
+      Alert.alert('Account Required', `Please enter your ${PROVIDER_META[connectTarget].name} email or handle.`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = await AsyncStorage.getItem('@minichat_access_token');
+      const res = await fetch(`${getApiBaseUrl()}/auth/connected-accounts/${connectTarget}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ account_label: label }),
+      });
+      if (!res.ok) throw new Error('Could not connect account.');
+      setAccounts((prev) =>
+        prev.map((a) => (a.provider === connectTarget ? { ...a, connected: true, account_label: label } : a)),
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setConnectTarget(null);
+      setAccountInput('');
+    } catch {
+      Alert.alert('Connection Failed', 'Could not link this account right now. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDisconnect = (provider: ProviderId) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Alert.alert(
+      `Disconnect ${PROVIDER_META[provider].name}`,
+      `Remove your linked ${PROVIDER_META[provider].name} account from MiniChat?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await AsyncStorage.getItem('@minichat_access_token');
+              const res = await fetch(`${getApiBaseUrl()}/auth/connected-accounts/${provider}`, {
+                method: 'DELETE',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              });
+              if (!res.ok) throw new Error('Disconnect failed');
+              setAccounts((prev) =>
+                prev.map((a) => (a.provider === provider ? { ...a, connected: false, account_label: null } : a)),
+              );
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch {
+              Alert.alert('Error', 'Could not disconnect this account. Please try again.');
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Stack.Screen 
+      <Stack.Screen
         options={{
           title: 'Connected Accounts',
           headerStyle: { backgroundColor: colors.background },
@@ -25,71 +166,99 @@ export default function ConnectedAccountsScreen() {
               <Ionicons name="chevron-back" size={24} color={colors.foreground} />
             </Pressable>
           ),
-        }} 
+        }}
       />
-      
+
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}>
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
           Manage the social and third-party accounts connected to your profile.
         </Text>
 
-        <View style={styles.listContainer}>
-          <View style={styles.listRow}>
-            <View style={styles.rowLeft}>
-              <Ionicons name="logo-google" size={22} color={colors.foreground} style={{ marginRight: 12 }} />
-              <View>
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Google</Text>
-                <Text style={[styles.rowDesc, { color: colors.mutedForeground }]}>gai.mensah@example.com</Text>
-              </View>
-            </View>
-            <Pressable style={styles.disconnectBtn} onPress={() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)}>
-              <Text style={[styles.disconnectText, { color: colors.primary }]}>Disconnect</Text>
-            </Pressable>
+        {loading ? (
+          <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 24 }} />
+        ) : (
+          <View style={styles.listContainer}>
+            {accounts.map((acc, index) => {
+              const meta = PROVIDER_META[acc.provider];
+              if (!meta) return null;
+              return (
+                <React.Fragment key={acc.provider}>
+                  <View style={styles.listRow}>
+                    <View style={styles.rowLeft}>
+                      <Ionicons name={meta.icon} size={22} color={colors.foreground} style={{ marginRight: 12 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.rowLabel, { color: colors.foreground }]}>{meta.name}</Text>
+                        <Text style={[styles.rowDesc, { color: colors.mutedForeground }]} numberOfLines={1}>
+                          {acc.connected && acc.account_label ? acc.account_label : 'Not connected'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      style={styles.disconnectBtn}
+                      onPress={() => (acc.connected ? handleDisconnect(acc.provider) : openConnectModal(acc.provider))}
+                    >
+                      <Text style={[styles.disconnectText, { color: acc.connected ? '#EF4444' : colors.primary }]}>
+                        {acc.connected ? 'Disconnect' : 'Connect'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  {index < accounts.length - 1 && (
+                    <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+                  )}
+                </React.Fragment>
+              );
+            })}
           </View>
-          <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.listRow}>
-            <View style={styles.rowLeft}>
-              <Ionicons name="logo-apple" size={22} color={colors.foreground} style={{ marginRight: 12 }} />
-              <View>
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>Apple</Text>
-                <Text style={[styles.rowDesc, { color: colors.mutedForeground }]}>Not connected</Text>
-              </View>
-            </View>
-            <Pressable style={styles.disconnectBtn} onPress={() => Haptics.selectionAsync()}>
-              <Text style={[styles.disconnectText, { color: colors.primary }]}>Connect</Text>
-            </Pressable>
-          </View>
-          <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.listRow}>
-            <View style={styles.rowLeft}>
-              <Ionicons name="logo-linkedin" size={22} color={colors.foreground} style={{ marginRight: 12 }} />
-              <View>
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>LinkedIn</Text>
-                <Text style={[styles.rowDesc, { color: colors.mutedForeground }]}>Not connected</Text>
-              </View>
-            </View>
-            <Pressable style={styles.disconnectBtn} onPress={() => Haptics.selectionAsync()}>
-              <Text style={[styles.disconnectText, { color: colors.primary }]}>Connect</Text>
-            </Pressable>
-          </View>
-          <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.listRow}>
-            <View style={styles.rowLeft}>
-              <Ionicons name="logo-github" size={22} color={colors.foreground} style={{ marginRight: 12 }} />
-              <View>
-                <Text style={[styles.rowLabel, { color: colors.foreground }]}>GitHub</Text>
-                <Text style={[styles.rowDesc, { color: colors.mutedForeground }]}>Not connected</Text>
-              </View>
-            </View>
-            <Pressable style={styles.disconnectBtn} onPress={() => Haptics.selectionAsync()}>
-              <Text style={[styles.disconnectText, { color: colors.primary }]}>Connect</Text>
-            </Pressable>
-          </View>
-        </View>
+        )}
       </ScrollView>
+
+      <Modal visible={connectTarget !== null} transparent animationType="fade" onRequestClose={() => setConnectTarget(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setConnectTarget(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+              Connect {connectTarget ? PROVIDER_META[connectTarget].name : ''}
+            </Text>
+            <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
+              Enter the email or handle associated with your account.
+            </Text>
+            <TextInput
+              value={accountInput}
+              onChangeText={setAccountInput}
+              placeholder={connectTarget ? PROVIDER_META[connectTarget].placeholder : ''}
+              placeholderTextColor={colors.mutedForeground}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.modalInput,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground },
+              ]}
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: colors.muted }]}
+                onPress={() => setConnectTarget(null)}
+                disabled={saving}
+              >
+                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
+                onPress={() => void handleConfirmConnect()}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={[styles.modalBtnText, { color: '#FFF' }]}>Connect</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -106,6 +275,31 @@ const styles = StyleSheet.create({
   rowDesc: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   disconnectBtn: { paddingVertical: 6, paddingHorizontal: 12 },
   disconnectText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
-  connectBtn: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 12 },
-  connectText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, color: '#fff' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+  },
+  modalTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, marginBottom: 4 },
+  modalSub: { fontFamily: 'Inter_400Regular', fontSize: 13, marginBottom: 14 },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    marginBottom: 16,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  modalBtn: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: 10, minWidth: 82, alignItems: 'center' },
+  modalBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
 });

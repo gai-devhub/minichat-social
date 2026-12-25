@@ -1176,7 +1176,10 @@ function Bubble({
     const parsedEph = parseEphemeralText(message.text);
     const isLightTextBubble =
       mine && (chatBubbleStyle === 'bubble' || chatBubbleStyle === 'gradient' || chatBubbleStyle === 'leaf' || chatBubbleStyle === 'neo');
-    const firstUrl = !message.isDeleted && !parsedEph.maxViews ? extractFirstUrl(parsedEph.cleanText) : null;
+    const firstUrl =
+      systemPrefs.linkPreviews !== false && !message.isDeleted && !parsedEph.maxViews
+        ? extractFirstUrl(parsedEph.cleanText)
+        : null;
     const effectiveFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(11, chatFontSize - 1) : chatFontSize;
     const headerNode = (
       <>
@@ -1318,7 +1321,10 @@ function Bubble({
                 />
               );
             }
-            const firstUrl = !message.isDeleted ? extractFirstUrl(parsedEph.cleanText) : null;
+            const firstUrl =
+              systemPrefs.linkPreviews !== false && !message.isDeleted
+                ? extractFirstUrl(parsedEph.cleanText)
+                : null;
             const lineFontSize = (colors.compactBubbles || colors.compactUi) ? Math.max(11, chatFontSize - 1) : chatFontSize;
             return (
               <>

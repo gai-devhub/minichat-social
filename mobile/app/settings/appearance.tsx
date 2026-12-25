@@ -14,10 +14,19 @@ import { useFonts } from '@/hooks/useFonts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ThemePreference, useThemePreference } from '@/context/theme-context';
+import { DEFAULT_MOBILE_SYSTEM_PREFS, ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
 import { SeasonalHatSvg } from '@/components/SeasonalDecor';
 import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } from '@/components/AppIcons';
+import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
+import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
+import { Image as ExpoImage } from 'expo-image';
+
+function formatCacheSize(bytes: number): string {
+  if (bytes <= 0) return '0 KB';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 const SYSTEM_TABS = [
   { id: 'display', label: 'Display', icon: 'tv-outline', subtitle: 'UI font, OLED black, compact layout & themes' },
@@ -77,8 +86,13 @@ export default function AppearanceScreen() {
 
   // System Tabs state
   
-  // Display tab states
-  const [autoThemeSchedule, setAutoThemeSchedule] = useState(true);
+  // Display tab states (persisted via ThemeContext)
+  const autoThemeSchedule = systemPrefs.autoThemeSchedule ?? true;
+  const triggerSelectionHaptic = () => {
+    if (systemPrefs.hapticsEnabled) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+  };
 
   const currentViewLimit: 0 | 1 | 2 = systemPrefs.defaultViewLimit ?? 0;
   const currentViewLimitLabel =
@@ -103,20 +117,47 @@ export default function AppearanceScreen() {
     Haptics.selectionAsync();
   };
 
-  const handleClearFontCache = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert('Font Cache Cleared', '18.4 MB of downloaded typeface assets have been cleared.');
+  const handleClearFontCache = async () => {
+    try {
+      const beforeBytes = await getManagedMediaCacheBytes();
+      await ExpoImage.clearMemoryCache();
+      await clearAppMediaCache();
+      if (systemPrefs.hapticsEnabled) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      Alert.alert(
+        'Cache Cleared',
+        beforeBytes > 0
+          ? `Cleared ${formatCacheSize(beforeBytes)} of cached UI and typeface assets.`
+          : 'Font and layout caches are already clean.',
+      );
+    } catch {
+      Alert.alert('Cache Error', 'Could not clear font cache right now.');
+    }
   };
 
-  const handleClearMediaCache = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert('Media Cache Cleared', '64.8 MB of cached preview images and voice thumbnails have been cleared.');
+  const handleClearMediaCache = async () => {
+    try {
+      const beforeBytes = await getManagedMediaCacheBytes();
+      await clearAppMediaCache();
+      if (systemPrefs.hapticsEnabled) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      Alert.alert(
+        'Media Cache Cleared',
+        beforeBytes > 0
+          ? `Freed ${formatCacheSize(beforeBytes)} of cached preview images, videos, and audio.`
+          : 'Media cache is already empty.',
+      );
+    } catch {
+      Alert.alert('Cache Error', 'Could not clear media cache right now.');
+    }
   };
 
   const handleResetDefaults = () => {
     Alert.alert(
       'Reset All Settings',
-      'Are you sure you want to reset appearance, font, and theme to system defaults?',
+      'Are you sure you want to reset all appearance, chat style, font, icon, and theme settings to defaults?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -126,28 +167,39 @@ export default function AppearanceScreen() {
             setTheme('system');
             setAccentColor('#f05a47');
             setChatFont('inter');
-            setChatBackground('');
-            setAutoThemeSchedule(true);
+            setSystemFont('inter');
+            setChatBackground('preset:doodle');
             setTrueBlackOled(false);
             setCompactBubbles(false);
             setCompactUi(false);
-            updateSystemPrefs({
-              reduceMotion: false,
-              autoPlayMedia: true,
-              hapticsEnabled: true,
-              highContrast: false,
-              audioFeedback: false,
+            updateSystemPrefs({ ...DEFAULT_MOBILE_SYSTEM_PREFS });
+            void cacheMediaBehaviorSettings({
+              auto_play_videos: 'Always',
+              auto_play_gifs: true,
             });
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           },
         },
       ]
     );
   };
 
-  const handleRestartUIEngine = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert('UI Engine Refreshed', 'Layout buffers and fonts re-synchronized.');
+  const handleRestartUIEngine = async () => {
+    if (systemPrefs.hapticsEnabled) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    try {
+      await ExpoImage.clearMemoryCache();
+      await clearAppMediaCache();
+    } catch {
+      // continue refresh
+    }
+    Alert.alert('UI Engine Refreshed', 'Layout buffers, images, and cached assets have been reloaded.', [
+      {
+        text: 'OK',
+        onPress: () => router.replace('/(tabs)/messages' as any),
+      },
+    ]);
   };
 
   const params = useLocalSearchParams<{ section?: string }>();
@@ -448,9 +500,9 @@ export default function AppearanceScreen() {
                   <Switch
                     value={autoThemeSchedule}
                     onValueChange={(val) => {
-                      setAutoThemeSchedule(val);
+                      updateSystemPrefs({ autoThemeSchedule: val });
                       if (val) setTheme('system');
-                      Haptics.selectionAsync();
+                      triggerSelectionHaptic();
                     }}
                     trackColor={{ false: colors.border, true: colors.primary }}
                   />
@@ -787,7 +839,11 @@ export default function AppearanceScreen() {
                     value={systemPrefs.autoPlayMedia}
                     onValueChange={(val) => {
                       updateSystemPrefs({ autoPlayMedia: val });
-                      Haptics.selectionAsync();
+                      void cacheMediaBehaviorSettings({
+                        auto_play_videos: val ? 'Always' : 'Never',
+                        auto_play_gifs: val,
+                      });
+                      triggerSelectionHaptic();
                     }}
                     trackColor={{ false: colors.border, true: colors.primary }}
                   />

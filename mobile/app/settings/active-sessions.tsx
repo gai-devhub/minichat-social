@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
 
 export type Session = {
   id: string;
@@ -17,11 +18,6 @@ export type Session = {
   location: string;
   lastActive: string;
   isCurrent: boolean;
-};
-
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
 };
 
 const getDeviceName = (): string => {
@@ -85,7 +81,7 @@ export default function ActiveSessionsScreen() {
           body: JSON.stringify({
             device_name: getDeviceName(),
             device_type: getDevicePlatform(),
-            location: user?.location || 'Accra, Ghana',
+            location: user?.location || 'Current Device',
           }),
         });
       } else {
@@ -102,7 +98,7 @@ export default function ActiveSessionsScreen() {
             id: String(item.id),
             device: item.device_name || 'Unknown Device',
             platform: (item.device_type as any) || 'ios',
-            location: item.location || 'Accra, Ghana',
+            location: item.location || 'Unknown Location',
             lastActive: item.last_active || (item.is_current ? 'Active now' : 'Recently'),
             isCurrent: Boolean(item.is_current),
           }));
@@ -138,19 +134,26 @@ export default function ActiveSessionsScreen() {
           text: 'Sign Out',
           style: 'destructive',
           onPress: async () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            // Optimistic UI update
+            const snapshot = sessions;
             setSessions((prev) => prev.filter((s) => s.id !== session.id));
 
             try {
               const token = await AsyncStorage.getItem('@minichat_access_token');
-              await fetch(`${getApiBaseUrl()}/auth/sessions/${session.id}`, {
+              const res = await fetch(`${getApiBaseUrl()}/auth/sessions/${session.id}`, {
                 method: 'DELETE',
                 headers: {
                   Authorization: `Bearer ${token}`,
                 },
               });
+              if (!res.ok) {
+                setSessions(snapshot);
+                Alert.alert('Error', 'Could not sign out this session. Please try again.');
+                return;
+              }
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             } catch (err) {
+              setSessions(snapshot);
+              Alert.alert('Network Error', 'Could not reach the server to end this session.');
               console.warn('Error deleting session from database:', err);
             }
           },
@@ -170,19 +173,26 @@ export default function ActiveSessionsScreen() {
           text: 'Sign Out All',
           style: 'destructive',
           onPress: async () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            // Optimistic UI update
+            const snapshot = sessions;
             setSessions((prev) => prev.filter((s) => s.isCurrent));
 
             try {
               const token = await AsyncStorage.getItem('@minichat_access_token');
-              await fetch(`${getApiBaseUrl()}/auth/sessions`, {
+              const res = await fetch(`${getApiBaseUrl()}/auth/sessions`, {
                 method: 'DELETE',
                 headers: {
                   Authorization: `Bearer ${token}`,
                 },
               });
+              if (!res.ok) {
+                setSessions(snapshot);
+                Alert.alert('Error', 'Could not sign out other devices. Please try again.');
+                return;
+              }
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             } catch (err) {
+              setSessions(snapshot);
+              Alert.alert('Network Error', 'Could not reach the server to end other sessions.');
               console.warn('Error terminating all other sessions:', err);
             }
           },

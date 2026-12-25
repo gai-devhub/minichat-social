@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useAuth } from '@/context/auth-context';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type ModalStep = 'verifyOld' | 'setPassword' | 'confirmPassword' | 'verifyToDisable';
@@ -68,7 +69,6 @@ export default function TwoFactorScreen() {
   const handleVerifyOld = async () => {
     try {
       const token = await AsyncStorage.getItem('@minichat_access_token');
-      const getApiBaseUrl = () => (Platform.OS === 'android' ? 'http://10.0.2.2:8000/api' : 'http://127.0.0.1:8000/api');
       const res = await fetch(`${getApiBaseUrl()}/auth/two-step/verify`, {
         method: 'POST',
         headers: {

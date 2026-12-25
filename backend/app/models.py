@@ -497,6 +497,9 @@ class UserPreference(Base):
     sound_enabled = Column(Boolean, default=True)
     vibration_enabled = Column(Boolean, default=True)
     preview_message = Column(Boolean, default=True)
+    language = Column(String(32), default="en")
+    notification_settings = Column(JSONB, default=dict)
+    connected_accounts = Column(JSONB, default=dict)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user = relationship("UserAccount", back_populates="preferences")
@@ -520,6 +523,8 @@ class UserStatusSetting(Base):
     share_to_facebook = Column(Boolean, default=False)
     share_to_instagram = Column(Boolean, default=False)
     muted_user_ids = Column(ARRAY(String), default=list)
+    excluded_contact_ids = Column(ARRAY(String), default=list)
+    included_contact_ids = Column(ARRAY(String), default=list)
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

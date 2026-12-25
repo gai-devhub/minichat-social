@@ -10,11 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UserProfileData, UserProfileModal } from '@/components/chat/UserProfileModal';
 import { Conversation, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
-
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
-};
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
 
 export default function ScanQrScreen() {
   const colors = useColors();

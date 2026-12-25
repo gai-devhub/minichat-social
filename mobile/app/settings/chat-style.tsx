@@ -60,13 +60,6 @@ const ACCENT_PRESETS = [
   '#64748B',
 ];
 
-const RADIUS_OPTIONS = [
-  { label: 'Sharp', value: 6 },
-  { label: 'Soft', value: 12 },
-  { label: 'Rounded', value: 18 },
-  { label: 'Pill', value: 24 },
-];
-
 const WALLPAPER_GALLERY = [
   { id: DOODLE_PRESET_DEFAULT, label: 'System', kind: 'default' as const },
   { id: DOODLE_PRESET_ACCENT, label: 'Accent', kind: 'accent' as const },
@@ -103,7 +96,6 @@ export default function ChatStyleScreen() {
   const [draftSystemFont, setDraftSystemFont] = useState<string>(systemFont || 'inter');
   const [draftTickStyle, setDraftTickStyle] = useState<ChatTickStyle>(systemPrefs.chatTickStyle ?? 'classic');
   const [draftBubbleStyle, setDraftBubbleStyle] = useState<ChatBubbleStyle>(systemPrefs.chatBubbleStyle ?? 'line');
-  const [draftRadius, setDraftRadius] = useState<number>(systemPrefs.chatBubbleRadius ?? 16);
   const [draftFontSize, setDraftFontSize] = useState<number>(systemPrefs.chatFontSize ?? 15);
   const [draftDim, setDraftDim] = useState<boolean>(systemPrefs.wallpaperDim ?? false);
 
@@ -127,7 +119,6 @@ export default function ChatStyleScreen() {
     setDraftChatFont(chatFont || 'inter');
     setDraftSystemFont(systemFont || 'inter');
     setDraftBubbleStyle(systemPrefs.chatBubbleStyle ?? 'line');
-    setDraftRadius(systemPrefs.chatBubbleRadius ?? 16);
     setDraftFontSize(systemPrefs.chatFontSize ?? 15);
     setDraftDim(systemPrefs.wallpaperDim ?? false);
   }, [
@@ -139,7 +130,6 @@ export default function ChatStyleScreen() {
     systemFont,
     systemPrefs.chatTickStyle,
     systemPrefs.chatBubbleStyle,
-    systemPrefs.chatBubbleRadius,
     systemPrefs.chatFontSize,
     systemPrefs.wallpaperDim,
   ]);
@@ -164,7 +154,6 @@ export default function ChatStyleScreen() {
   const [showFontSearch, setShowFontSearch] = useState(false);
 
   // Native bottom-sheet modals
-  const [showTickModal, setShowTickModal] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
   const [hexInput, setHexInput] = useState((accentColor || colors.primary).toUpperCase());
 
@@ -198,7 +187,6 @@ export default function ChatStyleScreen() {
     updateSystemPrefs({
       chatTickStyle: draftTickStyle,
       chatBubbleStyle: draftBubbleStyle,
-      chatBubbleRadius: draftRadius,
       chatFontSize: draftFontSize,
       wallpaperDim: draftDim,
     });

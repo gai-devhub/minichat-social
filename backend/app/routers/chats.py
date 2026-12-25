@@ -928,6 +928,12 @@ async def send_message(
     ]
     if notify_members:
         notify_user_ids = [om.user_id for om in notify_members]
+        recipient_prefs: dict[str, dict] = {
+            str(p.user_id): (p.notification_settings if isinstance(p.notification_settings, dict) else {})
+            for p in db.query(models.UserPreference)
+            .filter(models.UserPreference.user_id.in_(notify_user_ids))
+            .all()
+        }
         existing_notifs: dict[str, models.Notification] = {
             str(n.user_id): n
             for n in db.query(models.Notification)
@@ -939,11 +945,28 @@ async def send_message(
             .all()
         }
         notif_title = conv.name if conv.is_team else current_user.full_name
-        notif_body = msg_in.text or (f"Sent an attachment ({msg_in.media_type})" if msg_in.media_type else "Sent a message")
+        raw_notif_body = msg_in.text or (f"Sent an attachment ({msg_in.media_type})" if msg_in.media_type else "Sent a message")
         for om in notify_members:
+            prefs = recipient_prefs.get(str(om.user_id), {})
+            if conv.is_team and prefs.get("groups_enabled") is False:
+                continue
+            if not conv.is_team and prefs.get("messages_enabled") is False:
+                continue
+            preview_mode = prefs.get("preview_mode", "Name & Message")
+            show_preview = prefs.get("show_message_preview", True)
+            if not show_preview or preview_mode == "No Preview":
+                notif_body = "New message"
+                effective_title = "MiniChat" if preview_mode == "No Preview" else notif_title
+            elif preview_mode == "Name Only":
+                notif_body = "Sent a message"
+                effective_title = notif_title
+            else:
+                notif_body = raw_notif_body
+                effective_title = notif_title
+
             existing_notif = existing_notifs.get(str(om.user_id))
             if existing_notif:
-                existing_notif.title = notif_title
+                existing_notif.title = effective_title
                 existing_notif.body = notif_body
                 existing_notif.is_read = False
                 existing_notif.created_at = now_ts
@@ -952,7 +975,7 @@ async def send_message(
                     models.Notification(
                         user_id=om.user_id,
                         sender_id=current_user.id,
-                        title=notif_title,
+                        title=effective_title,
                         body=notif_body,
                         type="message",
                         action_route=f"/chat/{conversation_id}",

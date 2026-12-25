@@ -1,39 +1,203 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Text } from '@/context/theme-context';
-import { View, StyleSheet, Pressable, ScrollView, Switch } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+
+const STORAGE_KEY = '@minichat_notification_settings_v1';
+
+interface NotificationPrefs {
+  messages_enabled: boolean;
+  groups_enabled: boolean;
+  mentions_enabled: boolean;
+  calls_enabled: boolean;
+  stories_enabled: boolean;
+  marketing_enabled: boolean;
+  in_app_sounds: boolean;
+  in_app_vibrate: boolean;
+  in_app_preview: boolean;
+  show_message_preview: boolean;
+  sound: string;
+  vibration: string;
+  preview_mode: string;
+  include_muted_badge: boolean;
+  count_unread_messages: boolean;
+  contact_joined: boolean;
+  pinned_messages: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  messages_enabled: true,
+  groups_enabled: true,
+  mentions_enabled: true,
+  calls_enabled: true,
+  stories_enabled: true,
+  marketing_enabled: false,
+  in_app_sounds: true,
+  in_app_vibrate: true,
+  in_app_preview: true,
+  show_message_preview: true,
+  sound: 'Chime',
+  vibration: 'Default',
+  preview_mode: 'Name & Message',
+  include_muted_badge: false,
+  count_unread_messages: true,
+  contact_joined: true,
+  pinned_messages: true,
+};
+
+const VIBRATION_OPTIONS = ['Default', 'Short', 'Long', 'Off'];
+const RINGTONE_OPTIONS = ['Chime', 'Pulse', 'Aurora', 'Classic', 'Silent'];
+const PREVIEW_OPTIONS = ['Name & Message', 'Name Only', 'No Preview'];
+
+type PickerType = 'vibration' | 'sound' | 'preview_mode' | null;
 
 export default function NotificationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  
-  const [privateChats, setPrivateChats] = useState(true);
-  const [groups, setGroups] = useState(true);
-  const [channels, setChannels] = useState(false);
-  const [inAppSounds, setInAppSounds] = useState(true);
-  const [inAppVibrate, setInAppVibrate] = useState(true);
-  const [inAppPreview, setInAppPreview] = useState(true);
-  const [contactJoined, setContactJoined] = useState(true);
+  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+  const [activePicker, setActivePicker] = useState<PickerType>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem(STORAGE_KEY);
+        if (cached && active) {
+          setPrefs((prev) => ({ ...prev, ...JSON.parse(cached) }));
+        }
+      } catch {}
+
+      try {
+        const token = await AsyncStorage.getItem('@minichat_access_token');
+        if (!token) return;
+        const res = await fetch(`${getApiBaseUrl()}/auth/notification-settings`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok && active) {
+          const data = await res.json();
+          setPrefs((prev) => {
+            const merged = { ...prev, ...data };
+            AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
+            return merged;
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updatePref = useCallback(async (patch: Partial<NotificationPrefs>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      (async () => {
+        try {
+          const token = await AsyncStorage.getItem('@minichat_access_token');
+          if (!token) return;
+          await fetch(`${getApiBaseUrl()}/auth/notification-settings`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              messages_enabled: next.messages_enabled,
+              groups_enabled: next.groups_enabled,
+              mentions_enabled: next.mentions_enabled,
+              calls_enabled: next.calls_enabled,
+              stories_enabled: next.stories_enabled,
+              marketing_enabled: next.marketing_enabled,
+              in_app_sounds: next.in_app_sounds,
+              in_app_vibrate: next.in_app_vibrate,
+              in_app_preview: next.in_app_preview,
+              show_message_preview: next.preview_mode !== 'No Preview',
+              sound: next.sound,
+              vibration: next.vibration,
+              preview_mode: next.preview_mode,
+            }),
+          });
+        } catch {}
+      })();
+      return next;
+    });
+  }, []);
+
+  const handleResetAll = () => {
+    Haptics.selectionAsync();
+    Alert.alert(
+      'Reset All Notifications',
+      'Reset all notification sounds, previews, and alert toggles back to defaults?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            void updatePref({ ...DEFAULT_PREFS });
+          },
+        },
+      ],
+    );
+  };
+
+  const pickerOptions =
+    activePicker === 'vibration'
+      ? VIBRATION_OPTIONS
+      : activePicker === 'sound'
+        ? RINGTONE_OPTIONS
+        : PREVIEW_OPTIONS;
+  const pickerCurrent =
+    activePicker === 'vibration'
+      ? prefs.vibration
+      : activePicker === 'sound'
+        ? prefs.sound
+        : prefs.preview_mode;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: 'Notifications and Sounds' }} />
-      
+
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
-        
         {/* Message Notifications */}
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>MESSAGE NOTIFICATIONS</Text>
           <View style={styles.listContainer}>
-            <RowToggle label="Private Chats" value={privateChats} onValueChange={setPrivateChats} colors={colors} />
+            <RowToggle
+              label="Private Chats"
+              value={prefs.messages_enabled}
+              onValueChange={(v) => void updatePref({ messages_enabled: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="Groups" value={groups} onValueChange={setGroups} colors={colors} />
+            <RowToggle
+              label="Groups"
+              value={prefs.groups_enabled}
+              onValueChange={(v) => void updatePref({ groups_enabled: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="Channels" value={channels} onValueChange={setChannels} colors={colors} />
+            <RowToggle
+              label="Channels & Stories"
+              value={prefs.stories_enabled}
+              onValueChange={(v) => void updatePref({ stories_enabled: v })}
+              colors={colors}
+            />
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+            <RowLink
+              label="Notification Preview"
+              value={prefs.preview_mode}
+              colors={colors}
+              onPress={() => setActivePicker('preview_mode')}
+            />
           </View>
         </View>
 
@@ -41,21 +205,53 @@ export default function NotificationsScreen() {
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>IN-APP NOTIFICATIONS</Text>
           <View style={styles.listContainer}>
-            <RowToggle label="In-App Sounds" value={inAppSounds} onValueChange={setInAppSounds} colors={colors} />
+            <RowToggle
+              label="In-App Sounds"
+              value={prefs.in_app_sounds}
+              onValueChange={(v) => void updatePref({ in_app_sounds: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="In-App Vibrate" value={inAppVibrate} onValueChange={setInAppVibrate} colors={colors} />
+            <RowToggle
+              label="In-App Vibrate"
+              value={prefs.in_app_vibrate}
+              onValueChange={(v) => void updatePref({ in_app_vibrate: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="In-App Preview" value={inAppPreview} onValueChange={setInAppPreview} colors={colors} />
+            <RowToggle
+              label="In-App Preview"
+              value={prefs.in_app_preview}
+              onValueChange={(v) => void updatePref({ in_app_preview: v })}
+              colors={colors}
+            />
           </View>
         </View>
 
         {/* Calls */}
         <View style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.primary }]}>CALLS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.primary }]}>CALLS & TONES</Text>
           <View style={styles.listContainer}>
-            <RowLink label="Vibrate" value="Default" colors={colors} />
+            <RowToggle
+              label="Call Notifications"
+              value={prefs.calls_enabled}
+              onValueChange={(v) => void updatePref({ calls_enabled: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowLink label="Ringtone" value="Default" colors={colors} />
+            <RowLink
+              label="Vibrate"
+              value={prefs.vibration}
+              colors={colors}
+              onPress={() => setActivePicker('vibration')}
+            />
+            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+            <RowLink
+              label="Ringtone"
+              value={prefs.sound}
+              colors={colors}
+              onPress={() => setActivePicker('sound')}
+            />
           </View>
         </View>
 
@@ -63,9 +259,19 @@ export default function NotificationsScreen() {
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>BADGE COUNTER</Text>
           <View style={styles.listContainer}>
-            <RowToggle label="Include Muted Chats" value={false} onValueChange={() => {}} colors={colors} />
+            <RowToggle
+              label="Include Muted Chats"
+              value={prefs.include_muted_badge}
+              onValueChange={(v) => void updatePref({ include_muted_badge: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="Count Unread Messages" value={true} onValueChange={() => {}} colors={colors} />
+            <RowToggle
+              label="Count Unread Messages"
+              value={prefs.count_unread_messages}
+              onValueChange={(v) => void updatePref({ count_unread_messages: v })}
+              colors={colors}
+            />
           </View>
         </View>
 
@@ -73,46 +279,134 @@ export default function NotificationsScreen() {
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>EVENTS</Text>
           <View style={styles.listContainer}>
-            <RowToggle label="Contact Joined" value={contactJoined} onValueChange={setContactJoined} colors={colors} />
+            <RowToggle
+              label="Contact Joined"
+              value={prefs.contact_joined}
+              onValueChange={(v) => void updatePref({ contact_joined: v })}
+              colors={colors}
+            />
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-            <RowToggle label="Pinned Messages" value={true} onValueChange={() => {}} colors={colors} />
+            <RowToggle
+              label="Pinned Messages"
+              value={prefs.pinned_messages}
+              onValueChange={(v) => void updatePref({ pinned_messages: v })}
+              colors={colors}
+            />
           </View>
         </View>
-        
+
         {/* Reset */}
         <View style={styles.sectionWrap}>
           <View style={styles.listContainer}>
-            <RowLink label="Reset All Notifications" colors={colors} isDestructive />
+            <RowLink label="Reset All Notifications" colors={colors} isDestructive onPress={handleResetAll} />
           </View>
           <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
             Undo all custom notification settings for all your contacts, groups and channels.
           </Text>
         </View>
       </ScrollView>
+
+      {/* SegmentedFilter-style Selection Popover */}
+      <Modal visible={activePicker !== null} transparent animationType="fade" onRequestClose={() => setActivePicker(null)}>
+        <Pressable style={styles.popoverOverlay} onPress={() => setActivePicker(null)}>
+          <Pressable
+            style={[styles.popoverCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {pickerOptions.map((opt, idx) => {
+              const selected = pickerCurrent === opt;
+              return (
+                <React.Fragment key={opt}>
+                  {idx > 0 && <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />}
+                  <Pressable
+                    style={({ pressed }) => [styles.popoverRow, pressed && { backgroundColor: colors.muted }]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      if (activePicker === 'vibration') void updatePref({ vibration: opt });
+                      else if (activePicker === 'sound') void updatePref({ sound: opt });
+                      else if (activePicker === 'preview_mode') {
+                        void updatePref({
+                          preview_mode: opt,
+                          show_message_preview: opt !== 'No Preview',
+                        });
+                      }
+                      setActivePicker(null);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.popoverRowText,
+                        { color: selected ? colors.primary : colors.foreground },
+                        selected && { fontFamily: 'Inter_600SemiBold' },
+                      ]}
+                    >
+                      {opt}
+                    </Text>
+                    {selected && <Ionicons name="checkmark" size={16} color={colors.primary} />}
+                  </Pressable>
+                </React.Fragment>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
-function RowToggle({ label, value, onValueChange, colors }: { label: string, value: boolean, onValueChange: (v: boolean) => void, colors: any }) {
+function RowToggle({
+  label,
+  value,
+  onValueChange,
+  colors,
+}: {
+  label: string;
+  value: boolean;
+  onValueChange: (v: boolean) => void;
+  colors: any;
+}) {
   return (
     <View style={styles.listRow}>
       <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
-      <Switch 
-        value={value} 
-        onValueChange={(val) => { Haptics.selectionAsync(); onValueChange(val); }}
-        trackColor={{ false: '#3E3E42', true: colors.primary }}
+      <Switch
+        value={value}
+        onValueChange={(val) => {
+          Haptics.selectionAsync();
+          onValueChange(val);
+        }}
+        trackColor={{ false: colors.border, true: colors.primary }}
       />
     </View>
   );
 }
 
-function RowLink({ label, value, colors, isDestructive }: { label: string, value?: string, colors: any, isDestructive?: boolean }) {
+function RowLink({
+  label,
+  value,
+  colors,
+  isDestructive,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  colors: any;
+  isDestructive?: boolean;
+  onPress: () => void;
+}) {
   return (
-    <Pressable style={styles.listRow} onPress={() => Haptics.selectionAsync()}>
+    <Pressable
+      style={({ pressed }) => [styles.listRow, pressed && { opacity: 0.7 }]}
+      onPress={() => {
+        Haptics.selectionAsync();
+        onPress();
+      }}
+    >
       <Text style={[styles.rowLabel, { color: isDestructive ? '#EF4444' : colors.foreground }]}>{label}</Text>
       <View style={styles.rowRight}>
         {value && <Text style={[styles.rowDesc, { color: colors.mutedForeground }]}>{value}</Text>}
-        {!isDestructive && <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} style={{ marginLeft: 6, opacity: 0.5 }} />}
+        {!isDestructive && (
+          <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} style={{ marginLeft: 6, opacity: 0.5 }} />
+        )}
       </View>
     </Pressable>
   );
@@ -121,7 +415,7 @@ function RowLink({ label, value, colors, isDestructive }: { label: string, value
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: 16, paddingTop: 24 },
-  sectionWrap: { marginBottom: 36 },
+  sectionWrap: { marginBottom: 32 },
   sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: 11, letterSpacing: 1.2, paddingHorizontal: 12, marginBottom: 12 },
   listContainer: {},
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 12 },
@@ -130,4 +424,38 @@ const styles = StyleSheet.create({
   rowRight: { flexDirection: 'row', alignItems: 'center' },
   rowDesc: { fontFamily: 'Inter_400Regular', fontSize: 14 },
   helperText: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, marginTop: 8, paddingHorizontal: 12 },
+  popoverOverlay: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  popoverCard: {
+    width: '100%',
+    maxWidth: 260,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+  popoverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+  },
+  popoverRowText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 14.5,
+  },
+  popoverDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
+  },
 });

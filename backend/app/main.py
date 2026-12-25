@@ -156,6 +156,11 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS stickers JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS reactions JSONB DEFAULT '{}'::jsonb;"))
+            conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS language VARCHAR(32) DEFAULT 'en';"))
+            conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS notification_settings JSONB DEFAULT '{}'::jsonb;"))
+            conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS connected_accounts JSONB DEFAULT '{}'::jsonb;"))
+            conn.execute(text("ALTER TABLE user_status_settings ADD COLUMN IF NOT EXISTS excluded_contact_ids VARCHAR[] DEFAULT ARRAY[]::VARCHAR[];"))
+            conn.execute(text("ALTER TABLE user_status_settings ADD COLUMN IF NOT EXISTS included_contact_ids VARCHAR[] DEFAULT ARRAY[]::VARCHAR[];"))
             # High-throughput composite indexes for hot chat, stories, reels, and notes queries
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))

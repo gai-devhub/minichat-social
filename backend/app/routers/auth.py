@@ -2920,3 +2920,173 @@ def restore_chat_backup(
             f"{restored_conversations} conversations and {restored_contacts} contacts."
         ),
     }
+
+
+def _get_or_create_user_preferences(
+    db: Session, user_id: UUID
+) -> models.UserPreference:
+    pref = db.query(models.UserPreference).filter_by(user_id=user_id).first()
+    if not pref:
+        pref = models.UserPreference(
+            user_id=user_id,
+            language="en",
+            notification_settings={},
+            connected_accounts={},
+        )
+        db.add(pref)
+        db.commit()
+        db.refresh(pref)
+    return pref
+
+
+DEFAULT_NOTIFICATION_SETTINGS = {
+    "messages_enabled": True,
+    "groups_enabled": True,
+    "mentions_enabled": True,
+    "calls_enabled": True,
+    "stories_enabled": True,
+    "marketing_enabled": False,
+    "in_app_sounds": True,
+    "in_app_vibrate": True,
+    "in_app_preview": True,
+    "show_message_preview": True,
+    "sound": "Chime",
+    "vibration": "Default",
+    "preview_mode": "Name & Message",
+}
+
+
+@router.get("/notification-settings", response_model=schemas.NotificationSettingsSchema)
+def get_notification_settings(
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    merged = dict(DEFAULT_NOTIFICATION_SETTINGS)
+    if isinstance(pref.notification_settings, dict):
+        merged.update(pref.notification_settings)
+    if pref.sound_enabled is not None and "in_app_sounds" not in (pref.notification_settings or {}):
+        merged["in_app_sounds"] = bool(pref.sound_enabled)
+    if pref.vibration_enabled is not None and "in_app_vibrate" not in (pref.notification_settings or {}):
+        merged["in_app_vibrate"] = bool(pref.vibration_enabled)
+    if pref.preview_message is not None and "show_message_preview" not in (pref.notification_settings or {}):
+        merged["show_message_preview"] = bool(pref.preview_message)
+    return schemas.NotificationSettingsSchema(**merged)
+
+
+@router.put("/notification-settings", response_model=schemas.NotificationSettingsSchema)
+def update_notification_settings(
+    payload: schemas.NotificationSettingsSchema,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    data = payload.model_dump()
+    pref.notification_settings = data
+    pref.sound_enabled = bool(data.get("in_app_sounds", True))
+    pref.vibration_enabled = bool(data.get("in_app_vibrate", True))
+    pref.preview_message = bool(data.get("show_message_preview", True))
+    pref.updated_at = datetime.now(timezone.utc)
+    db.add(pref)
+    db.commit()
+    db.refresh(pref)
+    return schemas.NotificationSettingsSchema(**data)
+
+
+@router.get("/language", response_model=schemas.LanguagePreferenceSchema)
+def get_language_preference(
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    return schemas.LanguagePreferenceSchema(language=pref.language or "en")
+
+
+@router.put("/language", response_model=schemas.LanguagePreferenceSchema)
+def update_language_preference(
+    payload: schemas.LanguagePreferenceSchema,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    pref.language = (payload.language or "en").strip()[:32]
+    pref.updated_at = datetime.now(timezone.utc)
+    db.add(pref)
+    db.commit()
+    db.refresh(pref)
+    return schemas.LanguagePreferenceSchema(language=pref.language or "en")
+
+
+ALLOWED_CONNECTED_PROVIDERS = {"google", "apple", "linkedin", "github"}
+
+
+@router.get("/connected-accounts")
+def get_connected_accounts(
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    raw = dict(pref.connected_accounts or {}) if isinstance(pref.connected_accounts, dict) else {}
+    # If the user signed up with a Gmail address and hasn't explicitly unlinked Google, reflect their real email
+    if "google" not in raw and current_user.email and current_user.email.lower().endswith("@gmail.com"):
+        raw["google"] = {
+            "connected": True,
+            "account_label": current_user.email,
+            "connected_at": current_user.created_at.isoformat() if current_user.created_at else None,
+        }
+    accounts = []
+    for provider in ("google", "apple", "linkedin", "github"):
+        entry = raw.get(provider)
+        is_connected = bool(isinstance(entry, dict) and entry.get("connected"))
+        accounts.append(
+            {
+                "provider": provider,
+                "connected": is_connected,
+                "account_label": entry.get("account_label") if is_connected else None,
+                "connected_at": entry.get("connected_at") if is_connected else None,
+            }
+        )
+    return {"accounts": accounts}
+
+
+@router.post("/connected-accounts/{provider}")
+def connect_external_account(
+    provider: str,
+    payload: schemas.ConnectedAccountConnectIn,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    key = provider.strip().lower()
+    if key not in ALLOWED_CONNECTED_PROVIDERS:
+        raise HTTPException(status_code=400, detail="Unsupported provider")
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    raw = dict(pref.connected_accounts or {}) if isinstance(pref.connected_accounts, dict) else {}
+    raw[key] = {
+        "connected": True,
+        "account_label": payload.account_label.strip(),
+        "connected_at": datetime.now(timezone.utc).isoformat(),
+    }
+    pref.connected_accounts = raw
+    pref.updated_at = datetime.now(timezone.utc)
+    db.add(pref)
+    db.commit()
+    return {"success": True, "provider": key, "connected": True, "account_label": raw[key]["account_label"]}
+
+
+@router.delete("/connected-accounts/{provider}")
+def disconnect_external_account(
+    provider: str,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> Any:
+    key = provider.strip().lower()
+    if key not in ALLOWED_CONNECTED_PROVIDERS:
+        raise HTTPException(status_code=400, detail="Unsupported provider")
+    pref = _get_or_create_user_preferences(db, current_user.id)
+    raw = dict(pref.connected_accounts or {}) if isinstance(pref.connected_accounts, dict) else {}
+    raw[key] = {"connected": False, "account_label": None, "connected_at": None}
+    pref.connected_accounts = raw
+    pref.updated_at = datetime.now(timezone.utc)
+    db.add(pref)
+    db.commit()
+    return {"success": True, "provider": key, "connected": False}

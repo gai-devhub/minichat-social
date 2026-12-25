@@ -58,6 +58,7 @@ const OLED_STORAGE_KEY = '@mini-chat/true-black-oled';
 const COMPACT_BUBBLES_STORAGE_KEY = '@mini-chat/compact-bubbles';
 const COMPACT_UI_STORAGE_KEY = '@mini-chat/compact-ui';
 const SYSTEM_PREFS_STORAGE_KEY = '@mini-chat/system-prefs';
+const APP_LANGUAGE_STORAGE_KEY = '@mini-chat/app-language';
 
 export type ChatTickStyle =
   | 'classic'
@@ -115,9 +116,10 @@ export interface MobileSystemPrefs {
   chatBubbleRadius: number;
   chatFontSize: number;
   wallpaperDim: boolean;
+  autoThemeSchedule: boolean;
 }
 
-const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
+export const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   reduceMotion: false,
   autoPlayMedia: true,
   hapticsEnabled: true,
@@ -136,6 +138,7 @@ const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   chatBubbleRadius: 16,
   chatFontSize: 15,
   wallpaperDim: false,
+  autoThemeSchedule: true,
 };
 
 type FontOverride = { preserveFont?: boolean };
@@ -232,6 +235,8 @@ const ThemeContext = createContext<{
   setCompactBubbles: (val: boolean) => void;
   compactUi: boolean;
   setCompactUi: (val: boolean) => void;
+  appLanguage: string;
+  setAppLanguage: (lang: string) => void;
   systemPrefs: MobileSystemPrefs;
   updateSystemPrefs: (patch: Partial<MobileSystemPrefs>) => void;
 }>({
@@ -251,6 +256,8 @@ const ThemeContext = createContext<{
   setCompactBubbles: () => { },
   compactUi: false,
   setCompactUi: () => { },
+  appLanguage: 'en',
+  setAppLanguage: () => { },
   systemPrefs: DEFAULT_MOBILE_SYSTEM_PREFS,
   updateSystemPrefs: () => { },
 });
@@ -264,6 +271,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const [trueBlackOled, setTrueBlackOledState] = useState<boolean>(false);
   const [compactBubbles, setCompactBubblesState] = useState<boolean>(false);
   const [compactUi, setCompactUiState] = useState<boolean>(false);
+  const [appLanguage, setAppLanguageState] = useState<string>('en');
   const [systemPrefs, setSystemPrefs] = useState<MobileSystemPrefs>(DEFAULT_MOBILE_SYSTEM_PREFS);
   const [prefsHydrated, setPrefsHydrated] = useState(false);
 
@@ -306,6 +314,10 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
     AsyncStorage.getItem(COMPACT_UI_STORAGE_KEY).then((stored) => {
       if (stored === 'true') setCompactUiState(true);
+    }).catch(() => { });
+
+    AsyncStorage.getItem(APP_LANGUAGE_STORAGE_KEY).then((stored) => {
+      if (stored) setAppLanguageState(stored);
     }).catch(() => { });
 
     AsyncStorage.getItem(SYSTEM_PREFS_STORAGE_KEY).then((stored) => {
@@ -387,6 +399,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     AsyncStorage.setItem(COMPACT_UI_STORAGE_KEY, val ? 'true' : 'false').catch(() => { });
   };
 
+  const setAppLanguage = (lang: string) => {
+    const clean = (lang || 'en').trim();
+    setAppLanguageState(clean);
+    AsyncStorage.setItem(APP_LANGUAGE_STORAGE_KEY, clean).catch(() => { });
+  };
+
   const updateSystemPrefs = (patch: Partial<MobileSystemPrefs>) => {
     setSystemPrefs((prev) => {
       const next = { ...prev, ...patch };
@@ -414,6 +432,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         setCompactBubbles,
         compactUi,
         setCompactUi,
+        appLanguage,
+        setAppLanguage,
         systemPrefs,
         updateSystemPrefs,
       }}

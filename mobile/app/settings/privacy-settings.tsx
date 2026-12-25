@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
-import { View, StyleSheet, Pressable, ScrollView, Switch, Platform, Modal, Animated } from 'react-native';
+import { Alert, View, StyleSheet, Pressable, ScrollView, Switch, Platform, Modal, Animated } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
@@ -11,11 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
-
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
-};
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
 
 export default function PrivacySettingsScreen() {
   const colors = useColors();
@@ -97,7 +93,7 @@ export default function PrivacySettingsScreen() {
           await setBiometrics(true);
         }
       } else {
-        alert('Biometrics are not available or set up on this device.');
+        Alert.alert('Biometrics Unavailable', 'Biometrics are not available or set up on this device.');
       }
     } else {
       await setBiometrics(false);

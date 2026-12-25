@@ -126,29 +126,68 @@ def get_statuses(
 
     stories = base_query.order_by(models.StatusStory.created_at.desc()).limit(120).all()
 
-    # Batch-load viewer receipt settings & author comment settings in a single query
+    # Batch-load viewer receipt settings & author story privacy/comment settings in a single query
     all_viewer_ids = {view.viewer_id for story in stories for view in story.views}
     all_author_ids = {story.user_id for story in stories}
-    all_setting_user_ids = all_viewer_ids | all_author_ids
+    all_setting_user_ids = all_viewer_ids | all_author_ids | {current_user.id}
     receipt_settings: Dict[str, bool] = {}
     allow_comments_settings: Dict[str, bool] = {}
+    author_privacy_map: Dict[str, Dict[str, Any]] = {}
+    my_muted_ids: set[str] = set()
     if all_setting_user_ids:
-        for user_id, read_receipts, allow_comments in (
-            db.query(
-                models.UserStatusSetting.user_id,
-                models.UserStatusSetting.read_receipts_enabled,
-                models.UserStatusSetting.allow_comments,
-            )
+        for row in (
+            db.query(models.UserStatusSetting)
             .filter(models.UserStatusSetting.user_id.in_(all_setting_user_ids))
             .all()
         ):
-            receipt_settings[str(user_id)] = bool(read_receipts)
-            allow_comments_settings[str(user_id)] = True if allow_comments is None else bool(allow_comments)
+            uid_str = str(row.user_id)
+            receipt_settings[uid_str] = bool(row.read_receipts_enabled)
+            allow_comments_settings[uid_str] = True if row.allow_comments is None else bool(row.allow_comments)
+            author_privacy_map[uid_str] = {
+                "privacy_audience": row.privacy_audience or "My Contacts",
+                "excluded_contact_ids": set(row.excluded_contact_ids or []),
+                "included_contact_ids": set(row.included_contact_ids or []),
+            }
+            if row.user_id == current_user.id:
+                my_muted_ids = set(row.muted_user_ids or [])
 
+    # Build author -> contact user IDs set for contact-based privacy enforcement
+    author_contact_ids: Dict[str, set[str]] = {}
+    non_self_authors = [uid for uid in all_author_ids if uid != current_user.id]
+    if non_self_authors:
+        for owner_id, contact_uid in (
+            db.query(models.Contact.user_id, models.Contact.contact_user_id)
+            .filter(models.Contact.user_id.in_(non_self_authors))
+            .all()
+        ):
+            author_contact_ids.setdefault(str(owner_id), set()).add(str(contact_uid))
+
+    current_uid_str = str(current_user.id)
     results: List[schemas.StatusStoryOut] = []
     for s in stories:
         # Check if current user viewed or liked
         is_my_story = (s.user_id == current_user.id)
+        if not is_my_story:
+            author_uid_str = str(s.user_id)
+            # Respect viewer's muted story contacts
+            if author_uid_str in my_muted_ids:
+                continue
+            # Respect author's story privacy audience
+            priv = author_privacy_map.get(author_uid_str)
+            if priv:
+                audience = priv["privacy_audience"]
+                excluded = priv["excluded_contact_ids"]
+                included = priv["included_contact_ids"]
+                if audience in ("My Contacts Except...", "except"):
+                    if current_uid_str in excluded:
+                        continue
+                elif audience in ("Only Share With...", "selected"):
+                    if current_uid_str not in included:
+                        continue
+                elif audience in ("My Contacts", "contacts"):
+                    contacts_of_author = author_contact_ids.get(author_uid_str)
+                    if contacts_of_author is not None and len(contacts_of_author) > 0 and current_uid_str not in contacts_of_author:
+                        continue
         user_viewed = any(v.viewer_id == current_user.id for v in s.views)
         user_liked = any(like.user_id == current_user.id for like in s.likes)
 
@@ -268,6 +307,8 @@ def get_user_status_settings_db(db: Session, user_id: UUID) -> models.UserStatus
             share_to_facebook=False,
             share_to_instagram=False,
             muted_user_ids=[],
+            excluded_contact_ids=[],
+            included_contact_ids=[],
         )
         db.add(setting)
         db.commit()
@@ -298,6 +339,8 @@ def get_status_settings(
         share_to_facebook=setting.share_to_facebook,
         share_to_instagram=setting.share_to_instagram,
         muted_user_ids=setting.muted_user_ids or [],
+        excluded_contact_ids=setting.excluded_contact_ids or [],
+        included_contact_ids=setting.included_contact_ids or [],
     )
 
 
@@ -324,6 +367,8 @@ def update_status_settings(
     setattr(setting, "share_to_facebook", settings_in.share_to_facebook)
     setattr(setting, "share_to_instagram", settings_in.share_to_instagram)
     setattr(setting, "muted_user_ids", settings_in.muted_user_ids)
+    setattr(setting, "excluded_contact_ids", settings_in.excluded_contact_ids)
+    setattr(setting, "included_contact_ids", settings_in.included_contact_ids)
     setattr(setting, "updated_at", datetime.now(timezone.utc))
 
     db.add(setting)
@@ -344,6 +389,8 @@ def update_status_settings(
         share_to_facebook=setting.share_to_facebook,
         share_to_instagram=setting.share_to_instagram,
         muted_user_ids=setting.muted_user_ids or [],
+        excluded_contact_ids=setting.excluded_contact_ids or [],
+        included_contact_ids=setting.included_contact_ids or [],
     )
 
 

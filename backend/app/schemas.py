@@ -577,6 +577,32 @@ class StatusSettingsSchema(BaseModel):
     share_to_facebook: bool = False
     share_to_instagram: bool = False
     muted_user_ids: List[str] = []
+    excluded_contact_ids: List[str] = []
+    included_contact_ids: List[str] = []
+
+
+class NotificationSettingsSchema(BaseModel):
+    messages_enabled: bool = True
+    groups_enabled: bool = True
+    mentions_enabled: bool = True
+    calls_enabled: bool = True
+    stories_enabled: bool = True
+    marketing_enabled: bool = False
+    in_app_sounds: bool = True
+    in_app_vibrate: bool = True
+    in_app_preview: bool = True
+    show_message_preview: bool = True
+    sound: str = "Chime"
+    vibration: str = "Default"
+    preview_mode: str = "Name & Message"
+
+
+class LanguagePreferenceSchema(BaseModel):
+    language: str = "en"
+
+
+class ConnectedAccountConnectIn(BaseModel):
+    account_label: str = Field(min_length=1, max_length=160)
 
 
 class UserNoteCreate(BaseModel):

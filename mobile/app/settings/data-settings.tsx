@@ -187,7 +187,11 @@ export default function DataSettingsScreen() {
         });
         if (res.ok) {
           const data = await res.json();
-          setDataSettings(data);
+          setDataSettings((prev) => ({
+            ...prev,
+            ...data,
+            cache_bytes: prev.cache_bytes,
+          }));
         }
       }
     } catch (e) {
@@ -401,7 +405,7 @@ export default function DataSettingsScreen() {
       const res = await deleteAccount(deletePin, deleteReason);
       if (res.success) {
         setDeleteModalVisible(false);
-        router.replace('/(auth)/sign-in' as any);
+        router.replace('/auth/welcome' as any);
       } else {
         setDeleteError(res.error || 'Failed to delete account.');
       }

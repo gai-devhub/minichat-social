@@ -6,8 +6,9 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useState, useCallback } from 'react';
 import { Image } from 'expo-image';
 import {
-  Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+  Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
@@ -17,6 +18,8 @@ import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { getLanguageLabel } from '@/app/settings/language';
 import {
   getOfflineSendMode,
   OFFLINE_MONTHLY_LIMIT,
@@ -25,14 +28,17 @@ import {
   type OfflineQuotaState,
 } from '@/services/offlineMessagingService';
 
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
+const BACKUP_PROVIDER_LABELS: Record<string, string> = {
+  icloud: 'iCloud',
+  google_drive: 'Google Drive',
+  onedrive: 'OneDrive',
+  local: 'Local Device',
+  none: 'Off',
 };
 
 export default function HubSettingsPage() {
   const colors = useColors();
-  const { theme, systemPrefs } = useThemePreference();
+  const { theme, systemPrefs, appLanguage, setAppLanguage } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const resolvedAppIcon = resolveAppIconId(
     systemPrefs.appIcon ?? 'auto',
@@ -44,9 +50,15 @@ export default function HubSettingsPage() {
   const coverUri = user?.coverUrl ? (normalizeServerMediaUrl(user.coverUrl) || user.coverUrl) : '';
   const isDark = colors.scheme === 'dark';
 
+  const appVersion = Constants.expoConfig?.version || '1.2.0';
+  const appBuild =
+    Constants.expoConfig?.ios?.buildNumber ||
+    (Constants.expoConfig?.android?.versionCode ? String(Constants.expoConfig.android.versionCode) : '2026.1');
+
   // Settings states
   const [menuVisible, setMenuVisible] = useState(false);
   const [statusExpiryText, setStatusExpiryText] = useState('24h Expiry');
+  const [backupProviderLabel, setBackupProviderLabel] = useState('Not configured');
   const [offlineSendEnabled, setOfflineSendEnabled] = useState(false);
   const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
     month: '',
@@ -80,9 +92,15 @@ export default function HubSettingsPage() {
           const headers: Record<string, string> = {};
           if (token) headers['Authorization'] = `Bearer ${token}`;
 
-          const res = await fetch(`${getApiBaseUrl()}/status/settings`, { headers });
-          if (res.ok) {
-            const data = await res.json();
+          const baseUrl = getApiBaseUrl();
+          const [statusRes, backupRes, langRes] = await Promise.all([
+            fetch(`${baseUrl}/status/settings`, { headers }).catch(() => null),
+            fetch(`${baseUrl}/auth/backup/settings`, { headers }).catch(() => null),
+            fetch(`${baseUrl}/auth/language`, { headers }).catch(() => null),
+          ]);
+
+          if (statusRes?.ok) {
+            const data = await statusRes.json();
             if (data.default_duration_hours) {
               setStatusExpiryText(`${data.default_duration_hours}h Expiry`);
               const cached = await AsyncStorage.getItem('mini_chat_status_settings_v1');
@@ -93,9 +111,18 @@ export default function HubSettingsPage() {
               );
             }
           }
+          if (backupRes?.ok) {
+            const bData = await backupRes.json();
+            const label = BACKUP_PROVIDER_LABELS[bData?.provider] || 'Not configured';
+            setBackupProviderLabel(label);
+          }
+          if (langRes?.ok) {
+            const lData = await langRes.json();
+            if (lData?.language) setAppLanguage(lData.language);
+          }
         } catch {}
       })();
-    }, [])
+    }, [setAppLanguage])
   );
 
   const getThemeLabel = () => {
@@ -114,9 +141,23 @@ export default function HubSettingsPage() {
     return name.slice(0, 2).toUpperCase();
   };
 
-  const handleRowPress = (title: string) => {
+  const handleHelpAndSupport = () => {
+    setMenuVisible(false);
     Haptics.selectionAsync();
-    Alert.alert(title, `${title} configuration options will be available soon.`);
+    Alert.alert(
+      'Help & Support',
+      `MiniChat v${appVersion} (Build ${appBuild})\nNeed assistance or want to report a bug?`,
+      [
+        { text: 'Close', style: 'cancel' },
+        {
+          text: 'Contact Support',
+          onPress: () => {
+            const subject = encodeURIComponent(`MiniChat Support (${user?.username || 'User'})`);
+            void Linking.openURL(`mailto:support@minichat.app?subject=${subject}`).catch(() => {});
+          },
+        },
+      ],
+    );
   };
 
   const handleSignOut = async () => {
@@ -295,7 +336,7 @@ export default function HubSettingsPage() {
                 <Ionicons name="cloud-upload-outline" size={19} color={colors.mutedForeground} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Chat Backup</Text>
               </View>
-              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>iCloud / Drive</Text>
+              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{backupProviderLabel}</Text>
             </Pressable>
           </View>
         </View>
@@ -366,7 +407,7 @@ export default function HubSettingsPage() {
                 <Ionicons name="language-outline" size={19} color={colors.mutedForeground} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Language</Text>
               </View>
-              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>English (US)</Text>
+              <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{getLanguageLabel(appLanguage)}</Text>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
@@ -463,7 +504,7 @@ export default function HubSettingsPage() {
           </Text>
 
           <Text style={[styles.footerVersion, { color: colors.mutedForeground }]}>
-            Version 1.2.0 · Build 2026.1
+            Version {appVersion} · Build {appBuild}
           </Text>
 
           <Text style={[styles.footerCopyright, { color: colors.mutedForeground }]}>
@@ -495,10 +536,7 @@ export default function HubSettingsPage() {
             <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             <Pressable
               style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.muted }]}
-              onPress={() => {
-                setMenuVisible(false);
-                Alert.alert('Help & Support', 'Mini-Chat version 1.2.0 is up to date.');
-              }}
+              onPress={handleHelpAndSupport}
             >
               <Ionicons name="help-circle-outline" size={15} color={colors.foreground} />
               <Text style={[styles.menuItemText, { color: colors.foreground }]}>Help & Support</Text>

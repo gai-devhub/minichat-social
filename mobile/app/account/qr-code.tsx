@@ -32,7 +32,9 @@ export default function ProfileQrCodePage() {
 
   const handle = user?.username ? `@${user.username.replace(/^@/, '')}` : '@user';
   const qrPayload = user?.qrCode
-    ? `minichat:user:${user.qrCode}`
+    ? user.qrCode.startsWith('minichat:user:')
+      ? user.qrCode
+      : `minichat:user:${user.qrCode}`
     : `minichat:user:${handle.replace(/^@/, '')}`;
 
   const handleShare = async () => {

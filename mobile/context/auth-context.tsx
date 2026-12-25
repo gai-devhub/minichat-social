@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import { detectDeviceLocation } from '@/services/locationService';
 import { uploadMediaFile } from '@/services/uploadService';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
 
 export type CoffeeMatchingGender = 'male' | 'female' | 'non_binary' | 'other' | 'prefer_not_to_say' | '';
 
@@ -117,13 +118,6 @@ const DEFAULT_USER: UserAccount = {
 const AUTH_STORAGE_KEY = '@minichat_auth_session';
 const TOKEN_STORAGE_KEY = '@minichat_access_token';
 const USERS_STORAGE_KEY = '@minichat_registered_users';
-
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:8000/api';
-  }
-  return 'http://127.0.0.1:8000/api';
-};
 
 const API_URL = getApiBaseUrl();
 
@@ -872,6 +866,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e: any) {
       console.warn('Backend reset password error:', e);
+      return { success: false, error: 'Network error while resetting password. Please try again.' };
     }
 
     const userIndex = registeredUsers.findIndex((u) => u.email.toLowerCase() === trimmedEmail);

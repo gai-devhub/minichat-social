@@ -10,6 +10,8 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 
 export type StatusDurationOption = 24 | 12 | 6 | 3 | 1;
 export type StatusPrivacyAudience = 'My Contacts' | 'My Contacts Except...' | 'Only Share With...' | 'Nobody';
@@ -23,39 +25,6 @@ interface ContactItem {
   avatar: string;
   handle: string;
 }
-
-const SAMPLE_CONTACTS: ContactItem[] = [
-  {
-    id: 'c1',
-    name: 'Maya Chen',
-    handle: '@maya_chen',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'c2',
-    name: 'Jordan Bell',
-    handle: '@jordan_b',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'c3',
-    name: 'Theo Wright',
-    handle: '@theo_w',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'c4',
-    name: 'Sarah Jenkins',
-    handle: '@sarah_j',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'c5',
-    name: 'Junia Mensah',
-    handle: '@junia_m',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-  },
-];
 
 const DURATION_OPTIONS: { value: StatusDurationOption; label: string; badge: string; desc: string }[] = [
   { value: 24, label: '24 Hours', badge: 'Standard', desc: 'Default story lifetime on modern messengers' },
@@ -73,11 +42,6 @@ const AUDIENCE_OPTIONS: { key: StatusPrivacyAudience; label: string; desc: strin
 ];
 
 const STORAGE_KEY = 'mini_chat_status_settings_v1';
-
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8000/api';
-  return 'http://127.0.0.1:8000/api';
-};
 
 export default function StatusSettingsScreen() {
   const colors = useColors();
@@ -103,15 +67,15 @@ export default function StatusSettingsScreen() {
   const [mutedContactIds, setMutedContactIds] = useState<string[]>([]);
 
   // Contacts fetched from PostgreSQL database
-  const [contacts, setContacts] = useState<ContactItem[]>(SAMPLE_CONTACTS);
+  const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [isLoadingContacts, setIsLoadingContacts] = useState<boolean>(false);
 
-  // Cache display state
-  const [cacheSizeMB, setCacheSizeMB] = useState<number>(38.4);
+  // Real measured cache display state
+  const [cacheSizeMB, setCacheSizeMB] = useState<number>(0);
   const [isClearingCache, setIsClearingCache] = useState(false);
 
-  // Active selector modal state: 'duration' | 'audience' | 'mediaQuality' | 'autoDownload' | null
-  const [activeModal, setActiveModal] = useState<'duration' | 'audience' | 'mediaQuality' | 'autoDownload' | null>(null);
+  // Active selector modal state: 'duration' | 'audience' | 'mediaQuality' | 'autoDownload' | 'muted' | null
+  const [activeModal, setActiveModal] = useState<'duration' | 'audience' | 'mediaQuality' | 'autoDownload' | 'muted' | null>(null);
 
   // Contact picker modal for exclude/include
   const [contactPickerMode, setContactPickerMode] = useState<'exclude' | 'include' | null>(null);
@@ -146,7 +110,11 @@ export default function StatusSettingsScreen() {
         console.warn('Error loading cached status settings:', err);
       }
 
-      // 2. Fetch fresh status settings & directory contacts from database
+      // 2. Measure real local cache size and fetch fresh settings + contacts from database
+      getManagedMediaCacheBytes()
+        .then((bytes) => setCacheSizeMB(Number((bytes / (1024 * 1024)).toFixed(1))))
+        .catch(() => {});
+
       try {
         setIsLoadingContacts(true);
         const token = await AsyncStorage.getItem('@minichat_access_token');
@@ -169,7 +137,9 @@ export default function StatusSettingsScreen() {
           if (data.auto_clean_expired_cache !== undefined) setAutoCleanExpiredCache(data.auto_clean_expired_cache);
           if (data.share_to_facebook !== undefined) setShareToFacebook(data.share_to_facebook);
           if (data.share_to_instagram !== undefined) setShareToInstagram(data.share_to_instagram);
-          if (data.muted_user_ids) setMutedContactIds(data.muted_user_ids);
+          if (Array.isArray(data.muted_user_ids)) setMutedContactIds(data.muted_user_ids);
+          if (Array.isArray(data.excluded_contact_ids)) setExcludedContactIds(data.excluded_contact_ids);
+          if (Array.isArray(data.included_contact_ids)) setIncludedContactIds(data.included_contact_ids);
 
           // Update local cache
           const cached = await AsyncStorage.getItem(STORAGE_KEY);
@@ -191,26 +161,29 @@ export default function StatusSettingsScreen() {
               shareToFacebook: data.share_to_facebook ?? parsed.shareToFacebook ?? false,
               shareToInstagram: data.share_to_instagram ?? parsed.shareToInstagram ?? false,
               mutedContactIds: data.muted_user_ids ?? parsed.mutedContactIds ?? [],
+              excludedContactIds: data.excluded_contact_ids ?? parsed.excludedContactIds ?? [],
+              includedContactIds: data.included_contact_ids ?? parsed.includedContactIds ?? [],
             })
           );
         }
 
-        // Fetch contacts directory from PostgreSQL database
-        const dirRes = await fetch(`${getApiBaseUrl()}/org/directory`, { headers });
-        if (dirRes.ok) {
-          const dirData = await dirRes.json();
-          if (Array.isArray(dirData) && dirData.length > 0) {
-            const mappedContacts: ContactItem[] = dirData
-              .filter((u: any) => u.username !== user?.username && u.email !== user?.email)
-              .map((u: any) => ({
-                id: String(u.id),
-                name: u.full_name || u.username,
-                handle: `@${u.username}`,
-                avatar: u.avatar_url || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80`,
-              }));
-            if (mappedContacts.length > 0) {
-              setContacts(mappedContacts);
-            }
+        // Fetch real user contacts from PostgreSQL database
+        const contactsRes = await fetch(`${getApiBaseUrl()}/contacts`, { headers });
+        if (contactsRes.ok) {
+          const contactsData = await contactsRes.json();
+          if (Array.isArray(contactsData)) {
+            const mappedContacts: ContactItem[] = contactsData
+              .map((row: any) => {
+                const u = row.user || row;
+                return {
+                  id: String(row.contact_user_id || u.id),
+                  name: row.nickname || u.full_name || u.username || 'User',
+                  handle: u.username ? `@${String(u.username).replace(/^@/, '')}` : '',
+                  avatar: u.avatar_url || '',
+                };
+              })
+              .filter((c: ContactItem) => c.id && c.handle !== `@${user?.username}`);
+            setContacts(mappedContacts);
           }
         }
       } catch (err) {
@@ -281,6 +254,8 @@ export default function StatusSettingsScreen() {
           share_to_facebook: stateToSave.shareToFacebook,
           share_to_instagram: stateToSave.shareToInstagram,
           muted_user_ids: stateToSave.mutedContactIds,
+          excluded_contact_ids: stateToSave.excludedContactIds,
+          included_contact_ids: stateToSave.includedContactIds,
         }),
       }).catch((e) => console.warn('Failed to persist settings to API:', e));
     } catch (err) {
@@ -328,17 +303,18 @@ export default function StatusSettingsScreen() {
           onPress: async () => {
             setIsClearingCache(true);
             try {
-              if (Image.clearDiskCache) await Image.clearDiskCache();
-              if (Image.clearMemoryCache) await Image.clearMemoryCache();
-            } catch (err) {
-              console.warn('Error clearing image cache:', err);
-            }
-            setTimeout(() => {
-              setCacheSizeMB(0);
-              setIsClearingCache(false);
+              await clearAppMediaCache();
+              const remainingBytes = await getManagedMediaCacheBytes();
+              const nextMB = Number((remainingBytes / (1024 * 1024)).toFixed(1));
+              setCacheSizeMB(nextMB);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              showToast('Status media cache cleared (0.0 MB)');
-            }, 500);
+              showToast(`Status media cache cleared (${nextMB.toFixed(1)} MB)`);
+            } catch (err) {
+              console.warn('Error clearing status cache:', err);
+              showToast('Could not clear all cached files');
+            } finally {
+              setIsClearingCache(false);
+            }
           },
         },
       ]
@@ -658,12 +634,21 @@ export default function StatusSettingsScreen() {
         <View style={styles.sectionWrap}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>MUTED STATUSES</Text>
           <View style={styles.listContainer}>
-            <View style={styles.flexRow}>
+            <Pressable
+              style={({ pressed }) => [styles.flexRow, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setActiveModal('muted');
+              }}
+            >
               <Text style={[styles.rowLabel, { color: colors.foreground }]}>Muted Contacts</Text>
-              <Text style={[styles.rowValue, { color: colors.mutedForeground }]}>
-                {mutedContactIds.length === 0 ? 'None' : `${mutedContactIds.length} muted`}
-              </Text>
-            </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.rowValue, { color: colors.mutedForeground }]}>
+                  {mutedContactIds.length === 0 ? 'None' : `${mutedContactIds.length} muted`}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+              </View>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -691,11 +676,56 @@ export default function StatusSettingsScreen() {
                 {activeModal === 'audience' && 'Who Can See My Status'}
                 {activeModal === 'mediaQuality' && 'Media Upload Quality'}
                 {activeModal === 'autoDownload' && 'Auto-Download Media'}
+                {activeModal === 'muted' && 'Muted Contacts'}
               </Text>
               <ModalCloseButton onPress={() => setActiveModal(null)} />
             </View>
 
             <View style={styles.modalBody}>
+              {activeModal === 'muted' && (
+                <View style={styles.optionsList}>
+                  {contacts.length === 0 ? (
+                    <Text style={[styles.modalOptionSubtitle, { color: colors.mutedForeground, textAlign: 'center', paddingVertical: 20 }]}>
+                      No contacts found yet.
+                    </Text>
+                  ) : (
+                    contacts.map((c, idx) => {
+                      const isMuted = mutedContactIds.includes(c.id);
+                      return (
+                        <React.Fragment key={c.id}>
+                          <Pressable
+                            style={styles.modalOptionRow}
+                            onPress={() => {
+                              Haptics.selectionAsync();
+                              const next = isMuted
+                                ? mutedContactIds.filter((id) => id !== c.id)
+                                : [...mutedContactIds, c.id];
+                              setMutedContactIds(next);
+                              saveSettings({ mutedContactIds: next });
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                              <UserAvatar name={c.name} url={c.avatar || undefined} size={34} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={[styles.modalOptionTitle, { color: colors.foreground }]}>{c.name}</Text>
+                                {c.handle ? (
+                                  <Text style={[styles.modalOptionSubtitle, { color: colors.mutedForeground }]}>{c.handle}</Text>
+                                ) : null}
+                              </View>
+                            </View>
+                            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13, color: isMuted ? '#EF4444' : colors.primary }}>
+                              {isMuted ? 'Unmute' : 'Mute'}
+                            </Text>
+                          </Pressable>
+                          {idx < contacts.length - 1 && (
+                            <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  )}
+                </View>
+              )}
               {/* 1. Duration Options */}
               {activeModal === 'duration' && (
                 <View style={styles.optionsList}>
