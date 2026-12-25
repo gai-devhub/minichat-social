@@ -329,6 +329,8 @@ export default function ChannelsScreen() {
             onChangeText={setQuery}
             placeholder={t('channels.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
+            autoCapitalize="none"
+            autoCorrect={false}
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery('')} hitSlop={8}>

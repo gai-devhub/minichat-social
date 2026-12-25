@@ -429,6 +429,8 @@ export function SharedMediaModal({
               placeholderTextColor={colors.mutedForeground}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
               returnKeyType="search"
               textAlignVertical="center"
               clearButtonMode="while-editing"

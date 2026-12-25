@@ -136,6 +136,8 @@ export function StoryViewersModal({
                 onChangeText={setSearchQuery}
                 placeholder="Search viewers..."
                 placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
                 style={[
                   styles.searchInput,
                   { color: colors.foreground, fontSize: compact ? 12 : 13 },

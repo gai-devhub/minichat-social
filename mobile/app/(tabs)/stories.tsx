@@ -546,6 +546,8 @@ export default function StoriesScreen() {
                   onChangeText={setStorySearch}
                   placeholder={t('common.search')}
                   placeholderTextColor={colors.mutedForeground}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   returnKeyType="search"
                 />
                 {Boolean(storySearch) && (
