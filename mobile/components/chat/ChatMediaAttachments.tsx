@@ -57,15 +57,21 @@ export function DocumentAttachment({
   filename,
   autoDownload,
   accentColor,
+  mine = false,
 }: {
   uri: string;
   filename: string;
   autoDownload: boolean;
   accentColor: string;
+  mine?: boolean;
 }) {
   const colors = useColors();
-  const [downloaded, setDownloaded] = useState(false);
+  const [downloaded, setDownloaded] = useState(mine);
   useEffect(() => {
+    if (mine) {
+      setDownloaded(true);
+      return;
+    }
     let active = true;
     if (autoDownload) {
       void downloadMediaToCache(uri)
@@ -73,12 +79,12 @@ export function DocumentAttachment({
         .catch((error) => console.warn('Could not auto-download document:', error));
     }
     return () => { active = false; };
-  }, [autoDownload, uri]);
+  }, [autoDownload, mine, uri]);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${downloaded ? 'Open' : 'Download'} ${filename}`}
+      accessibilityLabel={`${downloaded || mine ? 'Open' : 'Download'} ${filename}`}
       onPress={() => void openMediaAttachment(uri, filename).catch((error) => {
         console.warn('Could not open document attachment:', error);
         Alert.alert('Could not open file', 'Please check your connection and try again.');
@@ -86,12 +92,12 @@ export function DocumentAttachment({
       style={[threadStyles.docBubbleCard, { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={[threadStyles.docIconWrap, { backgroundColor: accentColor + '20' }]}>
-        <Ionicons name={downloaded ? 'document-text' : 'cloud-download-outline'} size={22} color={accentColor} />
+        <Ionicons name={downloaded || mine ? 'document-text' : 'cloud-download-outline'} size={22} color={accentColor} />
       </View>
       <View style={threadStyles.docMetaWrap}>
         <Text style={[threadStyles.docTitleText, { color: colors.foreground }]} numberOfLines={1}>{filename}</Text>
         <Text style={[threadStyles.docSubText, { color: colors.mutedForeground }]}>
-          {downloaded ? 'Downloaded · Tap to open' : 'Tap to download and open'}
+          {mine ? 'Sent · Tap to open' : downloaded ? 'Downloaded · Tap to open' : 'Tap to download and open'}
         </Text>
       </View>
     </Pressable>
@@ -104,6 +110,7 @@ export function VoiceMessageAttachment({
   audioWaveform,
   audioDuration,
   onColoredBubble = false,
+  mine = false,
   timestampSlot,
 }: {
   uri: string;
@@ -112,28 +119,29 @@ export function VoiceMessageAttachment({
   audioWaveform?: number[];
   audioDuration?: number;
   onColoredBubble?: boolean;
+  mine?: boolean;
   timestampSlot?: React.ReactNode;
 }) {
   const colors = useColors();
   const [localUri, setLocalUri] = useState<string | null>(() => {
-    if (isLocalUri(uri)) return uri;
+    if (isLocalUri(uri) || mine) return normalizeAudioUri(uri);
     return downloadedVoiceCache.get(uri) ?? null;
   });
   const [downloading, setDownloading] = useState(false);
-  const [hasPlayed, setHasPlayed] = useState(() => playedVoiceIds.has(uri));
+  const [hasPlayed, setHasPlayed] = useState(() => mine || playedVoiceIds.has(uri));
   const [waveWidth, setWaveWidth] = useState(0);
 
-  const player = useAudioPlayer(localUri, { updateInterval: 60 });
+  const player = useAudioPlayer(localUri ? { uri: localUri } : null, { updateInterval: 60 });
   const status = useAudioPlayerStatus(player);
 
   useEffect(() => {
-    if (isLocalUri(uri)) {
-      setLocalUri(uri);
+    if (isLocalUri(uri) || mine) {
+      setLocalUri(normalizeAudioUri(uri));
     } else {
       setLocalUri(downloadedVoiceCache.get(uri) ?? null);
     }
-    setHasPlayed(playedVoiceIds.has(uri));
-  }, [uri]);
+    setHasPlayed(mine || playedVoiceIds.has(uri));
+  }, [mine, uri]);
 
   const handleDownload = async () => {
     if (downloading) return;
