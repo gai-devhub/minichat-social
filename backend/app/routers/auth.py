@@ -1845,28 +1845,63 @@ def lookup_profile_by_qr_code(
 @router.get("/public/profile/{username}", response_model=schemas.PublicProfileOut)
 def get_public_profile(
     username: str,
-    db: Session = Depends(database.get_db),
+    db: Session = Depends(database.get_read_db),
 ) -> Any:
-    """Return a public profile card by username without requiring authentication."""
+    """Return a public profile card by username (case-insensitive) respecting privacy settings."""
     handle = username.strip().lstrip("@")
     if not handle:
         raise HTTPException(status_code=400, detail="Username is required")
 
     target_user = (
         db.query(models.UserAccount)
-        .filter(models.UserAccount.username == handle)
+        .filter(func.lower(models.UserAccount.username) == handle.lower())
         .first()
     )
     if not target_user:
         raise HTTPException(status_code=404, detail="Profile not found")
 
     if not target_user.qr_code:
-        target_user.qr_code = generate_user_qr_code()
-        db.add(target_user)
-        db.commit()
-        db.refresh(target_user)
+        write_db = database.SessionLocal()
+        try:
+            u_write = write_db.query(models.UserAccount).filter_by(id=target_user.id).first()
+            if u_write and not u_write.qr_code:
+                u_write.qr_code = generate_user_qr_code()
+                write_db.commit()
+                target_user.qr_code = u_write.qr_code
+        finally:
+            write_db.close()
 
-    return _profile_with_activity(target_user, db)
+    people_connected = (
+        db.query(func.count(models.Contact.id))
+        .filter(models.Contact.user_id == target_user.id)
+        .scalar()
+        or 0
+    )
+
+    show_photo = (target_user.profile_photo_privacy or "Everybody") == "Everybody"
+    show_bio = (target_user.bio_privacy or "Everybody") == "Everybody"
+    show_last_seen = (target_user.last_seen_privacy or "Everybody") == "Everybody"
+
+    return schemas.PublicProfileOut(
+        id=target_user.id,
+        username=target_user.username,
+        full_name=target_user.full_name,
+        avatar_url=target_user.avatar_url if show_photo else None,
+        cover_url=target_user.cover_url if show_photo else None,
+        location=target_user.location,
+        bio=target_user.bio if show_bio else None,
+        website=target_user.website if show_bio else None,
+        education=target_user.education if show_bio else [],
+        social_links=target_user.social_links if show_bio else [],
+        interests=target_user.interests if show_bio else [],
+        is_online=bool(target_user.is_online) if show_last_seen else False,
+        availability_status=target_user.availability_status if show_last_seen else None,
+        last_seen_at=target_user.last_seen_at if show_last_seen else None,
+        people_connected_count=max(people_connected, target_user.people_connected_count or 0),
+        qr_code=target_user.qr_code,
+        is_contact=False,
+        is_blocked=False,
+    )
 
 
 @router.get("/qr/devices")

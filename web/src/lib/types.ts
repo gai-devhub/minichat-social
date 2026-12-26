@@ -10,6 +10,8 @@ export interface User {
   timezone?: string | null;
   bio?: string | null;
   website?: string | null;
+  education?: Array<{ school?: string; institution?: string; degree?: string; year?: string }> | null;
+  social_links?: Array<{ platform?: string; url?: string; handle?: string }> | null;
   interests?: string[] | null;
   is_online?: boolean;
   availability_status?: string | null;
@@ -39,6 +41,8 @@ export interface PublicProfile {
   location?: string | null;
   bio?: string | null;
   website?: string | null;
+  education?: Array<{ school?: string; institution?: string; degree?: string; year?: string }> | null;
+  social_links?: Array<{ platform?: string; url?: string; handle?: string }> | null;
   interests?: string[] | null;
   is_online: boolean;
   availability_status?: string | null;
