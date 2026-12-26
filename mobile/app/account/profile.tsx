@@ -757,7 +757,7 @@ export default function HubProfilePage() {
                   showStatusDot={false}
                 />
               </View>
-              <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary }]}>
+              <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary, borderColor: colors.background }]}>
                 {uploadingAvatar ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
@@ -1508,7 +1508,7 @@ export default function HubProfilePage() {
                     showStatusDot={false}
                   />
                 </View>
-                <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary }]}>
+                <View style={[styles.avatarCameraBadge, { backgroundColor: colors.primary, borderColor: colors.background }]}>
                   {uploadingAvatar ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
@@ -2126,9 +2126,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -4,
     bottom: -4,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
