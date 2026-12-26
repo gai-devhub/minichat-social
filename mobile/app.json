@@ -72,7 +72,9 @@
           { "name": "CrimsonCarbon", "ios": "./assets/images/icons/crimson_carbon.png", "android": { "foregroundImage": "./assets/images/icons/crimson_carbon.png", "backgroundColor": "#141418" } },
           { "name": "FrostedGlass", "ios": "./assets/images/icons/frosted_glass.png", "android": { "foregroundImage": "./assets/images/icons/frosted_glass.png", "backgroundColor": "#1E2F42" } },
           { "name": "AmberBronze", "ios": "./assets/images/icons/amber_bronze.png", "android": { "foregroundImage": "./assets/images/icons/amber_bronze.png", "backgroundColor": "#2A180D" } },
-          { "name": "MintMatcha", "ios": "./assets/images/icons/mint_matcha.png", "android": { "foregroundImage": "./assets/images/icons/mint_matcha.png", "backgroundColor": "#1A3327" } }
+          { "name": "MintMatcha", "ios": "./assets/images/icons/mint_matcha.png", "android": { "foregroundImage": "./assets/images/icons/mint_matcha.png", "backgroundColor": "#1A3327" } },
+          { "name": "DaylightWhite", "ios": "./assets/images/icons/daylight_white.png", "android": { "foregroundImage": "./assets/images/icons/daylight_white.png", "backgroundColor": "#FAF7F2" } },
+          { "name": "CloudSky", "ios": "./assets/images/icons/cloud_sky.png", "android": { "foregroundImage": "./assets/images/icons/cloud_sky.png", "backgroundColor": "#F2F8FF" } }
         ]
       ]
     ],
