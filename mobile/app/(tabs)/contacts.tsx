@@ -65,6 +65,7 @@ type PhoneContactItem = {
   email?: string;
   imageUri?: string;
   matchedUser?: PublicProfile;
+  isSelf?: boolean;
 };
 
 type ContactListRow =
@@ -149,8 +150,23 @@ export default function ContactsScreen() {
         }
       }
 
+      const myDigits = normalizePhoneDigits(user?.phone);
+      const myLast9 = myDigits.length >= 9 ? myDigits.slice(-9) : myDigits;
+
       const enriched = normalized.map((item) => {
         const digits = normalizePhoneDigits(item.phone);
+        const isOwnNumber = Boolean(
+          digits &&
+            myDigits &&
+            (digits === myDigits || (myLast9.length >= 9 && digits.length >= 9 && digits.slice(-9) === myLast9)),
+        );
+        if (isOwnNumber) {
+          return {
+            ...item,
+            isSelf: true,
+            imageUri: user?.avatarUrl || item.imageUri,
+          };
+        }
         const matchedUser = digits ? matchedByDigits[digits] : undefined;
         return matchedUser ? { ...item, matchedUser } : item;
       });
@@ -159,7 +175,7 @@ export default function ContactsScreen() {
     } catch {
       // ignore device contacts errors
     }
-  }, []);
+  }, [user?.phone, user?.avatarUrl]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -419,11 +435,14 @@ export default function ContactsScreen() {
       }
     }
 
+    const savedUserIds = new Set(contacts.map((c) => c.user.id));
+
     const filteredPhone = (q
       ? phoneContacts.filter((p) => {
+          if (p.matchedUser && savedUserIds.has(p.matchedUser.id)) return false;
           const pDigits = normalizePhoneDigits(p.phone);
-          const matchedUname = (p.matchedUser?.username || '').toLowerCase().replace(/^@/, '');
-          const matchedName = (p.matchedUser?.full_name || '').toLowerCase();
+          const matchedUname = (p.matchedUser?.username || (p.isSelf ? user?.username : '') || '').toLowerCase().replace(/^@/, '');
+          const matchedName = (p.matchedUser?.full_name || (p.isSelf ? user?.fullName : '') || '').toLowerCase();
           return (
             p.name.toLowerCase().includes(q) ||
             (p.phone || '').toLowerCase().includes(q) ||
@@ -433,11 +452,10 @@ export default function ContactsScreen() {
             (matchedName && matchedName.includes(q))
           );
         })
-      : [...phoneContacts]
+      : phoneContacts.filter((p) => !(p.matchedUser && savedUserIds.has(p.matchedUser.id)))
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
     if (q && globalMatches.length > 0) {
-      const savedUserIds = new Set(contacts.map((c) => c.user.id));
       const shownPhoneUserIds = new Set(
         filteredPhone
           .map((p) => p.matchedUser?.id)
@@ -759,6 +777,7 @@ export default function ContactsScreen() {
             if (row.kind === 'phone') {
               const p = row.item;
               const matched = p.matchedUser;
+              const isSelfRow = Boolean(p.isSelf);
               return (
                 <Pressable
                   disabled={busyPhoneId === p.id}
@@ -767,11 +786,11 @@ export default function ContactsScreen() {
                     compact && { paddingHorizontal: 12, gap: 10 },
                     { backgroundColor: pressed ? colors.card : 'transparent' },
                   ]}
-                  onPress={() => void handleOpenPhoneContact(p)}
+                  onPress={() => (isSelfRow ? void openSaved() : void handleOpenPhoneContact(p))}
                 >
                   <UserAvatar
                     name={p.name}
-                    url={matched?.avatar_url || p.imageUri}
+                    url={isSelfRow ? (user?.avatarUrl || p.imageUri) : (matched?.avatar_url || p.imageUri)}
                     size={compact ? 36 : 44}
                     showStatusDot={false}
                   />
@@ -789,12 +808,18 @@ export default function ContactsScreen() {
                         {p.name}
                       </Text>
                       <Text style={[styles.rowMeta, compact && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground }]} numberOfLines={1}>
-                        {matched
-                          ? `@${matched.username}${p.phone ? ` · ${p.phone}` : ''}`
-                          : (p.phone || p.email || 'Phone contact')}
+                        {isSelfRow
+                          ? `${user?.username ? `@${user.username.replace(/^@/, '')}` : 'Me'}${p.phone ? ` · ${p.phone}` : ''}`
+                          : matched
+                            ? `@${matched.username}${p.phone ? ` · ${p.phone}` : ''}`
+                            : (p.phone || p.email || 'Phone contact')}
                       </Text>
                     </View>
-                    {matched ? (
+                    {isSelfRow ? (
+                      <Text style={[styles.inviteLabel, compact && { fontSize: 12 }, { color: colors.mutedForeground }]}>
+                        You
+                      </Text>
+                    ) : matched ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                         <Pressable
                           onPress={(e) => {
