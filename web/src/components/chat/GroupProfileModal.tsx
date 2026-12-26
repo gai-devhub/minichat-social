@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, Check, Copy, Loader2, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
+import { Calendar, Check, Copy, Loader2, Plus, QrCode, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
+import { QrCodeBox } from '../auth/QrCodeBox';
 import { useToast } from '../common/Toast';
 import { useAuth } from '../../lib/context';
 import type { Conversation, DirectoryEmployee } from '../../lib/types';
@@ -33,9 +34,11 @@ export function GroupProfileModal({
   const [inviteCode, setInviteCode] = useState<string | null | undefined>(conversation?.invite_code);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   useEffect(() => {
     setInviteCode(conversation?.invite_code);
+    setShowQr(false);
   }, [conversation?.invite_code, conversation?.id]);
 
   useEffect(() => {
@@ -96,7 +99,7 @@ export function GroupProfileModal({
 
   const isChannel = conversation.conversation_type === 'channel';
   const kindLabel = isChannel ? 'Channel' : 'Group';
-  const inviteUrl = inviteCode ? `https://minichat.social/join/${inviteCode}` : '';
+  const inviteUrl = inviteCode ? `https://minichat.app/join/${inviteCode}` : '';
   const coverSrc = conversation.cover_url ? resolveMediaUrl(conversation.cover_url) : '';
 
   const handleGenerateLink = async () => {
@@ -208,14 +211,75 @@ export function GroupProfileModal({
               )}
             </div>
             {inviteUrl ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ fontSize: 13, color: 'var(--primary)', wordBreak: 'break-all' }}>{inviteUrl}</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleCopyLink()}>
-                    {copiedLink ? <Check size={13} /> : <Copy size={13} />}
-                    <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
-                  </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span
+                    style={{
+                      flex: 1,
+                      fontSize: 13.5,
+                      color: 'var(--primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={inviteUrl}
+                  >
+                    {inviteUrl}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      title="Copy invite link"
+                      aria-label="Copy invite link"
+                      onClick={() => void handleCopyLink()}
+                      style={{ padding: 6 }}
+                    >
+                      {copiedLink ? <Check size={16} color="#10B981" /> : <Copy size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      title="Share invite link"
+                      aria-label="Share invite link"
+                      onClick={() => {
+                        if (navigator.share) {
+                          void navigator.share({
+                            title: conversation.name,
+                            text: `Join ${conversation.name} on MiniChat: ${inviteUrl}`,
+                            url: inviteUrl,
+                          }).catch(() => {});
+                        } else {
+                          void handleCopyLink();
+                        }
+                      }}
+                      style={{ padding: 6 }}
+                    >
+                      <Share2 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      title="Show QR code"
+                      aria-label="Show invite QR code"
+                      onClick={() => setShowQr((prev) => !prev)}
+                      style={{ padding: 6, color: showQr ? 'var(--primary)' : undefined }}
+                    >
+                      <QrCode size={16} />
+                    </button>
+                  </div>
                 </div>
+                {showQr && (
+                  <div
+                    className="card card--pad linked-qr-card"
+                    style={{ alignItems: 'center', textAlign: 'center', gap: 8 }}
+                  >
+                    <QrCodeBox value={inviteUrl} size={172} />
+                    <span className="card__hint">
+                      Scan with MiniChat to join this {kindLabel.toLowerCase()}
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="profile-modal__about">

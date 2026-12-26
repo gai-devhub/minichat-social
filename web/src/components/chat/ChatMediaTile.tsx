@@ -63,7 +63,7 @@ export function ChatMediaTile({
   }, [src, autoDownload]);
 
   void downloadedVersion;
-  const isDownloaded = autoDownload || localDownloaded || isWebMediaDownloaded(src);
+  const isDownloaded = Boolean(timestampOverlay?.mine) || autoDownload || localDownloaded || isWebMediaDownloaded(src);
 
   const handleClick = () => {
     if (isDownloaded) {

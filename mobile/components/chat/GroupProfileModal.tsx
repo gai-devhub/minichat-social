@@ -23,6 +23,7 @@ import { Conversation, useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { QrSvg } from '@/components/QrSvg';
 import { UserAvatar, Avatar } from '@/components/UserAvatar';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { generateCommunityInviteLink } from '@/services/socialService';
@@ -55,6 +56,7 @@ export function GroupProfileModal({
   const [inviteCode, setInviteCode] = useState<string | undefined>(conversation?.inviteCode);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showInviteQr, setShowInviteQr] = useState(false);
 
   useEffect(() => {
     setInviteCode(conversation?.inviteCode);
@@ -434,8 +436,48 @@ export function GroupProfileModal({
                       >
                         <Ionicons name="share-social-outline" size={18} color={colors.foreground} />
                       </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          setShowInviteQr((prev) => !prev);
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel="Show invite QR code"
+                        style={({ pressed }) => ({
+                          padding: 4,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                      >
+                        <Ionicons
+                          name="qr-code-outline"
+                          size={18}
+                          color={showInviteQr ? colors.primary : colors.foreground}
+                        />
+                      </Pressable>
                     </View>
                   </View>
+                  {showInviteQr && (
+                    <View
+                      style={{
+                        alignItems: 'center',
+                        marginTop: 10,
+                        paddingVertical: 14,
+                        paddingHorizontal: 12,
+                        borderRadius: 16,
+                        backgroundColor: colors.card,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: colors.border,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ padding: 10, borderRadius: 14, backgroundColor: '#FFFFFF' }}>
+                        <QrSvg value={inviteUrl} size={168} color="#0F172A" backgroundColor="#FFFFFF" />
+                      </View>
+                      <Text style={{ fontSize: 12, color: colors.mutedForeground, textAlign: 'center' }}>
+                        Scan with MiniChat to join this {communityKindLabel.toLowerCase()}
+                      </Text>
+                    </View>
+                  )}
                   <Text style={{ fontSize: 11.5, color: colors.mutedForeground }}>
                     Visible to all {isChannel ? 'subscribers' : 'members'}. Anyone with this link can join this {communityKindLabel.toLowerCase()}.
                   </Text>

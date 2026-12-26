@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, MessageCircle } from 'lucide-react';
+import { Loader2, MessageCircle, Phone } from 'lucide-react';
 
 import { Avatar } from '../common/Avatar';
 import { EmptyState } from '../common/EmptyState';
@@ -16,6 +16,7 @@ interface StartConversationDrawerProps {
   onPeopleQueryChange: (value: string) => void;
   creating: boolean;
   onSelectPerson: (person: DirectoryEmployee) => void;
+  onCallPerson?: (person: DirectoryEmployee) => void;
 }
 
 export function StartConversationDrawer({
@@ -28,6 +29,7 @@ export function StartConversationDrawer({
   onPeopleQueryChange,
   creating,
   onSelectPerson,
+  onCallPerson,
 }: StartConversationDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -65,6 +67,9 @@ export function StartConversationDrawer({
               value={peopleQuery}
               onChange={(event) => onPeopleQueryChange(event.target.value)}
               placeholder="Name, @username, or phone"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             />
           </label>
           {peopleError && <div className="error-banner" role="alert">{peopleError}</div>}
@@ -75,20 +80,59 @@ export function StartConversationDrawer({
           ) : people.length ? (
             <div className="list">
               {people.map((person) => (
-                <button
+                <div
                   className={`list__row${creating ? ' is-loading' : ''}`}
-                  type="button"
                   key={person.id}
-                  disabled={creating}
-                  onClick={() => onSelectPerson(person)}
+                  onClick={() => !creating && onSelectPerson(person)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !creating) {
+                      e.preventDefault();
+                      onSelectPerson(person);
+                    }
+                  }}
                 >
                   <Avatar name={person.full_name} src={person.avatar_url} online={person.is_online} showPresence />
                   <span className="list__body">
                     <span className="list__title">{person.full_name}</span>
                     <span className="list__meta">@{person.username}{person.bio ? ` · ${person.bio}` : ''}</span>
                   </span>
-                  {creating ? <Loader2 size={16} className="btn-spin" /> : <MessageCircle size={16} />}
-                </button>
+                  {creating ? (
+                    <Loader2 size={16} className="btn-spin" />
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {onCallPerson && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title={`Call ${person.full_name}`}
+                          aria-label={`Call ${person.full_name}`}
+                          style={{ padding: 6, color: 'var(--accent)' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCallPerson(person);
+                          }}
+                        >
+                          <Phone size={15} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        title={`Message ${person.full_name}`}
+                        aria-label={`Message ${person.full_name}`}
+                        style={{ padding: 6 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPerson(person);
+                        }}
+                      >
+                        <MessageCircle size={15} />
+                      </button>
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           ) : !peopleError ? (
