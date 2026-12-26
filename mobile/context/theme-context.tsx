@@ -54,6 +54,9 @@ const NATIVE_ICON_MAP: Record<ConcreteAppIconId, string | null> = {
   mint_matcha: 'MintMatcha',
   daylight_white: 'DaylightWhite',
   cloud_sky: 'CloudSky',
+  cobalt_sapphire: 'CobaltSapphire',
+  rose_gold: 'RoseGold',
+  obsidian_chrome: 'ObsidianChrome',
 };
 
 export type ThemePreference = 'light' | 'dark' | 'system';
