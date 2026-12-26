@@ -11,6 +11,21 @@ The `web/` workspace provides both the browser web app and the **MiniChat Beta**
 - **Icons & QR**: `lucide-react ^1.84.0`, `qrcode ^1.5.4`
 - **Desktop Shell**: Electron `^33.2.0`, `electron-builder ^25.1.8`
 
+### Web & Electron Dual-Target Runtime Architecture
+
+```mermaid
+flowchart LR
+    Src["web/src/ (React 19 + TypeScript + Vite 8)"] --> Dev["Dev Mode (http://127.0.0.1:1234)"]
+    Src --> Build["Production Build (web/dist/index.html)"]
+
+    Dev --> Browser["Web Browser"]
+    Build --> CDN["Static Web Hosting / CDN"]
+    Build --> Electron["Electron 33 Main Process (main.cjs)"]
+
+    Electron --> MacApp["MiniChat Beta.app (macOS arm64 DMG)"]
+    Electron --> WinApp["MiniChat Beta.exe (Windows x64 NSIS)"]
+```
+
 ---
 
 ## 8.2 Source Structure (`web/src/`)
@@ -39,6 +54,42 @@ The `web/` workspace provides both the browser web app and the **MiniChat Beta**
 - **State & Contexts**: `context.tsx`, `ThemeContext.tsx`, `callContext.tsx`, `workspace.tsx`.
 - **Utilities**: `api.ts`, `types.ts`, `format.ts`, `fonts.ts`, `statusFonts.ts`, `audioFeedback.ts`, `coffeeTopics.ts`, `shareProfile.ts`.
 
+### Frontend Context, State & Service Architecture
+
+```mermaid
+flowchart TD
+    Root["AppRoot.tsx"] --> Theme["ThemeContext (Light/Dark/Accent + 58-Language i18n)"]
+    Theme --> Auth["Auth & Workspace Context"]
+    Auth --> Call["CallContext (WebRTC Audio/Video Overlay)"]
+    Auth --> Pages["Pages (Chat, Story, Channels, Settings, Profile)"]
+
+    Pages --> Svc["Typed Service Layer (chats, status, profile, upload)"]
+    Svc --> HTTP["api.ts (Fetch + Bearer JWT)"]
+    Call --> RT["realtime.ts (WebSocket Client)"]
+    Pages --> RT
+
+    HTTP --> Backend["FastAPI /api/*"]
+    RT --> WSHub["FastAPI /ws/*"]
+```
+
+### Live 58-Language DOM Auto-Translation Flow (`web/src/lib/i18n.ts`)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Settings as Appearance / Language Modal
+    participant Theme as ThemeContext
+    participant Observer as MutationObserver Translator
+    participant API as PUT /api/auth/language
+
+    User->>Settings: Select Language (e.g. Twi, French, Arabic)
+    Settings->>Theme: setAppLanguage(code)
+    Theme->>API: Persist language preference to backend
+    Theme->>Observer: Apply language + set document.dir (RTL for Arabic/Urdu/Hebrew/Persian)
+    Observer->>Observer: Store original English text & replace matching UI phrases
+    Observer-->>User: Entire UI updates live without page reload
+```
+
 ---
 
 ## 8.3 Electron Desktop Wrapper (`web/electron/`)
@@ -54,3 +105,16 @@ The `web/` workspace provides both the browser web app and the **MiniChat Beta**
 - **Product Name**: `MiniChat Beta`
 - **Output Directory**: `web/release` (ignored in `.gitignore`)
 - **Targets**: macOS `dmg` (`arm64`), Windows `nsis` (`x64`).
+
+### Local & CI Desktop Build Pipeline
+
+```mermaid
+flowchart LR
+    Code["web/ Source Changes"] --> Vite["npm run build (Vite Bundle -> web/dist)"]
+    Vite --> EB["electron-builder"]
+    EB --> Mac["macOS arm64 (.dmg / .app)"]
+    EB --> Win["Windows x64 (NSIS .exe)"]
+    Mac --> Local["refresh-mac.sh -> ~/Applications/Mini Chat.app"]
+    Mac --> GH["GitHub Release Asset"]
+    Win --> GH
+```

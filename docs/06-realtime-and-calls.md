@@ -18,6 +18,24 @@ All three routes bind to `websocket_endpoint(websocket, user_id)` in `backend/ap
 4. `UserAccount.is_online` is set to `True`, a `presence_update` is broadcast to all conversation peers, and the newly connected client receives an initial presence snapshot (`send_peer_presence_snapshot`).
 5. On disconnect, the socket is removed; if no sockets remain for that user, `is_online` is updated and `presence_update` (`online: false`) is broadcast.
 
+### WebSocket Connection & Session State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Connecting : Client opens /ws/chat/{user_id}
+    Connecting --> ResolvingIdentity : Lookup UserAccount by UUID or @username
+    ResolvingIdentity --> Rejected : Unknown identity
+    ResolvingIdentity --> Registering : Register socket keys + subscribe_redis_keys
+    Registering --> Active : Send peer presence snapshot & broadcast online=true
+    Active --> Active : Send/Receive messages, typing, calls & receipts
+    Active --> Superseded : Newer socket connects (close code 4001)
+    Active --> Disconnected : Client closes or 2s send timeout prunes socket
+    Superseded --> Cleanup : Remove socket & unsubscribe_redis_keys if last
+    Disconnected --> Cleanup : Broadcast online=false if no sockets remain
+    Cleanup --> [*]
+    Rejected --> [*]
+```
+
 ---
 
 ## 6.2 Supported WebSocket Events
@@ -40,6 +58,57 @@ All three routes bind to `websocket_endpoint(websocket, user_id)` in `backend/ap
 
 - `broadcast_all_async(data, exclude=None)`: Deduplicates sockets across `connected_clients` and sends JSON payloads, silently ignoring closed sockets.
 - `broadcast_all(data, exclude=None)`: Synchronous wrapper that schedules `broadcast_all_async` on the running event loop (or creates a temporary loop if called outside an async context), allowing sync REST endpoints to push real-time updates.
+
+### Sharded Cross-Node Redis Pub/Sub Fan-Out
+
+```mermaid
+flowchart LR
+    subgraph NodeA["FastAPI Node A"]
+        Sender["Sender Socket / REST Write"]
+        Pub["ws_manager._publish_redis_fanout()"]
+    end
+
+    subgraph Redis["Redis Pub/Sub"]
+        UserCh["Sharded Channels: minichat:ws:u:{user_key}"]
+        GlobalCh["Global Channel: minichat:ws:fanout"]
+    end
+
+    subgraph NodeB["FastAPI Node B"]
+        Sub["Dynamic Per-User Subscriber"]
+        Sem["send_many_concurrent (Semaphore 256, 2s Timeout)"]
+        Recip["Recipient WebSockets"]
+    end
+
+    Sender --> Pub
+    Pub -->|Targeted Events| UserCh
+    Pub -->|Global Broadcast| GlobalCh
+    UserCh -->|Only for locally connected users| Sub
+    GlobalCh --> Sub
+    Sub --> Sem
+    Sem --> Recip
+```
+
+### Real-Time Typing, Presence & Read Receipt Sequence
+
+```mermaid
+sequenceDiagram
+    participant UserA as User A
+    participant Hub as WebSocket Hub
+    participant DB as PostgreSQL
+    participant UserB as User B
+
+    UserA->>Hub: Connect /ws/chat/{userA}
+    Hub->>DB: Set is_online=true
+    Hub-->>UserB: presence_update (userA, online=true)
+    UserA->>Hub: typing_start (conversation_id)
+    Hub-->>UserB: typing (is_typing=true)
+    UserA->>Hub: chat_message (text)
+    Hub->>DB: Persist encrypted message
+    Hub-->>UserB: new_message
+    UserB->>Hub: POST /api/chats/{id}/read
+    Hub->>DB: Update ConversationMember.last_read_at
+    Hub-->>UserA: read_receipt (status=read)
+```
 
 ---
 

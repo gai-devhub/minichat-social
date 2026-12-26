@@ -4,6 +4,62 @@ This document defines the functional, non-functional, hardware, software, and en
 
 ---
 
+## 1.0 System Context & Boundary Diagram
+
+```mermaid
+flowchart LR
+    subgraph Actors["Client Actors"]
+        EMP["Employee / User"]
+        LEAD["Team Lead"]
+        EXEC["Executive / Admin"]
+    end
+
+    subgraph Clients["MiniChat Client Applications"]
+        MOB["Mobile App (Expo / React Native)"]
+        WEB["Web App (React + Vite)"]
+        DESK["Desktop App (Electron)"]
+    end
+
+    subgraph Core["MiniChat Platform Boundary"]
+        API["FastAPI REST API (/api/*)"]
+        WS["Async WebSocket Hub (/ws/*)"]
+        BG["Background Lifecycle Workers"]
+    end
+
+    subgraph External["External & Infrastructure Systems"]
+        PG[("PostgreSQL 14+")]
+        REDIS[("Redis Pub/Sub & Cache")]
+        S3["S3 / R2 / MinIO Object Storage"]
+        SMTP["SMTP Email Gateway"]
+        TURN["WebRTC STUN / TURN Relay"]
+    end
+
+    EMP --> MOB
+    EMP --> WEB
+    LEAD --> DESK
+    EXEC --> WEB
+
+    MOB -->|HTTPS / WSS| API
+    MOB -->|WSS| WS
+    WEB -->|HTTPS / WSS| API
+    WEB -->|WSS| WS
+    DESK -->|HTTPS / WSS| API
+
+    API --> PG
+    API --> REDIS
+    API --> S3
+    API --> SMTP
+    WS --> REDIS
+    WS --> PG
+    BG --> PG
+    BG --> S3
+    BG --> SMTP
+    MOB -.->|Media Stream| TURN
+    WEB -.->|Media Stream| TURN
+```
+
+---
+
 ## 1.1 Software & Runtime Prerequisites
 
 | Component | Requirement | Notes |
@@ -28,6 +84,43 @@ This document defines the functional, non-functional, hardware, software, and en
 ---
 
 ## 1.2 Functional Requirements
+
+### Functional Capability & Actor Map
+
+```mermaid
+flowchart TD
+    subgraph Personas["User Roles"]
+        U["Standard User"]
+        A["Group / Channel Admin"]
+        M["Management / Executive"]
+        SYS["System Scheduler"]
+    end
+
+    subgraph FR["Functional Requirements Domains"]
+        FR1["FR-1: Identity, Auth, 2FA & QR Sessions"]
+        FR2["FR-2: Real-Time DMs, Groups & Channels"]
+        FR3["FR-3: WebRTC Voice & Video Calls"]
+        FR4["FR-4: 24h Ephemeral Status Stories"]
+        FR5["FR-5: Calendar & Shared Agenda"]
+        FR6["FR-6: Weekly Coffee Matching"]
+        FR7["FR-7: Org Directory & Announcements"]
+        FR8["FR-8: Notifications, Data Export & Deletion"]
+    end
+
+    U --> FR1
+    U --> FR2
+    U --> FR3
+    U --> FR4
+    U --> FR5
+    U --> FR8
+    A --> FR2
+    A --> FR5
+    M --> FR7
+    SYS --> FR4
+    SYS --> FR6
+    SYS --> FR7
+    SYS --> FR8
+```
 
 ### FR-1: Identity, Authentication & Session Management
 - **Registration**: Email-verified registration with 6-digit verification codes (`PendingEmailRegistration`), username uniqueness, company/department assignment, and optional avatar upload.
@@ -71,6 +164,34 @@ This document defines the functional, non-functional, hardware, software, and en
 
 ## 1.3 Non-Functional Requirements
 
+### Non-Functional Quality & SLA Architecture
+
+```mermaid
+flowchart LR
+    subgraph Security["Security & Confidentiality"]
+        AES["AES-256-GCM at Rest (crypto.py)"]
+        JWT["HS256 JWT + bcrypt Hashing"]
+        SAND["Electron Sandbox + Context Isolation"]
+    end
+
+    subgraph Performance["Performance & Real-Time"]
+        GZIP["GZip Compression Middleware"]
+        POOL["SQLAlchemy Pool + Read Replicas"]
+        IDX["Composite + pg_trgm + phone_digits Indexes"]
+        WSHUB["Async WebSocket + Sharded Redis Fan-Out"]
+    end
+
+    subgraph Reliability["Resilience & Lifecycle"]
+        STOR["S3/R2 Primary + Local uploads Fallback"]
+        LOOPS["5 Automated Cleanup & Scheduler Loops"]
+        GDPR["Data Export + Inactive Account Purge"]
+    end
+
+    Security --> CoreApp["MiniChat Production Runtime"]
+    Performance --> CoreApp
+    Reliability --> CoreApp
+```
+
 | Category | Requirement | Implementation in Codebase |
 | --- | --- | --- |
 | **Confidentiality at Rest** | Message text, reply snapshots, and notifications encrypted at rest | AES-256-GCM (`backend/app/crypto.py`, `EncryptedText` SQLAlchemy `TypeDecorator`) |
@@ -94,3 +215,25 @@ This document defines the functional, non-functional, hardware, software, and en
 | `AES_ENCRYPTION_KEY` | 64-char hex (256-bit) key for AES-256-GCM | *Recommended in production* |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_S3_ENDPOINT` | Optional S3 / R2 / MinIO object storage | Empty = local `backend/uploads/` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL`, `SMTP_USE_TLS` | Optional SMTP server for verification, reset, and coffee emails | `smtp.gmail.com:465` (SSL) |
+
+### Startup Environment Resolution Flow
+
+```mermaid
+flowchart TD
+    Boot["Backend Startup (uvicorn app.main:app)"] --> Env["Load .env Variables"]
+    Env --> DBCheck{"DATABASE_READ_URL set?"}
+    DBCheck -->|Yes| DualDB["Primary Engine + Read Replica Engine"]
+    DBCheck -->|No| SingleDB["Primary Engine for Reads & Writes"]
+
+    Env --> KeyCheck{"AES_ENCRYPTION_KEY set?"}
+    KeyCheck -->|Yes| DirectKey["Use Dedicated 256-bit AES Key"]
+    KeyCheck -->|No| HKDFKey["Derive 256-bit Key from SECRET_KEY via HKDF-SHA256"]
+
+    Env --> S3Check{"AWS_S3_BUCKET & Creds set?"}
+    S3Check -->|Yes| CloudS3["Route Media to S3 / R2 / MinIO"]
+    S3Check -->|No| LocalFS["Fallback to backend/uploads/ StaticFiles"]
+
+    Env --> RedisCheck{"REDIS_URL set?"}
+    RedisCheck -->|Yes| ShardedRedis["Start Sharded Cross-Node Redis Pub/Sub"]
+    RedisCheck -->|No| SingleNodeWS["Run Single-Node In-Memory WebSocket Hub"]
+```

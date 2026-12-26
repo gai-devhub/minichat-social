@@ -16,6 +16,28 @@ The `mobile/` workspace is the native iOS, Android, and Expo Web client built wi
 
 ## 9.2 Navigation & Screen Structure (`mobile/app/`)
 
+### Expo Router Navigation Hierarchy
+
+```mermaid
+flowchart TD
+    Root["app/_layout.tsx (Providers + Splash)"] --> AuthGate{"Authenticated?"}
+    AuthGate -->|No| AuthStack["auth/ (welcome, login, register, verify-code, forgot-password, two-step)"]
+    AuthGate -->|Yes| LockGate{"App Lock Enabled?"}
+    LockGate -->|Locked| Passcode["auth/passcode-verify.tsx (Biometric / PIN)"]
+    LockGate -->|Unlocked| Tabs["(tabs)/ Bottom Tab Navigator"]
+
+    Tabs --> T1["messages.tsx (Chats & Groups)"]
+    Tabs --> T2["stories.tsx (24h Status Feed)"]
+    Tabs --> T3["channels.tsx (Subscribed & Discover)"]
+    Tabs --> T4["contacts.tsx (Contacts, Phonebook & Global Search)"]
+
+    T1 --> Chat["chat/[id].tsx (DM / Group / Channel / Me)"]
+    T3 --> Chat
+    T4 --> Chat
+    T4 --> Acc["account/ (profile, settings, qr-code)"]
+    Acc --> Set["settings/ (appearance, privacy, notifications, data, sessions, 2FA, backup)"]
+```
+
 - **Root & Tabs**: `_layout.tsx`, `index.tsx`, `+not-found.tsx`, and `(tabs)/` (`_layout.tsx`, `index.tsx` dashboard, `messages.tsx`, `status.tsx`, `hub.tsx`).
 - **Authentication (`auth/`)**: `login.tsx`, `register.tsx`, `verify-code.tsx`, `details.tsx`, `avatar.tsx`, `c-onboard.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `reset-success.tsx`, `two-step-verify.tsx`, `passcode-verify.tsx`.
 - **Messaging & AI**: `chat/[id].tsx`, `ai-chat.tsx`, `agenda.tsx`, `notifications.tsx`, `status-management.tsx`.
@@ -29,6 +51,16 @@ The `mobile/` workspace is the native iOS, Android, and Expo Web client built wi
 ## 9.3 Contexts & Services
 
 ### Context Providers (`mobile/context/`)
+
+```mermaid
+flowchart TD
+    Theme["ThemeProvider (Light/Dark/OLED + 58-Language Global Text/TextInput i18n)"] --> Auth["AuthProvider (JWT, Profile, Sessions)"]
+    Auth --> Pass["PasscodeProvider (Biometric & PIN Guard)"]
+    Pass --> Chat["ChatProvider (Conversations, WS Sync, Typing, Presence, Read Receipts)"]
+    Chat --> Call["CallProvider (WebRTC Voice/Video Signaling & Active Call Overlay)"]
+    Call --> UI["Active Screen + Global Modals (ChannelInfo, GroupProfile, UserProfile, SharedMedia)"]
+```
+
 - `auth-context.tsx` — Token persistence, user profile, login/register/logout.
 - `chat-context.tsx` — Conversations, WebSocket message sync, typing, presence.
 - `call-context.tsx` — Global WebRTC call state and incoming/active call modals.
@@ -40,3 +72,41 @@ The `mobile/` workspace is the native iOS, Android, and Expo Web client built wi
 - `uploadService.ts`, `mediaDownloadService.ts`, `appMediaCache.ts`, `saveMediaToPhotos.ts` — Media upload, local caching, and gallery saving.
 - `dataSettingsService.ts` — Syncs auto-download and low-data preferences.
 - `chatToneService.ts`, `chatLock.ts`, `coffeeService.ts`, `managementAnnouncementService.ts`, `gif-service.ts`.
+
+### Media Preload, Auto-Download & Cache Pipeline
+
+```mermaid
+flowchart TD
+    Msg["Incoming Media Message (Image / Video / Audio / File)"] --> Mine{"Sent by Current User?"}
+    Mine -->|Yes| Instant["Render Immediately (Skip Download Prompt)"]
+    Mine -->|No| CacheCheck{"Exists in appMediaCache?"}
+    CacheCheck -->|Yes| Instant
+    CacheCheck -->|No| Policy{"Check UserDataSetting (Auto-Download)"}
+    Policy -->|Wi-Fi and Cellular| AutoDL["Background Download to Local Cache"]
+    Policy -->|Wi-Fi Only| NetCheck{"On Wi-Fi?"}
+    NetCheck -->|Yes| AutoDL
+    NetCheck -->|No| Manual["Show Tap-to-Download Control"]
+    Policy -->|Never| Manual
+    AutoDL --> Instant
+    Manual -->|User Taps Download| AutoDL
+```
+
+### Voice Note Recording, Preview & Playback Sequence
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Recorder as expo-audio Recorder
+    participant Preview as VoicePreviewField
+    participant Upload as uploadService (/api/upload)
+    participant Chat as chat/[id].tsx
+
+    User->>Recorder: Press & hold Mic (allowsRecording=true)
+    Recorder-->>Preview: Local audio URI + waveform samples + duration
+    User->>Preview: Tap Play to preview before sending
+    Preview->>Preview: normalizeAudioUri (file://) + setAudioModeAsync(allowsRecording=false)
+    Preview-->>User: Plays voice note preview with live progress bar
+    User->>Upload: Tap Send -> upload audio file to S3 / local storage
+    Upload-->>Chat: Public audio URL
+    Chat->>Chat: POST /api/chats/{id}/messages (audio_waveform + audio_duration)
+```
