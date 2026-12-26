@@ -27,7 +27,10 @@ export type AppIconId =
   | 'amber_bronze'
   | 'mint_matcha'
   | 'daylight_white'
-  | 'cloud_sky';
+  | 'cloud_sky'
+  | 'cobalt_sapphire'
+  | 'rose_gold'
+  | 'obsidian_chrome';
 
 export type ConcreteAppIconId = Exclude<AppIconId, 'auto'>;
 
@@ -65,6 +68,9 @@ export const APP_ICON_CATALOG: AppIconOption[] = [
   { id: 'mint_matcha', name: 'Matcha', category: 'style', source: require('@/assets/images/icons/mint_matcha.png') },
   { id: 'daylight_white', name: 'Daylight', category: 'style', source: require('@/assets/images/icons/daylight_white.png') },
   { id: 'cloud_sky', name: 'Cloud Sky', category: 'style', source: require('@/assets/images/icons/cloud_sky.png') },
+  { id: 'cobalt_sapphire', name: 'Cobalt Sapphire', category: 'style', source: require('@/assets/images/icons/cobalt_sapphire.png') },
+  { id: 'rose_gold', name: 'Rose Gold', category: 'style', source: require('@/assets/images/icons/rose_gold.png') },
+  { id: 'obsidian_chrome', name: 'Obsidian Chrome', category: 'style', source: require('@/assets/images/icons/obsidian_chrome.png') },
 ];
 
 export function resolveAppIconId(
