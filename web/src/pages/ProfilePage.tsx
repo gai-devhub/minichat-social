@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   Calendar,
   Camera,
+  ExternalLink,
   Globe,
+  GraduationCap,
   Mail,
   MapPin,
   Pencil,
@@ -258,12 +260,68 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
 
       <div className="profile-sections">
         <section className="profile-section">
-          <h3 className="profile-section__title">About</h3>
+          <h3 className="profile-section__title" style={{ color: 'var(--accent)', letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11.5 }}>
+            BIO
+          </h3>
           <p className="profile-section__bio">{user.bio || 'Hey there! I am using MiniChat.'}</p>
         </section>
 
+        {Array.isArray((user as any).education) && (user as any).education.length > 0 && (
+          <section className="profile-section">
+            <h3 className="profile-section__title" style={{ color: 'var(--accent)', letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11.5 }}>
+              EDUCATION
+            </h3>
+            <div className="profile-modal__details">
+              {(user as any).education.map((edu: any, idx: number) => {
+                const school = edu.school || edu.institution || 'School';
+                const sub = [edu.degree, edu.year].filter(Boolean).join(' · ');
+                return (
+                  <div key={`${school}-${idx}`} className="profile-modal__row">
+                    <GraduationCap size={15} />
+                    <div>
+                      <strong>{school}</strong>
+                      {sub && <span>{sub}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {Array.isArray((user as any).social_links) && (user as any).social_links.length > 0 && (
+          <section className="profile-section">
+            <h3 className="profile-section__title" style={{ color: 'var(--accent)', letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11.5 }}>
+              SOCIALS
+            </h3>
+            <div className="interests-chips">
+              {(user as any).social_links.map((item: any, idx: number) => {
+                const rawUrl = String(item.url || '').trim();
+                const href = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : '';
+                const label = item.platform || item.handle || rawUrl || 'Link';
+                if (!href) return null;
+                return (
+                  <a
+                    key={`${label}-${idx}`}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="interests-chip is-selected"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
+                  >
+                    <span>{label}</span>
+                    <ExternalLink size={12} />
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <section className="profile-section">
-          <h3 className="profile-section__title">Interests &amp; Topics</h3>
+          <h3 className="profile-section__title" style={{ color: 'var(--accent)', letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11.5 }}>
+            TOPICS &amp; INTERESTS
+          </h3>
           {currentInterests.length > 0 && (
             <div className="interests-chips" style={{ marginBottom: 10 }}>
               {currentInterests.map((topic) => (
@@ -313,7 +371,9 @@ export default function ProfilePage({ embedded = false, showQr = false }: { embe
         </section>
 
         <section className="profile-section">
-          <h3 className="profile-section__title">Account Details</h3>
+          <h3 className="profile-section__title" style={{ color: 'var(--accent)', letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11.5 }}>
+            PERSONAL INFO
+          </h3>
           <div className="profile-modal__details">
             <div className="profile-modal__row">
               <Mail size={15} />

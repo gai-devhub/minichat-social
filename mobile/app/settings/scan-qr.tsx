@@ -11,12 +11,22 @@ import { UserProfileData, UserProfileModal } from '@/components/chat/UserProfile
 import { Conversation, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { joinByInviteCode } from '@/services/socialService';
+
+function extractCommunityInviteCode(raw: string): string | null {
+  const trimmed = raw.trim();
+  const urlMatch = trimmed.match(/^https?:\/\/(?:www\.)?minichat\.(?:app|social)\/join\/([A-Za-z0-9_-]+)/i);
+  if (urlMatch?.[1]) return urlMatch[1];
+  const schemeMatch = trimmed.match(/^minichat:join:([A-Za-z0-9_-]+)/i);
+  if (schemeMatch?.[1]) return schemeMatch[1];
+  return null;
+}
 
 export default function ScanQrScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { conversations, createConversation } = useChat();
+  const { conversations, createConversation, refreshChatsFromDatabase } = useChat();
   const [permission, requestPermission] = useCameraPermissions();
 
   const [cameraReady, setCameraReady] = useState(false);
@@ -42,6 +52,21 @@ export default function ScanQrScreen() {
 
     try {
       const token = await AsyncStorage.getItem('@minichat_access_token');
+
+      const inviteCode = extractCommunityInviteCode(trimmed);
+      if (inviteCode) {
+        try {
+          const joined = await joinByInviteCode(inviteCode);
+          await refreshChatsFromDatabase();
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          router.replace(`/chat/${joined.id}` as any);
+        } catch (err: any) {
+          Alert.alert('Join Failed', err?.message || 'This group or channel invite link is invalid or expired.', [
+            { text: 'Scan Again', onPress: () => setScannerActive(true) },
+          ]);
+        }
+        return;
+      }
 
       if (trimmed.startsWith('minichat:user:')) {
         const res = await fetch(

@@ -20,6 +20,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
 import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { QrSvg } from '@/components/QrSvg';
 import { useActiveOccasion } from '@/components/SeasonalDecor';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/context/auth-context';
@@ -69,6 +70,7 @@ export function ChannelInfoModal({
   const [inviteCode, setInviteCode] = useState(conversation.inviteCode || '');
   const [generatingLink, setGeneratingLink] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [showInviteQr, setShowInviteQr] = useState(false);
   const [muted, setMuted] = useState(Boolean(conversation.isMuted));
   const [allowComments, setAllowComments] = useState(
     conversation.allowComments ?? true,
@@ -444,9 +446,49 @@ export function ChannelInfoModal({
                       >
                         <Ionicons name="share-social-outline" size={18} color={colors.foreground} />
                       </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          setShowInviteQr((prev) => !prev);
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel="Show invite QR code"
+                        style={({ pressed }) => [
+                          styles.inviteIconBtn,
+                          { opacity: pressed ? 0.6 : 1 },
+                        ]}
+                      >
+                        <Ionicons
+                          name="qr-code-outline"
+                          size={18}
+                          color={showInviteQr ? colors.primary : colors.foreground}
+                        />
+                      </Pressable>
                     </View>
                   )}
                 </View>
+                {showInviteQr && Boolean(inviteUrl) && (
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      marginTop: 14,
+                      paddingVertical: 16,
+                      paddingHorizontal: 14,
+                      borderRadius: 16,
+                      backgroundColor: colors.card,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: colors.border,
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ padding: 10, borderRadius: 14, backgroundColor: '#FFFFFF' }}>
+                      <QrSvg value={inviteUrl} size={168} color="#0F172A" backgroundColor="#FFFFFF" />
+                    </View>
+                    <Text style={{ fontSize: 12, color: colors.mutedForeground, textAlign: 'center' }}>
+                      Scan with MiniChat to subscribe to {conversation.name}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
 

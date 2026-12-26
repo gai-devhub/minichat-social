@@ -11,6 +11,7 @@ import { MediaViewerModal, type MediaViewerItem } from '../components/chat/Media
 import { ChatMediaTile, MediaGroupBubble, isGroupableMediaMessage } from '../components/chat/ChatMediaTile';
 import { UserProfileModal } from '../components/chat/UserProfileModal';
 import { GroupProfileModal } from '../components/chat/GroupProfileModal';
+import { ChannelInfoModal } from '../components/chat/ChannelInfoModal';
 import { StartConversationDrawer } from '../components/chat/StartConversationDrawer';
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
 import { ChatDateJump, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
@@ -1996,10 +1997,18 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
         />
 
         <GroupProfileModal
-          open={Boolean(infoConversation && infoConversation.is_team)}
+          open={Boolean(infoConversation && infoConversation.is_team && infoConversation.conversation_type !== 'channel')}
           conversation={infoConversation}
           onClose={() => setInfoConversation(null)}
           onRefresh={refreshConversations}
+        />
+
+        <ChannelInfoModal
+          open={Boolean(infoConversation && infoConversation.conversation_type === 'channel')}
+          conversation={infoConversation}
+          onClose={() => setInfoConversation(null)}
+          onRefresh={refreshConversations}
+          onLeft={() => setActiveConversation(undefined)}
         />
       </div>
 
@@ -2153,6 +2162,15 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
         peopleQuery={peopleQuery}
         onPeopleQueryChange={setPeopleQuery}
         creating={creating}
+        onCallPerson={(person) => {
+          setNewChatOpen(false);
+          startCall({
+            type: 'voice',
+            callerName: person.full_name,
+            callerHandle: person.username ? `@${person.username}` : undefined,
+            callerAvatarUrl: person.avatar_url || undefined,
+          });
+        }}
         onSelectPerson={(person) => void startConversation(person)}
       />
 
