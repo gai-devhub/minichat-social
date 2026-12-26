@@ -23,7 +23,9 @@ export type AppIconId =
   | 'crimson_carbon'
   | 'frosted_glass'
   | 'amber_bronze'
-  | 'mint_matcha';
+  | 'mint_matcha'
+  | 'daylight_white'
+  | 'cloud_sky';
 
 export type ConcreteAppIconId = Exclude<AppIconId, 'auto'>;
 
@@ -59,6 +61,8 @@ export const APP_ICON_CATALOG: AppIconOption[] = [
   { id: 'frosted_glass', name: 'Frosted Ice', category: 'style', src: './images/icons/frosted_glass.png' },
   { id: 'amber_bronze', name: 'Amber Honey', category: 'style', src: './images/icons/amber_bronze.png' },
   { id: 'mint_matcha', name: 'Matcha', category: 'style', src: './images/icons/mint_matcha.png' },
+  { id: 'daylight_white', name: 'Daylight', category: 'style', src: './images/icons/daylight_white.png' },
+  { id: 'cloud_sky', name: 'Cloud Sky', category: 'style', src: './images/icons/cloud_sky.png' },
 ];
 
 export function resolveAppIconId(
