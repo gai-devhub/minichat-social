@@ -595,7 +595,7 @@ export default function ChannelsScreen() {
                             color={CHANNEL_TONES.find((t) => t.id === channelTone)?.color || colors.primary}
                           />
                         )}
-                        <View style={[styles.channelAvatarBadge, { backgroundColor: colors.primary }]}>
+                        <View style={[styles.channelAvatarBadge, { backgroundColor: colors.primary, borderColor: colors.background }]}>
                           {uploadingAvatar ? (
                             <ActivityIndicator size="small" color="#FFFFFF" />
                           ) : (
@@ -1042,9 +1042,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -4,
     bottom: -4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
