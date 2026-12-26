@@ -6,6 +6,22 @@ This guide covers local development commands, database seeding, Electron desktop
 
 ## 10.1 Local Development Setup
 
+### Local Multi-Service Development Topology
+
+```mermaid
+flowchart LR
+    Dev["Developer Machine (macOS / Linux / Windows)"] --> PG[("PostgreSQL :5432")]
+    Dev --> API["FastAPI + Uvicorn :8000 (--reload)"]
+    Dev --> Vite["Web Vite Dev Server :1234"]
+    Dev --> Metro["Expo Metro Bundler :8081"]
+
+    API --> PG
+    Vite -->|REST + WSS| API
+    Electron["Electron Dev Window"] --> Vite
+    Sim["iOS Simulator / Android Emulator"] --> Metro
+    Sim -->|REST + WSS| API
+```
+
 ### 1. PostgreSQL & Backend (`backend/`)
 ```bash
 createdb minichat
@@ -67,6 +83,21 @@ git push origin v1.0.1
 ```
 
 ### Workflow Pipeline
+
+```mermaid
+flowchart LR
+    Tag["git push origin v1.x.x"] --> GHA["GitHub Actions Trigger (desktop-release.yml)"]
+    GHA --> MacJob["macos-latest (Node 22)<br/>npm ci -> npm run build -> electron-builder --mac dmg --arm64"]
+    GHA --> WinJob["windows-latest (Node 22)<br/>npm ci -> npm run build -> electron-builder --win nsis --x64"]
+
+    MacJob --> ArtMac["Artifact: MiniChat-macOS-arm64.dmg"]
+    WinJob --> ArtWin["Artifact: MiniChat-Windows-x64.exe"]
+
+    ArtMac --> Pub["ubuntu-latest: publish job (softprops/action-gh-release@v2)"]
+    ArtWin --> Pub
+    Pub --> Rel["GitHub Release: MiniChat Beta (Latest + Release Notes)"]
+```
+
 1. **`macos` job (`macos-latest`, Node 22)**:
    - Runs `npm ci` and `npm run build` in `web/`.
    - Runs `npx electron-builder --mac dmg --arm64`.
@@ -85,3 +116,46 @@ git push origin v1.0.1
 - **Build Artifacts**: `web/release/` and `web/dist/` are ignored in `.gitignore` so local Electron builds are not committed to Git.
 - **Legacy Message Encryption**: If upgrading an existing database with unencrypted messages, run `python3 backend/migrate_encrypt_messages.py` after setting `AES_ENCRYPTION_KEY`.
 - **SMTP & S3 Optionality**: Without SMTP credentials, email codes are not sent externally; without S3 credentials, uploads are stored in `backend/uploads/` and served from `/uploads`.
+
+### Recommended Cloud Production Deployment Topology
+
+```mermaid
+flowchart TD
+    Users["Global Mobile, Web & Desktop Users"] --> CF["Cloudflare / CloudFront Edge (WAF + DDoS + CDN)"]
+    CF -->|Static & Media| S3["Amazon S3 / Cloudflare R2"]
+    CF -->|API & WSS| ALB["Application Load Balancer (TLS 1.3 + Sticky WSS)"]
+
+    subgraph VPC["Private Cloud VPC"]
+        ALB --> ASG["Auto-Scaling FastAPI Cluster (Gunicorn + Uvicorn Workers)"]
+        ASG --> Redis["Managed Redis Cluster (Pub/Sub + Cache + Rate Limit)"]
+        ASG --> PGB["PgBouncer Pooler (Transaction Mode)"]
+        PGB --> RDSPrimary[("Managed PostgreSQL Primary (Multi-AZ)")]
+        PGB --> RDSReplica[("PostgreSQL Read Replicas")]
+        RDSPrimary -.->|Replication| RDSReplica
+    end
+
+    Users -.->|WebRTC Media| TURN["Multi-Region STUN / TURN / SFU Cluster"]
+```
+
+### Zero-Downtime Release & Database Migration Sequence
+
+```mermaid
+sequenceDiagram
+    participant Dev as Release Engineer
+    participant CI as CI/CD Pipeline
+    participant DB as PostgreSQL (Expand-Only Migration)
+    participant Canary as Canary Backend Nodes (10%)
+    participant Fleet as Production Fleet (100%)
+
+    Dev->>CI: Merge to main / Push release tag
+    CI->>CI: Run typecheck, unit tests & Docker image build
+    CI->>DB: Apply backward-compatible expand migrations (ADD COLUMN / CONCURRENT INDEX)
+    CI->>Canary: Deploy new container revision to 10% traffic
+    Canary->>CI: Verify /health, p95 latency & 0% 5xx error rate
+    alt Healthy
+        CI->>Fleet: Rolling deploy to 100% of nodes
+        Fleet-->>Dev: Release Complete
+    else Anomaly Detected
+        CI->>Canary: Automatic rollback to previous image
+    end
+```

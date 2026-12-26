@@ -94,6 +94,25 @@ flowchart LR
 ## 3.3 Architectural Patterns
 
 ### 1. Unified REST + WebSocket Backend
+
+```mermaid
+flowchart TD
+    Req["Incoming HTTP / WS Request"] --> GZip["GZipMiddleware & CORS"]
+    GZip --> Route{"Transport Type?"}
+    Route -->|REST /api/*| Auth["JWT Bearer Dependency (auth.py)"]
+    Route -->|WebSocket /ws/*| WSAuth["Identity Resolver & Session Registry"]
+
+    Auth --> Schema["Pydantic v2 Request Validation"]
+    Schema --> Router["Domain Router (chats, contacts, status, etc.)"]
+    Router --> Crypto["AES-256-GCM Encryption Layer"]
+    Router --> DB["SQLAlchemy Session (Primary / Read Replica)"]
+    Router --> Storage["Hybrid Media Storage (S3 / Local)"]
+    Router --> Fanout["schedule_targeted_broadcast (ws_manager.py)"]
+
+    WSAuth --> Hub["connected_clients + Redis Pub/Sub Bridge"]
+    Fanout --> Hub
+```
+
 - **REST (`/api/*`)** handles CRUD, authentication, file uploads, historical message fetches, and settings.
 - **WebSocket (`/ws/chat/{user_id}`, `/ws/signaling/{user_id}`, `/ws/{user_id}`)** handles low-latency push events: incoming messages, typing indicators, online presence snapshots, status story updates, and WebRTC call signaling.
 - **Single Active Socket per Account**: On WebSocket connect, `main.py` supersedes older sockets for the same user identity with close code `4001` (`Replaced by a newer session`) to prevent duplicate delivery.
@@ -104,11 +123,43 @@ flowchart LR
 - Legacy unencrypted rows remain readable for backwards compatibility and can be migrated with `migrate_encrypt_messages.py`.
 
 ### 3. Hybrid Media Storage
+
+```mermaid
+flowchart TD
+    Upload["Client POST /api/upload (Multipart File)"] --> Validate["Validate File Type, Size & Generate UUID Key"]
+    Validate --> CheckS3{"AWS_S3_BUCKET & Creds Configured?"}
+    CheckS3 -->|Yes| PutS3["boto3 put_object to S3 / R2 / MinIO"]
+    PutS3 --> S3OK{"Upload Succeeded?"}
+    S3OK -->|Yes| ReturnCDN["Return Public S3 / Custom Endpoint URL"]
+    S3OK -->|No| FallbackLocal["Log Warning & Write to backend/uploads/"]
+    CheckS3 -->|No| FallbackLocal
+    FallbackLocal --> ReturnLocal["Return SERVER_BASE_URL/uploads/{key}"]
+```
+
 - `backend/app/storage.py` checks for `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_S3_BUCKET`.
 - When configured, media is uploaded to S3 (or a custom `AWS_S3_ENDPOINT` like Cloudflare R2 or MinIO).
 - When unconfigured (or on S3 upload error), it falls back to `backend/uploads/` served via FastAPI `StaticFiles` at `/uploads`.
 
 ### 4. Background Lifecycle Workers
+
+```mermaid
+flowchart LR
+    Lifespan["FastAPI Lifespan Startup"] --> L1["cleanup_inactive_accounts_loop (Every 6h)"]
+    Lifespan --> L2["cleanup_expired_messages_loop (Every 60s)"]
+    Lifespan --> L3["cleanup_expired_statuses_loop (Every 30s)"]
+    Lifespan --> L4["cleanup_expired_announcements_loop (Every 60s)"]
+    Lifespan --> L5["weekly_coffee_matching_loop (Wed 09:00 Accra)"]
+
+    L1 --> PG[("PostgreSQL")]
+    L2 --> PG
+    L3 --> PG
+    L3 --> S3["Storage delete_file()"]
+    L4 --> PG
+    L4 --> S3
+    L5 --> PG
+    L5 --> SMTP["SMTP Mailer"]
+```
+
 Started in FastAPI's `lifespan` context manager (`backend/app/main.py`):
 1. `cleanup_inactive_accounts_loop` — every 6 hours, deletes accounts exceeding their `delete_account_away_for` policy.
 2. `cleanup_expired_messages_loop` — every 60 seconds, removes disappearing messages past `expires_at`.

@@ -11,6 +11,22 @@ Mini Chat uses **PostgreSQL 14+** accessed through **SQLAlchemy 2.0** (`backend/
 - **Startup Schema Guards**: `lifespan` in `backend/app/main.py` runs `Base.metadata.create_all(bind=engine)` and executes idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` / `CREATE TABLE IF NOT EXISTS` statements for incremental columns (`two_step_pin_hash`, `qr_code`, `disappearing_seconds`, `expires_at`, `audio_waveform`, etc.).
 - **Legacy Encryption Migration**: `backend/migrate_encrypt_messages.py` encrypts existing plaintext `Message.text`, `reply_snapshot`, and `Notification` fields using AES-256-GCM.
 
+### Schema Initialization & Startup Migration Pipeline
+
+```mermaid
+flowchart TD
+    Start["Backend Boot (lifespan)"] --> CreateAll["Base.metadata.create_all(engine)"]
+    CreateAll --> Alter["Idempotent ALTER TABLE ADD COLUMN IF NOT EXISTS"]
+    Alter --> Backfill["Backfill users.phone_digits & users.phone_last9"]
+    Backfill --> BTree["Create Composite & Phone B-Tree Indexes"]
+    BTree --> Trgm{"pg_trgm Extension Available?"}
+    Trgm -->|Yes| GinIdx["Create GIN Trigram Indexes on username & full_name"]
+    Trgm -->|No| SkipTrgm["Log Info & Continue"]
+    GinIdx --> Seed["Ensure Official @minichat Updates Channel Exists"]
+    SkipTrgm --> Seed
+    Seed --> Ready["Database Ready for Traffic"]
+```
+
 ---
 
 ## 4.2 Entity-Relationship Overview
@@ -43,6 +59,79 @@ erDiagram
     CoffeeMatchRun ||--o{ CoffeeMatchGroup : creates
     CoffeeMatchGroup ||--o{ CoffeeMatchParticipant : assigns
     CoffeeMatchGroup ||--o{ CoffeeMatchFeedback : collects
+```
+
+### Messaging, Contacts & Moderation Detail ER Diagram
+
+```mermaid
+erDiagram
+    UserAccount {
+        uuid id PK
+        string username UK
+        string phone_digits
+        string phone_last9
+        bool is_online
+    }
+    Contact {
+        uuid id PK
+        uuid user_id FK
+        uuid contact_user_id FK
+        string nickname
+    }
+    BlockedUser {
+        uuid id PK
+        uuid blocker_id FK
+        uuid blocked_id FK
+    }
+    Conversation {
+        uuid id PK
+        string conversation_type
+        string handle UK
+        bool is_public
+        string invite_code
+        int disappearing_seconds
+    }
+    ConversationMember {
+        uuid id PK
+        uuid conversation_id FK
+        uuid user_id FK
+        string role
+        bool is_muted
+        datetime last_read_at
+    }
+    Message {
+        uuid id PK
+        uuid conversation_id FK
+        uuid sender_id FK
+        text text_encrypted
+        jsonb reply_snapshot
+        string media_url
+        datetime expires_at
+    }
+
+    UserAccount ||--o{ Contact : owns
+    UserAccount ||--o{ BlockedUser : blocks
+    UserAccount ||--o{ ConversationMember : joins
+    Conversation ||--o{ ConversationMember : has
+    Conversation ||--o{ Message : stores
+    UserAccount ||--o{ Message : sends
+```
+
+### Read / Write Database Routing & Connection Pooling
+
+```mermaid
+flowchart LR
+    API["FastAPI Request Handlers"] --> Op{"Operation Type?"}
+    Op -->|"Writes & Strong Reads (get_db)"| WritePool["Primary Pool (pool_size=40, max_overflow=60)"]
+    Op -->|"Feeds & Discovery (get_read_db)"| ReadCheck{"DATABASE_READ_URL Set?"}
+    ReadCheck -->|Yes| ReadPool["Read Replica Pool"]
+    ReadCheck -->|No| WritePool
+
+    WritePool --> PGB["PgBouncer (Production Transaction Pool)"]
+    ReadPool --> PGB
+    PGB --> Primary[("PostgreSQL Primary")]
+    PGB --> Replicas[("PostgreSQL Read Replicas")]
+    Primary -.->|Async Streaming Replication| Replicas
 ```
 
 ---
