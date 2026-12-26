@@ -5,9 +5,10 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
-import { UserAvatar } from '@/components/UserAvatar';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { UserAvatar } from '@/components/common/UserAvatar';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -303,69 +304,47 @@ export function StoryCommentsModal({
               </View>
             ) : (
               <>
-                <View
-                  style={[
-                    styles.commentInputWrapper,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                      height: compact ? 42 : 50,
-                      borderRadius: compact ? 21 : 25,
-                      paddingLeft: compact ? 14 : 18,
-                      paddingRight: compact ? 8 : 10,
-                    },
-                  ]}
-                >
-                  <TextInput
-                    ref={commentInputRef}
-                    value={newCommentInput}
-                    onChangeText={setNewCommentInput}
-                    onFocus={() => {
-                      setCommentEmojiVisible(false);
-                    }}
-                    placeholder={replyingToComment ? `Reply to @${replyingToComment.author}...` : 'Add a comment...'}
-                    placeholderTextColor={colors.mutedForeground}
-                    style={[
-                      styles.commentTextInput,
-                      {
-                        color: colors.foreground,
-                        fontSize: compact ? 13 : 14.5,
-                        lineHeight: compact ? 18 : 20,
-                      },
-                      Platform.OS === 'web' && ({ outlineStyle: 'none', outlineWidth: 0 } as any),
-                    ]}
-                    returnKeyType="send"
-                    onSubmitEditing={handlePost}
-                  />
-
-                  <Pressable
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      if (commentEmojiVisible) {
-                        setCommentEmojiVisible(false);
-                        commentInputRef.current?.focus();
-                      } else {
-                        Keyboard.dismiss();
-                        setCommentEmojiVisible(true);
-                      }
-                    }}
-                    style={({ pressed }) => [
-                      styles.emojiInsideBtn,
-                      { height: compact ? 32 : 36, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                    hitSlop={6}
-                  >
-                    {commentEmojiVisible ? (
-                      <KeyboardGlyphIcon size={compact ? 18 : 20} color={colors.primary} />
-                    ) : (
-                      <Ionicons
-                        name="happy-outline"
-                        size={compact ? 18 : 20}
-                        color={colors.mutedForeground}
-                      />
-                    )}
-                  </Pressable>
-                </View>
+                <ExpandingMessageInput
+                  ref={commentInputRef}
+                  value={newCommentInput}
+                  onChangeText={setNewCommentInput}
+                  onSubmit={handlePost}
+                  compact={compact}
+                  minHeight={compact ? 42 : 46}
+                  onFocus={() => {
+                    setCommentEmojiVisible(false);
+                  }}
+                  placeholder={replyingToComment ? `Reply to @${replyingToComment.author}...` : 'Add a comment...'}
+                  rightAccessory={
+                    <Pressable
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (commentEmojiVisible) {
+                          setCommentEmojiVisible(false);
+                          commentInputRef.current?.focus();
+                        } else {
+                          Keyboard.dismiss();
+                          setCommentEmojiVisible(true);
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.emojiInsideBtn,
+                        { height: compact ? 32 : 36, opacity: pressed ? 0.6 : 1 },
+                      ]}
+                      hitSlop={6}
+                    >
+                      {commentEmojiVisible ? (
+                        <KeyboardGlyphIcon size={compact ? 18 : 20} color={colors.primary} />
+                      ) : (
+                        <Ionicons
+                          name="happy-outline"
+                          size={compact ? 18 : 20}
+                          color={colors.mutedForeground}
+                        />
+                      )}
+                    </Pressable>
+                  }
+                />
 
                 <Pressable
                   onPress={handlePost}

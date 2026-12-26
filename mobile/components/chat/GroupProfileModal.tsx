@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import { Text } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -22,9 +23,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Conversation, useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { QrSvg } from '@/components/QrSvg';
-import { UserAvatar, Avatar } from '@/components/UserAvatar';
+import { UserAvatar, Avatar } from '@/components/common/UserAvatar';
 import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { generateCommunityInviteLink } from '@/services/socialService';
 
@@ -506,11 +507,10 @@ export function GroupProfileModal({
                       {conversation?.teamPolicies?.membersCanMessage !== false ? 'All members can chat' : 'Only admins can post'}
                     </Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={conversation?.teamPolicies?.membersCanMessage !== false}
                     disabled={!isAdmin}
                     onValueChange={(v) => void handleTogglePolicy('membersCanMessage', v)}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
               )}
@@ -523,11 +523,10 @@ export function GroupProfileModal({
                     {conversation?.teamPolicies?.mediaSharing !== false ? 'Photos, videos & files enabled' : 'Text only'}
                   </Text>
                 </View>
-                <Switch
+                <AppSwitch
                   value={conversation?.teamPolicies?.mediaSharing !== false}
                   disabled={!isAdmin}
                   onValueChange={(v) => void handleTogglePolicy('mediaSharing', v)}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               </View>
               {!isChannel && (
@@ -540,11 +539,10 @@ export function GroupProfileModal({
                       {conversation?.teamPolicies?.requireAdminApproval ? 'Admins approve join requests' : 'Open via invite link'}
                     </Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={Boolean(conversation?.teamPolicies?.requireAdminApproval)}
                     disabled={!isAdmin}
                     onValueChange={(v) => void handleTogglePolicy('requireAdminApproval', v)}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
               )}

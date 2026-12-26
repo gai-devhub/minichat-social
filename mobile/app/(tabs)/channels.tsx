@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,12 +21,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 import { useTranslation } from '@/i18n/translations';
 import {
@@ -767,11 +768,9 @@ export default function ChannelsScreen() {
                         Anyone can find and subscribe via search
                       </Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       value={isPublic}
                       onValueChange={setIsPublic}
-                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
-                      thumbColor={isPublic ? colors.primary : '#f4f3f4'}
                     />
                   </View>
 
@@ -782,11 +781,9 @@ export default function ChannelsScreen() {
                         Subscribers can reply and react to broadcasts
                       </Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       value={allowComments}
                       onValueChange={setAllowComments}
-                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
-                      thumbColor={allowComments ? colors.primary : '#f4f3f4'}
                     />
                   </View>
 
@@ -797,11 +794,9 @@ export default function ChannelsScreen() {
                         Enable sharing photos, videos, audio &amp; documents
                       </Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       value={allowMedia}
                       onValueChange={setAllowMedia}
-                      trackColor={{ false: colors.border, true: colors.primary + '80' }}
-                      thumbColor={allowMedia ? colors.primary : '#f4f3f4'}
                     />
                   </View>
                 </View>

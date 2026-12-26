@@ -14,8 +14,8 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import { resolveActiveOccasion, type OccasionId } from '@/utils/occasions';
-import { MiniChatAppIcon } from '@/components/AppIcons';
-import { useBottomOverlayClip } from '@/components/ChatDoodleBackground';
+import { MiniChatAppIcon } from '@/components/common/AppIcons';
+import { useBottomOverlayClip } from '@/components/common/ChatDoodleBackground';
 
 export function useActiveOccasion() {
   const { systemPrefs } = useThemePreference();

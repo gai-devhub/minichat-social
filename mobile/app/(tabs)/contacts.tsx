@@ -23,8 +23,8 @@ import { useCall } from '@/context/call-context';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { useTranslation } from '@/i18n/translations';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
-import { UserAvatar } from '@/components/UserAvatar';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { buildPublicProfileUrl } from '@/utils/shareProfile';
 import {
   addContact,

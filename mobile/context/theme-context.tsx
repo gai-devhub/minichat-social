@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { getFontBoldFamilyById, getFontFamilyById } from '@/hooks/useFonts';
 import { resolveActiveOccasion, type SeasonalOverride } from '@/utils/occasions';
-import { resolveAppIconId, type AppIconId, type ConcreteAppIconId } from '@/components/AppIcons';
+import { resolveAppIconId, type AppIconId, type ConcreteAppIconId } from '@/components/common/AppIcons';
 import { translateUiText } from '@/i18n/uiPhrasebook';
 import { requireOptionalNativeModule } from 'expo';
 
@@ -176,25 +176,33 @@ function resolveCompactTextStyle(compactUi: boolean, style: unknown, isInput = f
     minHeight?: number;
     paddingVertical?: number;
     paddingHorizontal?: number;
+    marginTop?: number;
+    marginBottom?: number;
   } = {};
-  if (typeof flat.fontSize === 'number' && flat.fontSize >= 13) {
-    next.fontSize = Math.max(11, Math.round(flat.fontSize - 1));
+  if (typeof flat.fontSize === 'number' && flat.fontSize >= 12) {
+    next.fontSize = Math.max(10.5, Math.round((flat.fontSize - 1.5) * 2) / 2);
   }
-  if (typeof flat.lineHeight === 'number' && flat.lineHeight >= 16) {
-    next.lineHeight = Math.max(14, Math.round(flat.lineHeight - 1.5));
+  if (typeof flat.lineHeight === 'number' && flat.lineHeight >= 15) {
+    next.lineHeight = Math.max(13, Math.round(flat.lineHeight - 2.5));
+  }
+  if (typeof flat.marginTop === 'number' && flat.marginTop >= 4) {
+    next.marginTop = Math.max(1, Math.round(flat.marginTop * 0.6));
+  }
+  if (typeof flat.marginBottom === 'number' && flat.marginBottom >= 4) {
+    next.marginBottom = Math.max(1, Math.round(flat.marginBottom * 0.6));
   }
   if (isInput) {
-    if (typeof flat.height === 'number' && flat.height >= 38) {
-      next.height = Math.max(32, flat.height - 6);
+    if (typeof flat.height === 'number' && flat.height >= 36) {
+      next.height = Math.max(30, flat.height - 8);
     }
-    if (typeof flat.minHeight === 'number' && flat.minHeight >= 38) {
-      next.minHeight = Math.max(32, flat.minHeight - 6);
+    if (typeof flat.minHeight === 'number' && flat.minHeight >= 36) {
+      next.minHeight = Math.max(30, flat.minHeight - 8);
     }
-    if (typeof flat.paddingVertical === 'number' && flat.paddingVertical >= 8) {
-      next.paddingVertical = Math.max(4, flat.paddingVertical - 3);
+    if (typeof flat.paddingVertical === 'number' && flat.paddingVertical >= 6) {
+      next.paddingVertical = Math.max(3, flat.paddingVertical - 4);
     }
-    if (typeof flat.paddingHorizontal === 'number' && flat.paddingHorizontal >= 12) {
-      next.paddingHorizontal = Math.max(9, flat.paddingHorizontal - 3);
+    if (typeof flat.paddingHorizontal === 'number' && flat.paddingHorizontal >= 10) {
+      next.paddingHorizontal = Math.max(8, flat.paddingHorizontal - 4);
     }
   }
   return Object.keys(next).length > 0 ? next : undefined;

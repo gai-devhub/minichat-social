@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,8 +11,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { ChatContextValue, TeamPolicies, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { UserAvatar } from '@/components/UserAvatar';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { createGroup } from '@/services/socialService';
 import { uploadMediaFile } from '@/services/uploadService';
 
@@ -113,14 +114,12 @@ function PolicyRow({ icon, title, description, value, onChange }: PolicyRowProps
           {description}
         </Text>
       </View>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={(v) => {
           Haptics.selectionAsync();
           onChange(v);
         }}
-        trackColor={{ false: colors.muted, true: colors.primary }}
-        thumbColor="#fff"
       />
     </View>
   );

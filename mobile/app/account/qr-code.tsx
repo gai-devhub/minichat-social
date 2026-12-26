@@ -15,9 +15,9 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackButton } from '@/components/BackButton';
+import { BackButton } from '@/components/common/BackButton';
 import { QrSvg } from '@/components/QrSvg';
-import { UserAvatar } from '@/components/UserAvatar';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -78,7 +78,7 @@ export default function ProfileQrCodePage() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: topInset }]}>
       {/* Top Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 12 }]}>
         <BackButton />
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>My QR Code</Text>
         <Pressable

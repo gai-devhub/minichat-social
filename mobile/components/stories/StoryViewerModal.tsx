@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 import { Audio } from '@/components/common/AppAudio';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -17,9 +18,9 @@ import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl, ReplyTarget, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { UserAvatar } from '@/components/UserAvatar';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { StoryCommentsModal, StoryComment } from './StoryCommentsModal';
 import { StoryLikesModal, StoryLiker } from './StoryLikesModal';
 import { StoryViewersModal, StoryViewer } from './StoryViewersModal';
@@ -1684,60 +1685,21 @@ export function StoryViewerModal({
               </View>
 
               {/* Reply Text Input Pill - sends real-time direct chat message to story author */}
-              <View
-                style={[
-                  styles.quickReplyPill,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    
-                    height: compact ? 36 : 44,
-                    borderRadius: compact ? 18 : 22,
-                    paddingLeft: compact ? 12 : 16,
-                    paddingRight: compact ? 6 : 8,
-                  },
-                ]}
-              >
-                  <TextInput
-                    ref={replyInputRef}
-                    value={replyText}
-                    onChangeText={setReplyText}
-                    onFocus={() => {
-                      setIsReplying(true);
-                      setReplyEmojiVisible(false);
-                    }}
-                    onBlur={() => setIsReplying(false)}
-                    placeholder=""
-                    style={[
-                      styles.replyTextInput,
-                      { color: colors.foreground, fontSize: compact ? 12.5 : 13.5 },
-                      Platform.OS === 'web' && ({ outlineStyle: 'none', outlineWidth: 0 } as any),
-                    ]}
-                    returnKeyType="send"
-                    onSubmitEditing={handleSendReply}
-                  />
-                  {!replyText && (
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.replyPlaceholder,
-                        { left: compact ? 12 : 16, right: compact ? 38 : 48 },
-                      ]}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: colors.scheme === 'light' ? '#5F6765' : colors.mutedForeground,
-                          fontFamily: 'Inter_400Regular',
-                          fontSize: compact ? 12.5 : 13.5,
-                        }}
-                      >
-                        Reply...
-                      </Text>
-                    </View>
-                  )}
-
-                  {userSettings.allowQuickReactions !== false && (
+              <ExpandingMessageInput
+                ref={replyInputRef}
+                compact={compact}
+                minHeight={compact ? 38 : 44}
+                value={replyText}
+                onChangeText={setReplyText}
+                onSubmit={handleSendReply}
+                onFocus={() => {
+                  setIsReplying(true);
+                  setReplyEmojiVisible(false);
+                }}
+                onBlur={() => setIsReplying(false)}
+                placeholder="Reply..."
+                rightAccessory={
+                  userSettings.allowQuickReactions !== false ? (
                     <Pressable
                       onPress={() => {
                         Haptics.selectionAsync();
@@ -1765,8 +1727,9 @@ export function StoryViewerModal({
                         />
                       )}
                     </Pressable>
-                  )}
-                </View>
+                  ) : undefined
+                }
+              />
 
               {/* Send Reply or Forward Button */}
               {Boolean(replyText.trim()) ? (

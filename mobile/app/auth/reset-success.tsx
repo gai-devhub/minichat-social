@@ -7,8 +7,8 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 

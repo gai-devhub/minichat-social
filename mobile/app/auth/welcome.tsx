@@ -13,10 +13,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 import { APP_LANGUAGES, getLanguageById, useTranslation } from '@/i18n/translations';
 

@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Text, TextInput } from '@/context/theme-context';
-import { UserAvatar } from '@/components/UserAvatar';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import type { StatusStory } from './StoryViewerModal';

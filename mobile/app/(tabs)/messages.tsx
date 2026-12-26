@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions, FlatList, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,16 +12,22 @@ import { UserProfileModal, UserProfileData } from '@/components/chat/UserProfile
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { CreateGroupModal } from '@/components/chat/CreateGroupModal';
 import { MinimizedCallPill } from '@/components/call';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { TypingIndicator } from '@/components/chat/chat-helpers';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
-import { computeChatStreak, parseEphemeralText } from '@/utils/chatEnhancements';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
+import {
+  computeChatStreak,
+  getChatDraftSync,
+  hydrateChatDrafts,
+  parseEphemeralText,
+  subscribeChatDrafts,
+} from '@/utils/chatEnhancements';
 import { useThemePreference } from '@/context/theme-context';
 import { useTranslation } from '@/i18n/translations';
 
-import { UserAvatar, Avatar } from '@/components/UserAvatar';
+import { UserAvatar, Avatar } from '@/components/common/UserAvatar';
 export { Avatar, UserAvatar };
 
 function formatLastMessagePreview(msg?: any, isBlocked?: boolean): string {
@@ -109,6 +115,12 @@ export default function MessagesScreen() {
   } = useChat();
 
   const [search, setSearch] = useState('');
+  const [, setDraftVersion] = useState(0);
+
+  useEffect(() => {
+    void hydrateChatDrafts();
+    return subscribeChatDrafts(() => setDraftVersion((v) => v + 1));
+  }, []);
   const [filter, setFilter] = useState<'all' | 'unread' | 'groups'>('all');
   const [selectedUser, setSelectedUser] = useState<Conversation | null>(null);
   const [selectedCustomProfile, setSelectedCustomProfile] = useState<Partial<UserProfileData> | null>(null);
@@ -257,34 +269,45 @@ export default function MessagesScreen() {
               <View style={{ flex: 1 }}>
                 <TypingIndicator color={colors.primary} label="Typing" fontSize={13} />
               </View>
-            ) : (
-              <Text
-                style={[
-                  styles.chatPreview,
-                  {
-                    color: item.isBlocked
-                      ? '#EF4444'
-                      : unreadCount > 0
-                        ? colors.foreground
-                        : colors.mutedForeground,
-                    fontFamily: unreadCount > 0 ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {lastMsg?.mediaType === 'video_call' ? (
-                  <>
-                    <Ionicons
-                      name="videocam"
-                      size={16}
-                      color={item.isBlocked ? '#EF4444' : colors.mutedForeground}
-                    />
-                    {' '}
-                  </>
-                ) : null}
-                {lastMessageText}
-              </Text>
-            )}
+            ) : (() => {
+              const savedDraft = !item.isBlocked ? getChatDraftSync(item.id).replace(/\s+/g, ' ').trim() : '';
+              if (savedDraft) {
+                return (
+                  <Text style={[styles.chatPreview, { color: colors.mutedForeground }]} numberOfLines={1}>
+                    <Text style={{ color: '#EF4444', fontFamily: 'Inter_600SemiBold' }}>Draft: </Text>
+                    {savedDraft}
+                  </Text>
+                );
+              }
+              return (
+                <Text
+                  style={[
+                    styles.chatPreview,
+                    {
+                      color: item.isBlocked
+                        ? '#EF4444'
+                        : unreadCount > 0
+                          ? colors.foreground
+                          : colors.mutedForeground,
+                      fontFamily: unreadCount > 0 ? 'Inter_600SemiBold' : 'Inter_400Regular',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {lastMsg?.mediaType === 'video_call' ? (
+                    <>
+                      <Ionicons
+                        name="videocam"
+                        size={16}
+                        color={item.isBlocked ? '#EF4444' : colors.mutedForeground}
+                      />
+                      {' '}
+                    </>
+                  ) : null}
+                  {lastMessageText}
+                </Text>
+              );
+            })()}
 
             {unreadCount > 0 && !item.isBlocked && (
               <View

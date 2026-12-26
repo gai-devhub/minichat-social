@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import {
   Text,
   TextInput,
@@ -39,8 +40,8 @@ import {
   DOODLE_PRESET_SUNSET,
   WALLPAPER_TINTS,
   isDoodlePreset,
-} from '@/components/ChatDoodleBackground';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+} from '@/components/common/ChatDoodleBackground';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { CHAT_TICK_OPTIONS, MessageTick } from '@/components/chat/MessageTick';
 import { useColors } from '@/hooks/useColors';
 import { getFontFamilyById, useFonts } from '@/hooks/useFonts';
@@ -548,13 +549,12 @@ export default function ChatStyleScreen() {
                     </Text>
                   </View>
                 </View>
-                <Switch
+                <AppSwitch
                   value={draftDim}
                   onValueChange={(v) => {
                     Haptics.selectionAsync();
                     setDraftDim(v);
                   }}
-                  trackColor={{ false: colors.border, true: draftAccent }}
                 />
               </View>
 

@@ -8,10 +8,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
-import { UserAvatar } from '@/components/UserAvatar';
+import { BackButton } from '@/components/common/BackButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 

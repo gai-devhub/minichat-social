@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useEffect, useState, useCallback } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { ActivityIndicator, Alert, Clipboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View, Share } from 'react-native';
@@ -12,8 +13,8 @@ import { Stack, useRouter } from 'expo-router';
 
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { applyMediaRetentionPeriod } from '@/services/downloadServices';
@@ -499,7 +500,7 @@ export default function DataSettingsScreen() {
         </View>
 
         {/* Network & Low Data Mode Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <View style={styles.listContainer}>
             <View style={styles.listRowToggle}>
               <View style={styles.rowLeft}>
@@ -513,10 +514,9 @@ export default function DataSettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <Switch
+              <AppSwitch
                 value={dataSettings.low_data_mode}
                 onValueChange={(val) => updateSetting({ low_data_mode: val })}
-                trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
 
@@ -551,17 +551,16 @@ export default function DataSettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <Switch
+              <AppSwitch
                 value={dataSettings.save_to_photos}
                 onValueChange={(val) => updateSetting({ save_to_photos: val })}
-                trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
           </View>
         </View>
 
         {/* Media Auto-Download Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>AUTOMATIC MEDIA DOWNLOAD</Text>
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('photos')}>
@@ -636,7 +635,7 @@ export default function DataSettingsScreen() {
         </View>
 
         {/* Autoplay & Streaming Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>STREAMING & AUTOPLAY</Text>
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('autoplayVideos')}>
@@ -663,17 +662,16 @@ export default function DataSettingsScreen() {
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Autoplay GIFs & Animations</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={dataSettings.auto_play_gifs}
                 onValueChange={(val) => updateSetting({ auto_play_gifs: val })}
-                trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
           </View>
         </View>
 
         {/* Data Export & Backup Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>DATA EXPORT & BACKUP</Text>
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={handleExportData} disabled={exporting}>
@@ -715,7 +713,7 @@ export default function DataSettingsScreen() {
         </View>
 
         {/* Self-Destruct & Permanent Account Deletion */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: '#EF4444' }]}>ACCOUNT DELETION & RETENTION</Text>
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('awayDelete')}>

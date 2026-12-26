@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, useThemePreference } from '@/context/theme-context';
 import {
@@ -18,11 +19,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { QrSvg } from '@/components/QrSvg';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
-import { UserAvatar } from '@/components/UserAvatar';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useAuth } from '@/context/auth-context';
 import { Conversation, normalizeServerMediaUrl, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
@@ -526,10 +527,9 @@ export function ChannelInfoModal({
                   <Ionicons name="notifications-outline" size={19} color={colors.mutedForeground} />
                   <Text style={[styles.actionRowLabel, { color: colors.foreground }]}>Notifications</Text>
                 </View>
-                <Switch
+                <AppSwitch
                   value={!muted}
                   onValueChange={() => void handleToggleMute()}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               </View>
             </View>
@@ -543,7 +543,7 @@ export function ChannelInfoModal({
                     <Ionicons name="chatbubble-outline" size={19} color={colors.mutedForeground} />
                     <Text style={[styles.actionRowLabel, { color: colors.foreground }]}>Allow subscriber comments</Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={allowComments}
                     onValueChange={(v) => {
                       Haptics.selectionAsync();
@@ -554,7 +554,6 @@ export function ChannelInfoModal({
                         requireAdminApproval: false,
                       });
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -563,7 +562,7 @@ export function ChannelInfoModal({
                     <Ionicons name="images-outline" size={19} color={colors.mutedForeground} />
                     <Text style={[styles.actionRowLabel, { color: colors.foreground }]}>Media &amp; file broadcasts</Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={mediaSharing}
                     onValueChange={(v) => {
                       Haptics.selectionAsync();
@@ -574,7 +573,6 @@ export function ChannelInfoModal({
                         requireAdminApproval: false,
                       });
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
               </View>

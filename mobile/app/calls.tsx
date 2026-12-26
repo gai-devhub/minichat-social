@@ -6,9 +6,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackButton } from '@/components/BackButton';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
-import { UserAvatar } from '@/components/UserAvatar';
+import { BackButton } from '@/components/common/BackButton';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { Text } from '@/context/theme-context';
 import { useCall } from '@/context/call-context';
 import { useColors } from '@/hooks/useColors';

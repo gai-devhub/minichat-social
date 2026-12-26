@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import { Text } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -10,10 +11,10 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
-import { UserAvatar } from '@/components/UserAvatar';
+import { BackButton } from '@/components/common/BackButton';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useThemePreference } from '@/context/theme-context';
@@ -278,7 +279,7 @@ export default function HubSettingsPage() {
         </Pressable>
 
         {/* 1. Account Section (List Format - Lines Only) */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.account')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
 
@@ -354,7 +355,7 @@ export default function HubSettingsPage() {
         </View>
 
         {/* 2. Preferences Section (Includes Appearance) */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.preferences')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
 
@@ -376,7 +377,7 @@ export default function HubSettingsPage() {
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
-            <View style={styles.listRow}>
+            <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
               <View style={[styles.rowLeft, { flex: 1, marginRight: 12 }]}>
                 <Ionicons name="cloud-offline-outline" size={19} color={offlineSendEnabled ? colors.primary : colors.mutedForeground} />
                 <View style={{ flex: 1 }}>
@@ -393,14 +394,13 @@ export default function HubSettingsPage() {
                   </Text>
                 </View>
               </View>
-              <Switch
+              <AppSwitch
                 value={offlineSendEnabled}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setOfflineSendEnabled(val);
                   void setOfflineSendMode(val);
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
@@ -426,7 +426,7 @@ export default function HubSettingsPage() {
         </View>
 
         {/* 3. Privacy & Security Section (List Format - Lines Only) */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('settings.section.privacySecurity')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
             <Pressable
@@ -466,7 +466,7 @@ export default function HubSettingsPage() {
         </View>
 
         {/* 4. Account Actions / Sign Out Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.destructive }]}>{t('settings.section.accountActions')}</Text>
           <View style={[styles.listContainer, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
             <Pressable

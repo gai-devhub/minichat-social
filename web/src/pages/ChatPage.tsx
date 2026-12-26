@@ -29,9 +29,13 @@ import {
 import {
   computeChatStreak,
   encodeEphemeralText,
+  getWebChatDraft,
   parseEphemeralText,
+  readWebChatDrafts,
+  saveWebChatDraft,
   type EphemeralViewLimit,
 } from '../lib/chatEnhancements';
+import { ExpandingMessageInput } from '../components/common/ExpandingMessageInput';
 import { useAuth } from '../lib/context';
 import { useTheme } from '../lib/ThemeContext';
 import { playMessageCue } from '../lib/audioFeedback';
@@ -122,7 +126,8 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
   const [filter, setFilter] = useState<'all' | 'unread' | 'teams'>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const { systemPrefs } = useTheme();
-  const [draft, setDraft] = useState('');
+  const [draftsByChat, setDraftsByChat] = useState<Record<string, string>>(() => readWebChatDrafts());
+  const [draft, setDraft] = useState(() => getWebChatDraft(conversationId));
   const [viewLimit, setViewLimit] = useState<EphemeralViewLimit | null>(() =>
     systemPrefs.defaultViewLimit === 1 || systemPrefs.defaultViewLimit === 2
       ? systemPrefs.defaultViewLimit
@@ -203,6 +208,8 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
     setSelectedMessageIds([]);
     setSelectionDeleteMenuOpen(false);
     setOpenMessageMenu(null);
+    setEditingMessage(null);
+    setDraft(getWebChatDraft(conversationId));
   }, [conversationId]);
 
   useEffect(() => {
@@ -609,6 +616,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
         updated_at: message.created_at,
       });
       setDraft('');
+      setDraftsByChat(saveWebChatDraft(selected.id, ''));
       setReplyingTo(null);
       if (viewLimit && !systemPrefs.defaultViewLimit) setViewLimit(null);
       playMessageCue('sent');
@@ -1243,9 +1251,16 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                     })()}
                   </span>
                   <span className="list__meta">
-                    {(typingUserIds[conversation.id] ?? []).some((id) => id !== user?.id)
-                      ? <TypingIndicator />
-                      : messagePreviewText(lastMessage, 'No messages yet')}
+                    {(typingUserIds[conversation.id] ?? []).some((id) => id !== user?.id) ? (
+                      <TypingIndicator />
+                    ) : draftsByChat[conversation.id]?.trim() ? (
+                      <>
+                        <strong className="list__draft-label">Draft: </strong>
+                        {draftsByChat[conversation.id].replace(/\s+/g, ' ').trim()}
+                      </>
+                    ) : (
+                      messagePreviewText(lastMessage, 'No messages yet')
+                    )}
                   </span>
                 </span>
                 <span className="list__aside">
@@ -1870,51 +1885,45 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                         <button type="button" className="btn btn-ghost btn-sm" onClick={cancelRecording}>Cancel</button>
                       </div>
                     ) : (
-                      <>
-                        <textarea
-                          ref={inputRef}
-                          className="composer__input"
-                          value={draft}
-                          rows={1}
-                          aria-label="Write a message"
-                          placeholder="Write a message..."
-                          onChange={(event) => {
-                            setDraft(event.target.value);
-                            updateTypingState(Boolean(event.target.value.trim()));
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' && !event.shiftKey && (systemPrefs.sendWithEnter ?? true)) {
-                              event.preventDefault();
-                              event.currentTarget.form?.requestSubmit();
-                            }
-                          }}
-                        />
-                        <div className="composer__emoji-wrap" ref={emojiWrapRef}>
-                          {emojiOpen && (
-                            <div className="composer__emoji-popover" role="dialog" aria-label="Emoji picker">
-                              {QUICK_EMOJIS.map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  className="composer__emoji-option"
-                                  onClick={() => insertEmoji(emoji)}
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            className={`composer__emoji-btn${emojiOpen ? ' is-active' : ''}`}
-                            onClick={() => setEmojiOpen((open) => !open)}
-                            aria-label="Insert emoji"
-                            title="Insert emoji"
-                          >
-                            <Smile size={19} />
-                          </button>
-                        </div>
-                      </>
+                      <ExpandingMessageInput
+                        ref={inputRef}
+                        value={draft}
+                        sendWithEnter={systemPrefs.sendWithEnter ?? true}
+                        onChange={(nextVal) => {
+                          setDraft(nextVal);
+                          updateTypingState(Boolean(nextVal.trim()));
+                          if (!editingMessage && selected) {
+                            setDraftsByChat(saveWebChatDraft(selected.id, nextVal));
+                          }
+                        }}
+                        rightAccessory={
+                          <div className="composer__emoji-wrap" ref={emojiWrapRef}>
+                            {emojiOpen && (
+                              <div className="composer__emoji-popover" role="dialog" aria-label="Emoji picker">
+                                {QUICK_EMOJIS.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    className="composer__emoji-option"
+                                    onClick={() => insertEmoji(emoji)}
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              className={`composer__emoji-btn${emojiOpen ? ' is-active' : ''}`}
+                              onClick={() => setEmojiOpen((open) => !open)}
+                              aria-label="Insert emoji"
+                              title="Insert emoji"
+                            >
+                              <Smile size={19} />
+                            </button>
+                          </div>
+                        }
+                      />
                     )}
                   </div>
                   {recording ? (

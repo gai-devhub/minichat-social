@@ -4,8 +4,8 @@ import { Dimensions, FlatList, Modal, Platform, Pressable, StyleSheet, View } fr
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { UserAvatar } from '@/components/UserAvatar';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { UserAvatar } from '@/components/common/UserAvatar';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 

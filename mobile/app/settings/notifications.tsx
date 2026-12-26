@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text } from '@/context/theme-context';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -9,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { useTranslation } from '@/i18n/translations';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 
 const STORAGE_KEY = '@minichat_notification_settings_v1';
 
@@ -171,7 +172,7 @@ export default function NotificationsScreen() {
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         {/* Message Notifications */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.messages')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -205,7 +206,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* In-App Notifications */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.inApp')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -232,7 +233,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Calls */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.calls')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -259,7 +260,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Badge Counter */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.badge')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -279,7 +280,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Events */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>{t('notifications.section.events')}</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -299,7 +300,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Reset */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <View style={styles.listContainer}>
             <RowLink label={t('notifications.resetAll')} colors={colors} isDestructive onPress={handleResetAll} />
           </View>
@@ -385,15 +386,14 @@ function RowToggle({
   colors: any;
 }) {
   return (
-    <View style={styles.listRow}>
+    <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
       <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={(val) => {
           Haptics.selectionAsync();
           onValueChange(val);
         }}
-        trackColor={{ false: colors.border, true: colors.primary }}
       />
     </View>
   );

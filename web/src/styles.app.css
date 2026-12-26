@@ -14227,3 +14227,58 @@ button.is-loading:disabled {
   margin-left: 5px;
   flex-shrink: 0;
 }
+
+/* ─── Expanding Pill Composer & Local Draft Label (Web / Desktop) ───────── */
+
+.composer__row {
+  align-items: flex-end;
+}
+
+.composer__box {
+  align-items: flex-end;
+  border-radius: 22px;
+  min-height: 44px;
+}
+
+.expanding-composer-pill {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  width: 100%;
+}
+
+.expanding-composer-pill__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 21px;
+  padding: 2px 0;
+  margin: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.expanding-composer-pill__input::-webkit-scrollbar {
+  display: none;
+}
+
+.expanding-composer-pill__right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.list__draft-label {
+  color: #ef4444;
+  font-weight: 600;
+}
