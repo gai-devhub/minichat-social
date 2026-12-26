@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useState, useEffect, useRef } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { Alert, View, StyleSheet, Pressable, ScrollView, Switch, Platform, Modal, Animated } from 'react-native';
@@ -8,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -188,7 +189,7 @@ export default function PrivacySettingsScreen() {
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         
         {/* Privacy Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>PRIVACY</Text>
           <View style={styles.listContainer}>
             <Row label="Phone Number" value={phonePrivacy} colors={colors} onPress={() => setActiveSetting('phone')} isOpen={activeSetting === 'phone'} />
@@ -203,7 +204,7 @@ export default function PrivacySettingsScreen() {
         </View>
 
         {/* Security Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>SECURITY</Text>
           <View style={styles.listContainer}>
             <Row label="Passcode Lock" value={isPasscodeSet ? 'On' : 'Off'} colors={colors} icon="lock-closed-outline" hideChevron onPress={() => {
@@ -245,7 +246,7 @@ export default function PrivacySettingsScreen() {
         </View>
 
         {/* Advanced Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>ADVANCED</Text>
           <View style={styles.listContainer}>
             <Row
@@ -411,7 +412,7 @@ function Row({ label, value, colors, icon, isDestructive, onPress, isOpen, hideC
 
   return (
     <Pressable
-      style={styles.listRow}
+      style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}
       onPress={onPress || (() => Haptics.selectionAsync())}
     >
       <View style={styles.rowLeft}>
@@ -432,7 +433,7 @@ function Row({ label, value, colors, icon, isDestructive, onPress, isOpen, hideC
 
 function RowToggle({ label, desc, value, onValueChange, colors, icon }: { label: string, desc?: string, value: boolean, onValueChange: (val: boolean) => void, colors: any, icon?: any }) {
   return (
-    <View style={styles.listRow}>
+    <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
       <View style={[styles.rowLeft, { flex: 1, paddingRight: 16 }]}>
         {icon && <Ionicons name={icon} size={20} color={colors.foreground} style={{ marginRight: 12 }} />}
         <View>
@@ -440,11 +441,9 @@ function RowToggle({ label, desc, value, onValueChange, colors, icon }: { label:
           {desc && <Text style={[styles.rowDesc, { color: colors.mutedForeground, marginTop: 4, fontSize: 13 }]}>{desc}</Text>}
         </View>
       </View>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor={Platform.OS === 'ios' ? '#fff' : value ? '#fff' : '#f4f3f4'}
       />
     </View>
   );

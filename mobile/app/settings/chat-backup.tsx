@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -16,8 +17,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import {
@@ -448,7 +449,7 @@ export default function ChatBackupScreen() {
       </View>
 
       {/* End-to-End Encrypted Backup Section */}
-      <View style={styles.sectionWrap}>
+      <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>END-TO-END ENCRYPTION</Text>
         <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <Pressable onPress={openE2eSettings} style={[styles.row, { borderBottomWidth: 0 }]}>
@@ -480,7 +481,7 @@ export default function ChatBackupScreen() {
       </View>
 
       {/* Cloud Storage Settings */}
-      <View style={styles.sectionWrap}>
+      <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>CLOUD STORAGE</Text>
         <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <Pressable
@@ -534,7 +535,7 @@ export default function ChatBackupScreen() {
       </View>
 
       {/* Media Toggles */}
-      <View style={styles.sectionWrap}>
+      <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
         <Text style={[styles.sectionTitle, { color: colors.primary }]}>BACKUP MEDIA</Text>
         <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <View style={[styles.row, { borderBottomColor: colors.border }]}>
@@ -547,11 +548,9 @@ export default function ChatBackupScreen() {
                 </Text>
               </View>
             </View>
-            <Switch
+            <AppSwitch
               value={meta?.include_media ?? true}
               onValueChange={(val) => void handleUpdate({ include_media: val })}
-              trackColor={{ false: colors.border, true: colors.primary + '80' }}
-              thumbColor={meta?.include_media ? colors.primary : '#f4f3f4'}
             />
           </View>
 
@@ -565,11 +564,9 @@ export default function ChatBackupScreen() {
                 </Text>
               </View>
             </View>
-            <Switch
+            <AppSwitch
               value={meta?.include_videos ?? false}
               onValueChange={(val) => void handleUpdate({ include_videos: val })}
-              trackColor={{ false: colors.border, true: colors.primary + '80' }}
-              thumbColor={meta?.include_videos ? colors.primary : '#f4f3f4'}
             />
           </View>
         </View>

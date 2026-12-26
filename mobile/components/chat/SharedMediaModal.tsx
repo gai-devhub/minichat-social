@@ -8,9 +8,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
 import { isImagePreloaded, markImageLoaded } from '@/services/mediaPreload';

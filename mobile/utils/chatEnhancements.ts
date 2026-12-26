@@ -102,3 +102,69 @@ export function computeChatStreak(
     emoji,
   };
 }
+
+// ─── Local Per-Chat Drafts (never sent to backend) ──────────────────────────
+
+const CHAT_DRAFTS_KEY = '@mini-chat/chat-drafts-v1';
+let draftMap: Record<string, string> = {};
+let draftsHydrated = false;
+const draftListeners = new Set<() => void>();
+
+function notifyDraftListeners() {
+  draftListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+export async function hydrateChatDrafts(): Promise<Record<string, string>> {
+  if (draftsHydrated) return draftMap;
+  draftsHydrated = true;
+  try {
+    const raw = await AsyncStorage.getItem(CHAT_DRAFTS_KEY);
+    if (raw) {
+      draftMap = JSON.parse(raw) as Record<string, string>;
+      notifyDraftListeners();
+    }
+  } catch {
+    draftMap = {};
+  }
+  return draftMap;
+}
+
+export function getChatDraftSync(conversationId?: string | null): string {
+  if (!conversationId) return '';
+  return draftMap[conversationId] ?? '';
+}
+
+export function setChatDraft(conversationId: string | undefined | null, text: string): void {
+  if (!conversationId) return;
+  const hasContent = text.trim().length > 0;
+  const prev = draftMap[conversationId] ?? '';
+  const next = hasContent ? text : '';
+  if (prev === next) return;
+
+  if (hasContent) {
+    draftMap = { ...draftMap, [conversationId]: text };
+  } else {
+    const copy = { ...draftMap };
+    delete copy[conversationId];
+    draftMap = copy;
+  }
+  AsyncStorage.setItem(CHAT_DRAFTS_KEY, JSON.stringify(draftMap)).catch(() => {});
+  notifyDraftListeners();
+}
+
+export function clearChatDraft(conversationId?: string | null): void {
+  setChatDraft(conversationId, '');
+}
+
+export function subscribeChatDrafts(listener: () => void): () => void {
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}

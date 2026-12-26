@@ -14,7 +14,7 @@ import ColorPicker, { HueSlider, Panel1 } from 'reanimated-color-picker';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
 import Constants from 'expo-constants';
 import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
@@ -23,7 +23,7 @@ import { FONTS_LIST } from '@/hooks/useFonts';
 import { uploadMediaFile } from '@/services/uploadService';
 import { isImagePreloaded, markImageLoaded, preloadStoryMedia } from '@/services/mediaPreload';
 import { StoryViewerModal, StatusStory } from '@/components/stories/StoryViewerModal';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 
 const PRIMARY_STATUS_COLORS = [
   { name: 'Sea Blue', hex: '#0E7490' },

@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useEffect, useState } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -6,9 +7,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserAvatar } from '@/components/UserAvatar';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { UserAvatar } from '@/components/common/UserAvatar';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -348,7 +349,7 @@ export default function StatusSettingsScreen() {
         ]}
       >
         {/* Section 1: Privacy & Lifetime */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>STATUS PRIVACY</Text>
           <View style={styles.listContainer}>
             {/* Status Duration / Lifetime Flex Row */}
@@ -395,7 +396,7 @@ export default function StatusSettingsScreen() {
         </View>
 
         {/* Section 2: Interactions & Receipts */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>INTERACTIONS & RECEIPTS</Text>
           <View style={styles.listContainer}>
             {/* Read / View Receipts */}
@@ -403,15 +404,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Status View Receipts</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={readReceipts}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setReadReceipts(val);
                   saveSettings({ readReceipts: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -422,15 +421,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Quick Emoji Reactions</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={allowQuickReactions}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setAllowQuickReactions(val);
                   saveSettings({ allowQuickReactions: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -441,15 +438,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Allow Comments</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={allowComments}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setAllowComments(val);
                   saveSettings({ allowComments: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -460,15 +455,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Allow Story Forwarding</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={allowForwarding}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setAllowForwarding(val);
                   saveSettings({ allowForwarding: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
           </View>
@@ -478,7 +471,7 @@ export default function StatusSettingsScreen() {
         </View>
 
         {/* Section 3: Media Quality & Data */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>MEDIA & STORAGE</Text>
           <View style={styles.listContainer}>
             {/* Upload Quality */}
@@ -526,15 +519,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Save to Camera Roll</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={autoSaveToGallery}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setAutoSaveToGallery(val);
                   saveSettings({ autoSaveToGallery: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -545,15 +536,13 @@ export default function StatusSettingsScreen() {
               <View style={styles.rowInfoLeft}>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Auto-Clean Expired Cache</Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={autoCleanExpiredCache}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setAutoCleanExpiredCache(val);
                   saveSettings({ autoCleanExpiredCache: val });
                 }}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -596,20 +585,18 @@ export default function StatusSettingsScreen() {
         </View>
 
         {/* Section 4: Cross-Platform Story Sharing */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>CROSS-PLATFORM SHARING</Text>
           <View style={styles.listContainer}>
             <View style={styles.flexRow}>
               <Text style={[styles.rowLabel, { color: colors.foreground }]}>Facebook Story</Text>
-              <Switch
+              <AppSwitch
                 value={shareToFacebook}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setShareToFacebook(val);
                   saveSettings({ shareToFacebook: val });
                 }}
-                trackColor={{ false: colors.border, true: '#1877F2' }}
-                thumbColor="#FFFFFF"
               />
             </View>
 
@@ -617,22 +604,20 @@ export default function StatusSettingsScreen() {
 
             <View style={styles.flexRow}>
               <Text style={[styles.rowLabel, { color: colors.foreground }]}>Instagram Story</Text>
-              <Switch
+              <AppSwitch
                 value={shareToInstagram}
                 onValueChange={(val) => {
                   Haptics.selectionAsync();
                   setShareToInstagram(val);
                   saveSettings({ shareToInstagram: val });
                 }}
-                trackColor={{ false: colors.border, true: '#E1306C' }}
-                thumbColor="#FFFFFF"
               />
             </View>
           </View>
         </View>
 
         {/* Section 5: Muted Statuses */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>MUTED STATUSES</Text>
           <View style={styles.listContainer}>
             <Pressable

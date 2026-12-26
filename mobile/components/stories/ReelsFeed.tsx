@@ -14,7 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
-import { UserAvatar } from '@/components/UserAvatar';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { Text } from '@/context/theme-context';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';

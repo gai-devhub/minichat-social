@@ -10,8 +10,8 @@ import {
   MiniChatAppIcon,
   resolveAppIconId,
   type AppIconId,
-} from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+} from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 
 export default function AppIconScreen() {

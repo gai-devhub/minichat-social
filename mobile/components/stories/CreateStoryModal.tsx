@@ -15,12 +15,12 @@ import ColorPicker, {
   Panel1,
 } from 'reanimated-color-picker';
 import { useAuth } from '@/context/auth-context';
-import { SegmentedFilter } from '@/components/SegmentedFilter';
+import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { StatusStory } from './StoryViewerModal';
 import { useColors } from '@/hooks/useColors';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { uploadMediaFile } from '@/services/uploadService';
 import { StatusMediaPreviewModal } from './StoryMediaPreviewModal';
 import { STORY_TOPICS, type StorySticker } from '@/services/storyService';

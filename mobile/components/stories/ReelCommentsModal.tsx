@@ -14,9 +14,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Text, TextInput } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { UserAvatar } from '@/components/UserAvatar';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import type { StoryComment } from './StoryCommentsModal';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');

@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { Text, TextInput } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
@@ -276,10 +277,9 @@ export function CreateReelModal({
                 Let viewers comment on this Reel
               </Text>
             </View>
-            <Switch
+            <AppSwitch
               value={allowComments}
               onValueChange={setAllowComments}
-              trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
 

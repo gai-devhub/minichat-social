@@ -11,7 +11,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Alert, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');

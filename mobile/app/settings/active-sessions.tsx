@@ -240,7 +240,7 @@ export default function ActiveSessionsScreen() {
 
           {/* Current Device */}
           {currentSession && (
-            <View style={styles.sectionWrap}>
+            <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>THIS DEVICE</Text>
               <View style={[styles.listContainer, { borderColor: colors.border }]}>
                 <View style={styles.sessionRow}>
@@ -264,7 +264,7 @@ export default function ActiveSessionsScreen() {
 
           {/* Other Devices */}
           {otherSessions.length > 0 && (
-            <View style={styles.sectionWrap}>
+            <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>OTHER DEVICES</Text>
               <View style={[styles.listContainer, { borderColor: colors.border }]}>
                 {otherSessions.map((session, i) => (
@@ -309,7 +309,7 @@ export default function ActiveSessionsScreen() {
 
           {/* Sign Out All */}
           {otherSessions.length > 0 && (
-            <View style={styles.sectionWrap}>
+            <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
               <Pressable
                 style={({ pressed }) => [styles.signOutAllBtn, { borderColor: '#EF4444', opacity: pressed ? 0.75 : 1 }]}
                 onPress={handleTerminateAll}

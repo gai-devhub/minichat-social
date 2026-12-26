@@ -645,3 +645,72 @@ button {
 }
 .chip:hover { background: var(--secondary); color: var(--fg); border-color: var(--primary); }
 .chip.is-active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+
+/* ─── Global Compact UI Mode (affects every Web & Desktop page) ─────────── */
+
+[data-compact-ui='true'] .page,
+[data-compact-ui='true'] .settings-main__body,
+[data-compact-ui='true'] .settings-panel {
+  padding: 10px 14px !important;
+  gap: 8px !important;
+}
+
+[data-compact-ui='true'] .stack {
+  gap: 6px !important;
+}
+
+[data-compact-ui='true'] .card--pad,
+[data-compact-ui='true'] .settings-group__card {
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+}
+
+[data-compact-ui='true'] .settings-row,
+[data-compact-ui='true'] .settings-menu__item,
+[data-compact-ui='true'] .list__item {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+  min-height: 36px !important;
+  gap: 8px !important;
+}
+
+[data-compact-ui='true'] .chat__header,
+[data-compact-ui='true'] .chat__sidebar-head,
+[data-compact-ui='true'] .settings-main__head {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  min-height: 48px !important;
+}
+
+[data-compact-ui='true'] .chat__title,
+[data-compact-ui='true'] .page__title {
+  font-size: 18px !important;
+}
+
+[data-compact-ui='true'] .app-rail {
+  padding: 8px 4px !important;
+}
+
+[data-compact-ui='true'] .app-rail__nav,
+[data-compact-ui='true'] .app-rail__bottom {
+  gap: 4px !important;
+}
+
+[data-compact-ui='true'] .app-rail__link {
+  padding: 6px 4px !important;
+  font-size: 10.5px !important;
+}
+
+[data-compact-ui='true'] .bubble-clean {
+  padding: 6px 10px !important;
+  font-size: 13.5px !important;
+}
+
+[data-compact-ui='true'] .composer {
+  padding: 6px 10px !important;
+}
+
+[data-compact-ui='true'] .btn {
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+}

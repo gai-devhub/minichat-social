@@ -3,7 +3,7 @@ import { Text } from '@/context/theme-context';
 import { Stack } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { View, StyleSheet } from 'react-native';
-import { BackButton } from '@/components/BackButton';
+import { BackButton } from '@/components/common/BackButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SettingsLayout() {
@@ -14,7 +14,7 @@ export default function SettingsLayout() {
   const renderHeader = React.useCallback(
     ({ options }: { options: any }) => (
       <View style={{ backgroundColor: colors.background, paddingTop: topInset, zIndex: 100 }}>
-        <View style={styles.header}>
+        <View style={[styles.header, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 12 }]}>
           <BackButton />
           <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
             {options.title}

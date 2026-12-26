@@ -10,8 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
 import { useColors } from '@/hooks/useColors';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
 import { useThemePreference } from '@/context/theme-context';
 
 export default function LoginPage() {

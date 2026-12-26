@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { Feather } from '@expo/vector-icons';
 import { reloadAppAsync } from 'expo';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 
 export type ErrorFallbackProps = {
   error: Error;

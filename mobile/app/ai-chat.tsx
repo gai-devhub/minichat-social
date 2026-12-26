@@ -14,9 +14,10 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
-import { isDoodlePreset } from '@/components/ChatDoodleBackground';
+import { BackButton } from '@/components/common/BackButton';
+import { isDoodlePreset } from '@/components/common/ChatDoodleBackground';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 import { MarkdownText } from '@/components/chat/MarkdownText';
 import { useColors } from '@/hooks/useColors';
 import { chatWithAi, fetchAiMessages } from '@/services/aiService';
@@ -246,20 +247,17 @@ export default function AIChatScreen() {
                 <Ionicons name="attach-outline" size={21} color={colors.foreground} />
               </Pressable>
 
-              <View style={[styles.inputPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <TextInput
-                  value={draft}
-                  onChangeText={setDraft}
-                  placeholder={isRecording ? 'Recording voice message…' : file ? 'Add a message…' : 'Write a message…'}
-                  placeholderTextColor={colors.mutedForeground}
-                  editable={!isRecording}
-                  multiline
-                  maxLength={2000}
-                  style={[styles.input, { color: colors.foreground }]}
-                  accessibilityLabel="Message AI"
-                />
-                <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
-              </View>
+              <ExpandingMessageInput
+                value={draft}
+                onChangeText={setDraft}
+                onSubmit={handleSend}
+                placeholder={isRecording ? 'Recording voice message…' : file ? 'Add a message…' : 'Write a message…'}
+                editable={!isRecording}
+                accessibilityLabel="Message AI"
+                rightAccessory={
+                  <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                }
+              />
 
               <Pressable
                 accessibilityRole="button"

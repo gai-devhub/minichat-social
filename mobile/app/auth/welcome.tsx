@@ -13,9 +13,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
 
 const LANGUAGES = [

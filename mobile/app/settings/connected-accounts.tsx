@@ -18,7 +18,7 @@ import { useAuth } from '@/context/auth-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { ModalSheetHeader } from '@/components/ModalSheetHeader';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 
 type ProviderId = 'google' | 'apple' | 'linkedin' | 'github';
 
@@ -184,7 +184,7 @@ export default function ConnectedAccountsScreen() {
               if (!meta) return null;
               return (
                 <React.Fragment key={acc.provider}>
-                  <View style={styles.listRow}>
+                  <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                     <View style={styles.rowLeft}>
                       <Ionicons name={meta.icon} size={22} color={colors.foreground} style={{ marginRight: 12 }} />
                       <View style={{ flex: 1 }}>

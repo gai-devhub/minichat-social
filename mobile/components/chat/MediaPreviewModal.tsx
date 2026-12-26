@@ -2,6 +2,7 @@ import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { AppVideo as Video, ResizeMode, VideoStillFrame } from '@/components/common/AppVideo';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 type AVPlaybackStatus = any;
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -11,7 +12,7 @@ import {
   Dimensions, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/chat/EmojiKeyboardDrawer';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 import { type EphemeralViewLimit } from '@/utils/chatEnhancements';
 
@@ -502,99 +503,84 @@ export function MediaPreviewModal({
           >
             {/* Themed Caption Input and Send CTA (Neat and modern like reference) */}
             <View style={[styles.inputAndSendRow, compact && styles.inputAndSendRowCompact, emojiModalVisible && { marginBottom: 8 }]}>
-              <View
-                style={[
-                  styles.captionInputWrapper,
-                  compact && styles.captionInputWrapperCompact,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <TextInput
-                  ref={captionInputRef}
-                  {...({ preserveFont: true } as any)}
-                  value={captions[currentItem?.id] || ''}
-                  onChangeText={handleCaptionChange}
-                  onFocus={() => setEmojiModalVisible(false)}
-                  placeholder="Add a caption..."
-                  placeholderTextColor={colors.mutedForeground}
-                  style={[
-                    styles.captionInputField,
-                    compact && styles.captionInputFieldCompact,
-                    {
-                      color: colors.foreground,
-                      fontFamily: colors.chatFontFamily,
-                      paddingRight: 64,
-                    },
-                  ]}
-                  multiline={false}
-                  returnKeyType="done"
-                  textAlignVertical="center"
-                  maxLength={500}
-                />
-                <Pressable
-                  accessibilityLabel="Toggle View Once or View Twice"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null));
-                  }}
-                  style={({ pressed }) => [
-                    styles.viewLimitInsideBtn,
-                    {
-                      opacity: pressed ? 0.65 : 1,
-                      backgroundColor: viewLimit ? accentColor + '22' : 'transparent',
-                    },
-                  ]}
-                  hitSlop={6}
-                >
-                  <View
-                    style={[
-                      styles.viewLimitRing,
-                      {
-                        borderColor: viewLimit ? accentColor : colors.mutedForeground,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.viewLimitText,
-                        { color: viewLimit ? accentColor : colors.mutedForeground },
-                      ]}
+              <ExpandingMessageInput
+                ref={captionInputRef}
+                preserveFont
+                compact={compact}
+                value={captions[currentItem?.id] || ''}
+                onChangeText={handleCaptionChange}
+                onFocus={() => setEmojiModalVisible(false)}
+                placeholder="Add a caption..."
+                maxLength={500}
+                rightAccessory={
+                  <>
+                    <Pressable
+                      accessibilityLabel="Toggle View Once or View Twice"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setViewLimit((prev) => (prev === null ? 1 : prev === 1 ? 2 : null));
+                      }}
+                      style={({ pressed }) => ({
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: pressed ? 0.65 : 1,
+                        backgroundColor: viewLimit ? accentColor + '22' : 'transparent',
+                      })}
+                      hitSlop={6}
                     >
-                      {viewLimit ? `${viewLimit}×` : '1×'}
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    if (emojiModalVisible) {
-                      setEmojiModalVisible(false);
-                      captionInputRef.current?.focus();
-                    } else {
-                      Keyboard.dismiss();
-                      setEmojiModalVisible(true);
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    styles.captionRightIcon,
-                    compact && styles.captionRightIconCompact,
-                    { opacity: pressed ? 0.6 : 1 },
-                  ]}
-                  hitSlop={6}
-                >
-                  {emojiModalVisible ? (
-                    <KeyboardGlyphIcon size={20} color={accentColor} />
-                  ) : (
-                    <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
-                  )}
-                </Pressable>
-              </View>
+                      <View
+                        style={[
+                          styles.viewLimitRing,
+                          {
+                            borderColor: viewLimit ? accentColor : colors.mutedForeground,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.viewLimitText,
+                            { color: viewLimit ? accentColor : colors.mutedForeground },
+                          ]}
+                        >
+                          {viewLimit ? `${viewLimit}×` : '1×'}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    <Pressable
+                      accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (emojiModalVisible) {
+                          setEmojiModalVisible(false);
+                          captionInputRef.current?.focus();
+                        } else {
+                          Keyboard.dismiss();
+                          setEmojiModalVisible(true);
+                        }
+                      }}
+                      style={({ pressed }) => ({
+                        width: 30,
+                        height: 30,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                      hitSlop={6}
+                    >
+                      {emojiModalVisible ? (
+                        <KeyboardGlyphIcon size={20} color={accentColor} />
+                      ) : (
+                        <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                      )}
+                    </Pressable>
+                  </>
+                }
+              />
 
               <Pressable
                 accessibilityLabel="Send media"

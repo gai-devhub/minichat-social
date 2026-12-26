@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useState } from 'react';
 import { Text, TextInput } from '@/context/theme-context';
 import { View, StyleSheet, Pressable, ScrollView, Alert, Modal, KeyboardAvoidingView, Platform, Switch, Image } from 'react-native';
@@ -7,17 +8,17 @@ import {
   ChatDoodleBackground,
   DOODLE_PRESET_ACCENT,
   isDoodlePreset,
-} from '@/components/ChatDoodleBackground';
+} from '@/components/common/ChatDoodleBackground';
 import { StyledMessageBubble } from '@/components/chat/StyledMessageBubble';
 import { useColors } from '@/hooks/useColors';
 import { useFonts } from '@/hooks/useFonts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { DEFAULT_MOBILE_SYSTEM_PREFS, ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
-import { SeasonalHatSvg } from '@/components/SeasonalDecor';
-import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } from '@/components/AppIcons';
+import { SeasonalHatSvg } from '@/components/common/SeasonalDecor';
+import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } from '@/components/common/AppIcons';
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -323,7 +324,7 @@ export default function AppearanceScreen() {
         </View>
 
         {/* Personalize Navigation Rows (Chat Style & App Icon) */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
             PERSONALIZE
           </Text>
@@ -397,7 +398,7 @@ export default function AppearanceScreen() {
         </View>
 
         {/* Color Theme Section */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
             COLOR THEME
           </Text>
@@ -444,7 +445,7 @@ export default function AppearanceScreen() {
         </View>
 
         {/* System Preferences Vertical List (Navigates to Dedicated Sub-Pages) */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
             SYSTEM PREFERENCES
           </Text>
@@ -488,7 +489,7 @@ export default function AppearanceScreen() {
 
         {/* Dedicated System Preference Sub-Page Content */}
         {Boolean(activeSystemSection) && (
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <View style={styles.systemActionsList}>
             {selectedSystemTab === 'display' && (
               <>
@@ -549,7 +550,7 @@ export default function AppearanceScreen() {
                 </Pressable>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="time-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -561,19 +562,18 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={autoThemeSchedule}
                     onValueChange={(val) => {
                       updateSystemPrefs({ autoThemeSchedule: val });
                       if (val) setTheme('system');
                       triggerSelectionHaptic();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="contrast-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -585,18 +585,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={trueBlackOled}
                     onValueChange={(val) => {
                       setTrueBlackOled(val);
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="phone-portrait-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -608,18 +607,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={compactBubbles}
                     onValueChange={(val) => {
                       setCompactBubbles(val);
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="contract-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -631,18 +629,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={compactUi}
                     onValueChange={(val) => {
                       setCompactUi(val);
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="sparkles-outline" size={20} color={colors.primary} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -654,13 +651,12 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.seasonalAnimations ?? true}
                     onValueChange={(val) => {
                       updateSystemPrefs({ seasonalAnimations: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
 
@@ -739,7 +735,7 @@ export default function AppearanceScreen() {
 
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="link-outline" size={20} color="#3B82F6" style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -751,18 +747,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.linkPreviews ?? true}
                     onValueChange={(val) => {
                       updateSystemPrefs({ linkPreviews: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="flame-outline" size={20} color="#F97316" style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -774,18 +769,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.showStreaks ?? true}
                     onValueChange={(val) => {
                       updateSystemPrefs({ showStreaks: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="hourglass-outline" size={20} color="#EAB308" style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -797,18 +791,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.streakReminders ?? true}
                     onValueChange={(val) => {
                       updateSystemPrefs({ streakReminders: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="archive-outline" size={20} color="#10B981" style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -820,13 +813,12 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.keepChatsArchived ?? false}
                     onValueChange={(val) => {
                       updateSystemPrefs({ keepChatsArchived: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
@@ -864,7 +856,7 @@ export default function AppearanceScreen() {
 
             {selectedSystemTab === 'performance' && (
               <>
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="speedometer-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -876,18 +868,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.reduceMotion}
                     onValueChange={(val) => {
                       updateSystemPrefs({ reduceMotion: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="play-circle-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -899,7 +890,7 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.autoPlayMedia}
                     onValueChange={(val) => {
                       updateSystemPrefs({ autoPlayMedia: val });
@@ -909,7 +900,6 @@ export default function AppearanceScreen() {
                       });
                       triggerSelectionHaptic();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
@@ -936,7 +926,7 @@ export default function AppearanceScreen() {
 
             {selectedSystemTab === 'accessibility' && (
               <>
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="body-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -948,18 +938,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.hapticsEnabled}
                     onValueChange={(val) => {
                       updateSystemPrefs({ hapticsEnabled: val });
                       if (val) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="text-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -971,18 +960,17 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.highContrast}
                     onValueChange={(val) => {
                       updateSystemPrefs({ highContrast: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
-                <View style={styles.systemActionRow}>
+                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
                     <Ionicons name="volume-medium-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
@@ -994,13 +982,12 @@ export default function AppearanceScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <AppSwitch
                     value={systemPrefs.audioFeedback}
                     onValueChange={(val) => {
                       updateSystemPrefs({ audioFeedback: val });
                       Haptics.selectionAsync();
                     }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
                   />
                 </View>
               </>

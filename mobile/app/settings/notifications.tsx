@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text } from '@/context/theme-context';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -168,7 +169,7 @@ export default function NotificationsScreen() {
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         {/* Message Notifications */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>MESSAGE NOTIFICATIONS</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -202,7 +203,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* In-App Notifications */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>IN-APP NOTIFICATIONS</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -229,7 +230,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Calls */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>CALLS & TONES</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -256,7 +257,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Badge Counter */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>BADGE COUNTER</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -276,7 +277,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Events */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>EVENTS</Text>
           <View style={styles.listContainer}>
             <RowToggle
@@ -296,7 +297,7 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Reset */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <View style={styles.listContainer}>
             <RowLink label="Reset All Notifications" colors={colors} isDestructive onPress={handleResetAll} />
           </View>
@@ -366,15 +367,14 @@ function RowToggle({
   colors: any;
 }) {
   return (
-    <View style={styles.listRow}>
+    <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
       <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={(val) => {
           Haptics.selectionAsync();
           onValueChange(val);
         }}
-        trackColor={{ false: colors.border, true: colors.primary }}
       />
     </View>
   );

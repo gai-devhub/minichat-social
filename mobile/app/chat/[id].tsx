@@ -1,3 +1,4 @@
+import { AppSwitch } from '@/components/common/AppSwitch';
 import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -11,10 +12,11 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } from '@/context/chat-context';
-import { BackButton } from '@/components/BackButton';
-import { ChatDoodleBackground, DOODLE_PRESET_ACCENT, isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/ChatDoodleBackground';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { BackButton } from '@/components/common/BackButton';
+import { ChatDoodleBackground, DOODLE_PRESET_ACCENT, isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/common/ChatDoodleBackground';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
@@ -28,7 +30,15 @@ import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
 import { ViewOnceBubble } from '@/components/chat/ViewOnceBubble';
 import { MessageTick } from '@/components/chat/MessageTick';
-import { encodeEphemeralText, parseEphemeralText, type EphemeralViewLimit } from '@/utils/chatEnhancements';
+import {
+  clearChatDraft,
+  encodeEphemeralText,
+  getChatDraftSync,
+  hydrateChatDrafts,
+  parseEphemeralText,
+  setChatDraft,
+  type EphemeralViewLimit,
+} from '@/utils/chatEnhancements';
 import { ChatMediaTile, getMediaMosaicRows } from '@/components/chat/ChatMediaTile';
 import {
   getMediaTailCorner,
@@ -38,7 +48,7 @@ import {
 } from '@/components/chat/StyledMessageBubble';
 import { styles } from '@/components/chat/chat-thread-styles';
 import { StoryViewerModal, StatusStory } from '@/components/stories';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
 import { useCall } from '@/context/call-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
@@ -55,9 +65,9 @@ import {
   type OfflineQuotaState,
 } from '@/services/offlineMessagingService';
 import { isImagePreloaded, markImageLoaded, preloadImages, preloadVideo } from '@/services/mediaPreload';
-import { UserAvatar, Avatar } from '@/components/UserAvatar';
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { UserAvatar, Avatar } from '@/components/common/UserAvatar';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import {
   DEFAULT_MEDIA_BEHAVIOR_SETTINGS,
   fetchMediaBehaviorSettings,
@@ -1934,6 +1944,11 @@ export default function ChatThreadScreen() {
       if (!id) return undefined;
       setActiveConversationId(id);
       void markRead(id);
+      void hydrateChatDrafts().then(() => {
+        const saved = getChatDraftSync(id);
+        draftRef.current = saved;
+        setDraft(saved);
+      });
       return () => {
         setActiveConversationId(null);
       };
@@ -2839,6 +2854,7 @@ export default function ChatThreadScreen() {
     updateTypingState(false);
     inputContentBaseHeightRef.current = null;
     setDraft('');
+    clearChatDraft(conversation.id);
     setInputHeight(44);
     setSelectedMedia(null);
     setSelectedMediaType(null);
@@ -3676,134 +3692,92 @@ export default function ChatThreadScreen() {
               />
             </Pressable>
 
-            {/* 2. Middle Rounded Pill Input (Text + Emoji Smiley inside) */}
-            <View
-              style={[
-                styles.inputPillContainer,
-                {
-                  height: Math.max(44, Math.min(112, inputHeight)),
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              {isRecordingVoice ? (
-                <LiveRecordingField recorder={voiceRecorderRef.current} samplesRef={voiceWaveformRef} />
-              ) : pendingVoiceNote ? (
-                <VoicePreviewField
-                  uri={pendingVoiceNote.uri}
-                  waveform={pendingVoiceNote.waveform}
-                  duration={pendingVoiceNote.duration}
-                  accentColor={activeAccent}
-                />
-              ) : <TextInput
-                ref={inputRef}
-                testID="message-input"
-                value={draft}
-                onFocus={() => {
-                  setMessageActionTarget(null);
-                  if (emojiModalVisible) {
-                    setEmojiModalVisible(false);
-                  }
-                }}
-                onBlur={() => updateTypingState(false)}
-                onChangeText={(text) => {
-                  if (!canSendTeamMessages) return;
-                  updateTypingState(Boolean(text.trim()));
-                  draftRef.current = text;
-                  setDraft(text);
-                  if (!text.trim()) {
-                    setInputHeight(44);
-                    inputContentBaseHeightRef.current = null;
-                  } else {
-                    const explicitLines = text.split('\n').length;
-                    const explicitLineHeight = Math.min(112, 44 + (explicitLines - 1) * 18);
-                    setInputHeight((currentHeight) => Math.max(currentHeight, explicitLineHeight));
-                  }
-                }}
-                onContentSizeChange={(e) => {
-                  const contentH = e.nativeEvent?.contentSize?.height || 18;
-                  if (!draftRef.current.trim()) {
-                    inputContentBaseHeightRef.current = contentH;
-                    setInputHeight(44);
-                    return;
-                  }
-
-                  const baseContentH = inputContentBaseHeightRef.current ?? contentH;
-                  inputContentBaseHeightRef.current = baseContentH;
-                  const additionalLines = Math.ceil(Math.max(0, contentH - baseContentH) / 18);
-                  const newH = Math.min(112, 44 + additionalLines * 18);
-                  // Native multiline measurements can arrive out of order. Keep
-                  // the field from snapping back to one line while text remains.
-                  setInputHeight((currentHeight) => Math.max(currentHeight, newH));
-                }}
-                editable={canSendTeamMessages && !isRecordingVoice}
-                placeholder={
-                  isRecordingVoice
-                    ? 'Recording voice message…'
-                    : !canSendTeamMessages
+            {/* 2. Middle Auto-Expanding Rounded Pill Input */}
+            <ExpandingMessageInput
+              ref={inputRef}
+              testID="message-input"
+              value={draft}
+              compact={colors.compactUi}
+              editable={canSendTeamMessages && !isRecordingVoice}
+              onFocus={() => {
+                setMessageActionTarget(null);
+                if (emojiModalVisible) {
+                  setEmojiModalVisible(false);
+                }
+              }}
+              onBlur={() => updateTypingState(false)}
+              onChangeText={(text) => {
+                if (!canSendTeamMessages) return;
+                updateTypingState(Boolean(text.trim()));
+                draftRef.current = text;
+                setDraft(text);
+                if (!editingMessage) {
+                  setChatDraft(conversation?.id, text);
+                }
+              }}
+              onSubmit={handleSend}
+              placeholder={
+                isRecordingVoice
+                  ? 'Recording voice message…'
+                  : !canSendTeamMessages
                     ? (isChannel ? 'Only channel admins can post updates' : 'Only team admins can send messages')
                     : editingMessage
                       ? 'Edit message...'
                       : selectedMedia
-                      ? 'Add a caption...'
-                      : 'Write a message...'
-                }
-                placeholderTextColor={colors.mutedForeground}
-                style={[
-                  styles.composerTextInput,
-                  {
-                    height: Math.max(28, Math.min(96, inputHeight - 16)),
-                    color: colors.foreground,
-                    paddingRight: 30,
-                    textAlignVertical: inputHeight > 44 ? 'top' : 'center',
-                    transform: [{ translateY: inputHeight <= 44 ? 4 : 0 }],
-                  },
-                ]}
-                multiline={true}
-                submitBehavior="newline"
-                scrollEnabled={inputHeight >= 112}
-                maxLength={2000}
-                onKeyPress={(e: any) => {
-                  if (Platform.OS === 'web' && e.nativeEvent?.key === 'Enter' && !e.nativeEvent?.shiftKey) {
-                    e.preventDefault?.();
-                    handleSend();
-                  }
-                }}
-              />}
-
-              {!isRecordingVoice && !pendingVoiceNote && <Pressable
-                accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
-                accessibilityRole="button"
-                onPress={() => {
-                  if (!canSendTeamMessages) return;
-                  Haptics.selectionAsync();
-                  if (emojiModalVisible) {
-                    setEmojiModalVisible(false);
-                    inputRef.current?.focus();
-                  } else {
-                    Keyboard.dismiss();
-                    setEmojiModalVisible(true);
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.emojiInsideBtn,
-                  { opacity: !canSendTeamMessages ? 0.35 : pressed ? 0.6 : 1 },
-                ]}
-                disabled={!canSendTeamMessages}
-                hitSlop={6}
-              >
-                {emojiModalVisible ? (
-                  <KeyboardGlyphIcon size={20} color={activeAccent} />
-                ) : (
-                  <Ionicons
-                    name="happy-outline"
-                    size={20}
-                    color={colors.mutedForeground}
+                        ? 'Add a caption...'
+                        : 'Write a message...'
+              }
+              overlayContent={
+                isRecordingVoice ? (
+                  <LiveRecordingField recorder={voiceRecorderRef.current} samplesRef={voiceWaveformRef} />
+                ) : pendingVoiceNote ? (
+                  <VoicePreviewField
+                    uri={pendingVoiceNote.uri}
+                    waveform={pendingVoiceNote.waveform}
+                    duration={pendingVoiceNote.duration}
+                    accentColor={activeAccent}
                   />
-                )}
-              </Pressable>}
-            </View>
+                ) : undefined
+              }
+              rightAccessory={
+                !isRecordingVoice && !pendingVoiceNote ? (
+                  <Pressable
+                    accessibilityLabel={emojiModalVisible ? 'Close emoji picker' : 'Open emoji picker'}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (!canSendTeamMessages) return;
+                      Haptics.selectionAsync();
+                      if (emojiModalVisible) {
+                        setEmojiModalVisible(false);
+                        inputRef.current?.focus();
+                      } else {
+                        Keyboard.dismiss();
+                        setEmojiModalVisible(true);
+                      }
+                    }}
+                    style={({ pressed }) => ({
+                      width: 30,
+                      height: 30,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: !canSendTeamMessages ? 0.35 : pressed ? 0.6 : 1,
+                    })}
+                    disabled={!canSendTeamMessages}
+                    hitSlop={6}
+                  >
+                    {emojiModalVisible ? (
+                      <KeyboardGlyphIcon size={20} color={activeAccent} />
+                    ) : (
+                      <Ionicons
+                        name="happy-outline"
+                        size={20}
+                        color={colors.mutedForeground}
+                      />
+                    )}
+                  </Pressable>
+                ) : undefined
+              }
+            />
 
             {/* Show one primary action: send drafted content or record a voice message. */}
             {canSend ? <Pressable
@@ -4311,13 +4285,11 @@ export default function ChatThreadScreen() {
                             <Text style={[styles.settingsRowSub, { color: colors.mutedForeground }]}>Admins can always send messages</Text>
                           </View>
                         </View>
-                        <Switch
+                        <AppSwitch
                           accessibilityLabel="Allow team members to send messages"
                           disabled={teamPolicySaving}
                           value={teamPolicySettings.membersCanMessage}
                           onValueChange={(value) => void saveTeamPolicy('membersCanMessage', value)}
-                          trackColor={{ false: colors.muted, true: activeAccent }}
-                          thumbColor="#FFFFFF"
                         />
                       </View>
 
@@ -4329,13 +4301,11 @@ export default function ChatThreadScreen() {
                             <Text style={[styles.settingsRowSub, { color: colors.mutedForeground }]}>Photos, videos, audio, and files</Text>
                           </View>
                         </View>
-                        <Switch
+                        <AppSwitch
                           accessibilityLabel="Allow media and file sharing in this team"
                           disabled={teamPolicySaving}
                           value={teamPolicySettings.mediaSharing}
                           onValueChange={(value) => void saveTeamPolicy('mediaSharing', value)}
-                          trackColor={{ false: colors.muted, true: activeAccent }}
-                          thumbColor="#FFFFFF"
                         />
                       </View>
 
@@ -4347,13 +4317,11 @@ export default function ChatThreadScreen() {
                             <Text style={[styles.settingsRowSub, { color: colors.mutedForeground }]}>Only admins can add members</Text>
                           </View>
                         </View>
-                        <Switch
+                        <AppSwitch
                           accessibilityLabel="Require admin approval for new team members"
                           disabled={teamPolicySaving}
                           value={teamPolicySettings.requireAdminApproval}
                           onValueChange={(value) => void saveTeamPolicy('requireAdminApproval', value)}
-                          trackColor={{ false: colors.muted, true: activeAccent }}
-                          thumbColor="#FFFFFF"
                         />
                       </View>
                     </View>
@@ -4370,15 +4338,13 @@ export default function ChatThreadScreen() {
                       <Ionicons name="notifications-outline" size={18} color={colors.foreground} />
                       <Text style={[styles.settingsRowLabel, { color: colors.foreground }]}>Mute Chat</Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       value={isMuted}
                       onValueChange={(val) => {
                         Haptics.selectionAsync();
                         setIsMuted(val);
                         void saveConversationSettings(val, disappearingMsg);
                       }}
-                      trackColor={{ false: colors.muted, true: activeAccent }}
-                      thumbColor="#FFFFFF"
                     />
                   </View>
 
@@ -4492,7 +4458,7 @@ export default function ChatThreadScreen() {
                       <Ionicons name="cloud-download-outline" size={18} color={colors.foreground} />
                       <Text style={[styles.settingsRowLabel, { color: colors.foreground }]}>Auto-Download Media</Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       value={autoDownload}
                       onValueChange={(val) => {
                         Haptics.selectionAsync();
@@ -4501,8 +4467,6 @@ export default function ChatThreadScreen() {
                           Alert.alert('Could not save media setting', error instanceof Error ? error.message : 'Please try again.');
                         });
                       }}
-                      trackColor={{ false: colors.muted, true: activeAccent }}
-                      thumbColor="#FFFFFF"
                     />
                   </View>
                 </View>

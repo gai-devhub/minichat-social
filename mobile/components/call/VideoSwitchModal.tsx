@@ -4,7 +4,7 @@ import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserAvatar } from '@/components/UserAvatar';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useColors } from '@/hooks/useColors';
 
 export interface VideoSwitchModalProps {

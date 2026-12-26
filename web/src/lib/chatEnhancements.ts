@@ -105,3 +105,37 @@ export function computeChatStreak(
     emoji,
   };
 }
+
+// ─── Local Per-Chat Drafts (never sent to backend) ──────────────────────────
+
+const WEB_CHAT_DRAFTS_KEY = '@minichat_web_chat_drafts_v1';
+
+export function readWebChatDrafts(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(WEB_CHAT_DRAFTS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getWebChatDraft(conversationId?: string | null): string {
+  if (!conversationId) return '';
+  return readWebChatDrafts()[conversationId] ?? '';
+}
+
+export function saveWebChatDraft(conversationId: string | undefined | null, text: string): Record<string, string> {
+  const current = readWebChatDrafts();
+  if (!conversationId) return current;
+  if (text.trim().length > 0) {
+    current[conversationId] = text;
+  } else {
+    delete current[conversationId];
+  }
+  try {
+    localStorage.setItem(WEB_CHAT_DRAFTS_KEY, JSON.stringify(current));
+  } catch {
+    // ignore quota errors
+  }
+  return current;
+}

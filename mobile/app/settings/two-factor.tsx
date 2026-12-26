@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useAuth } from '@/context/auth-context';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -195,12 +195,12 @@ export default function TwoFactorScreen() {
         </View>
 
         {/* Actions */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>VERIFICATION</Text>
           <View style={[styles.listContainer, { borderColor: colors.border }]}>
             {isEnabled ? (
               <>
-                <Pressable style={styles.listRow} onPress={openSetPassword}>
+                <Pressable style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]} onPress={openSetPassword}>
                   <View style={styles.rowLeft}>
                     <Ionicons name="key-outline" size={20} color={colors.foreground} style={{ marginRight: 12 }} />
                     <Text style={[styles.rowLabel, { color: colors.foreground }]}>Change Password</Text>
@@ -208,7 +208,7 @@ export default function TwoFactorScreen() {
                   <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
                 </Pressable>
                 <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
-                <Pressable style={styles.listRow} onPress={openDisable}>
+                <Pressable style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]} onPress={openDisable}>
                   <View style={styles.rowLeft}>
                     <Ionicons name="shield-outline" size={20} color="#EF4444" style={{ marginRight: 12 }} />
                     <Text style={[styles.rowLabel, { color: '#EF4444' }]}>Turn Off Verification</Text>
@@ -217,7 +217,7 @@ export default function TwoFactorScreen() {
                 </Pressable>
               </>
             ) : (
-              <Pressable style={styles.listRow} onPress={openSetPassword}>
+              <Pressable style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]} onPress={openSetPassword}>
                 <View style={styles.rowLeft}>
                   <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} style={{ marginRight: 12 }} />
                   <Text style={[styles.rowLabel, { color: colors.primary }]}>Set Up Verification</Text>
@@ -235,7 +235,7 @@ export default function TwoFactorScreen() {
 
         {/* Recovery Email */}
         {isEnabled && (
-          <View style={styles.sectionWrap}>
+          <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
             <Text style={[styles.sectionTitle, { color: colors.primary }]}>RECOVERY</Text>
             <View style={[styles.listContainer, { borderColor: colors.border }]}>
               <View style={styles.emailRow}>
@@ -274,7 +274,7 @@ export default function TwoFactorScreen() {
         )}
 
         {/* How it works */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>HOW IT WORKS</Text>
           {[
             { icon: 'phone-portrait-outline', text: 'You log in with your email and password as usual.' },

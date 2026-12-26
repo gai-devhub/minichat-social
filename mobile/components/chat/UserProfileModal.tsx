@@ -17,9 +17,9 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
-import { UserAvatar } from '@/components/UserAvatar';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import {
   EducationEntry,
   SocialLinkEntry,

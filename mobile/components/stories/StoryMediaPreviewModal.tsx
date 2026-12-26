@@ -7,8 +7,9 @@ import {
   ActivityIndicator, Animated, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode, VideoStillFrame } from '@/components/common/AppVideo';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 
 export interface StatusMediaPreviewItem {
@@ -361,74 +362,31 @@ export function StatusMediaPreviewModal({
           ]}
         >
           <View style={[styles.captionAndConfirmRow, { gap: compact ? 8 : 10 }]}>
-            <View
-              style={[
-                styles.captionWrapper,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  height: compact ? 36 : 44,
-                  borderRadius: compact ? 18 : 22,
-                  paddingLeft: compact ? 12 : 16,
-                  paddingRight: compact ? 6 : 8,
-                },
-              ]}
-            >
-              <TextInput
-                value={captions[activeIndex] || ''}
-                onChangeText={(text) => onChangeCaption(activeIndex, text)}
-                placeholder=""
-                style={[
-                  styles.captionInput,
-                  {
-                    color: colors.foreground,
-                    paddingRight: compact ? 28 : 34,
-                    fontSize: compact ? 14 : 16,
-                    lineHeight: compact ? 18 : 20,
-                  },
-                ]}
-                multiline={false}
-                returnKeyType="done"
-                textAlignVertical="center"
-                maxLength={500}
-              />
-              {!captions[activeIndex] && (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.captionPlaceholder,
-                    { left: compact ? 12 : 16, right: compact ? 34 : 42 },
-                  ]}
+            <ExpandingMessageInput
+              compact={compact}
+              value={captions[activeIndex] || ''}
+              onChangeText={(text) => onChangeCaption(activeIndex, text)}
+              placeholder="Add a caption..."
+              maxLength={500}
+              rightAccessory={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={emojiPickerVisible ? 'Close emoji picker' : 'Open emoji picker'}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setEmojiPickerVisible((open) => !open);
+                  }}
+                  style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+                  hitSlop={8}
                 >
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: colors.scheme === 'light' ? '#5F6765' : colors.mutedForeground,
-                      fontSize: compact ? 14 : 16,
-                      lineHeight: compact ? 18 : 20,
-                    }}
-                  >
-                    Add a caption...
-                  </Text>
-                </View>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={emojiPickerVisible ? 'Close emoji picker' : 'Open emoji picker'}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setEmojiPickerVisible((open) => !open);
-                }}
-                style={[styles.captionEmojiIcon, { right: compact ? 8 : 12, width: compact ? 24 : 28 }]}
-                hitSlop={8}
-              >
-                {emojiPickerVisible ? (
-                  <KeyboardGlyphIcon size={compact ? 17 : 20} color={colors.primary} />
-                ) : (
-                  <Ionicons name="happy-outline" size={compact ? 17 : 20} color={colors.mutedForeground} />
-                )}
-              </Pressable>
-            </View>
+                  {emojiPickerVisible ? (
+                    <KeyboardGlyphIcon size={compact ? 17 : 20} color={colors.primary} />
+                  ) : (
+                    <Ionicons name="happy-outline" size={compact ? 17 : 20} color={colors.mutedForeground} />
+                  )}
+                </Pressable>
+              }
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={isSending ? 'Sending status' : 'Send status'}

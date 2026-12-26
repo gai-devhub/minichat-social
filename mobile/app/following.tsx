@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
+import { BackButton } from '@/components/common/BackButton';
 import { FollowPeopleView } from '@/components/stories/FollowPeopleView';
 import { StatusStory, StoryViewerModal } from '@/components/stories';
 import { Text } from '@/context/theme-context';

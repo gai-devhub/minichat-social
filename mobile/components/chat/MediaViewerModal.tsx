@@ -10,8 +10,8 @@ import {
   ActivityIndicator, Animated, Alert, Dimensions, Easing, Keyboard, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, Pressable, Share, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
-import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/EmojiKeyboardDrawer';
-import { ModalCloseButton } from '@/components/ModalCloseButton';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { usePreventScreenCapture } from '@/utils/screenProtection';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');

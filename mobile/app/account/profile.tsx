@@ -22,12 +22,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Contacts from 'expo-contacts/legacy';
 import * as ImagePicker from 'expo-image-picker';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
 import { AvailabilityPopover } from '@/components/AvailabilityPopover';
 import { FloatingSaveButton } from '@/components/FloatingSaveButton';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { StatusStory, StoryViewerModal } from '@/components/stories';
-import { UserAvatar } from '@/components/UserAvatar';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import {
   EducationEntry,
   SocialLinkEntry,

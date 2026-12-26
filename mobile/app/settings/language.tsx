@@ -94,7 +94,7 @@ export default function LanguageScreen() {
             return (
               <React.Fragment key={lang.id}>
                 <Pressable
-                  style={styles.listRow}
+                  style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}
                   onPress={() => void handleSelectLanguage(lang.id)}
                 >
                   <View style={styles.rowLeft}>

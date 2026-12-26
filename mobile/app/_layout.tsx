@@ -15,8 +15,8 @@ import { ChatProvider } from '@/context/chat-context';
 import { CallProvider } from '@/context/call-context';
 import { ThemeProvider } from '@/context/theme-context';
 import { GlobalCallManager } from '@/components/call';
-import { GlobalDoodleBackground } from '@/components/ChatDoodleBackground';
-import { SeasonalAmbientOverlay } from '@/components/SeasonalDecor';
+import { GlobalDoodleBackground } from '@/components/common/ChatDoodleBackground';
+import { SeasonalAmbientOverlay } from '@/components/common/SeasonalDecor';
 
 const queryClient = new QueryClient();
 

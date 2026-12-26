@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
+import { BackButton } from '@/components/common/BackButton';
 import { CreateReelModal, ReelsFeed, StatusStory } from '@/components/stories';
 import { Text, TextInput } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';

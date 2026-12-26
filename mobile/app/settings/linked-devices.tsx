@@ -218,7 +218,7 @@ export default function LinkedDevicesScreen() {
         ) : null}
 
         {/* Linked Devices */}
-        <View style={styles.sectionWrap}>
+        <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary }]}>LINKED DEVICES</Text>
           {loadingSessions ? (
             <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 16 }} />

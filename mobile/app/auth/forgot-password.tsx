@@ -15,9 +15,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniChatAppIcon, resolveAppIconId } from '@/components/AppIcons';
-import { BackButton } from '@/components/BackButton';
-import { useActiveOccasion } from '@/components/SeasonalDecor';
+import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
+import { BackButton } from '@/components/common/BackButton';
+import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 
