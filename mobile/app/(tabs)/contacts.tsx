@@ -120,22 +120,47 @@ export default function ContactsScreen() {
         sort: Contacts.SortTypes.FirstName,
       });
       const seen = new Set<string>();
+      const byPhoneKey = new Map<string, PhoneContactItem>();
       const normalized: PhoneContactItem[] = [];
       for (const c of data || []) {
         const displayName = (c.name || [c.firstName, c.lastName].filter(Boolean).join(' ')).trim();
         const primaryPhone = c.phoneNumbers?.find((p) => p.number?.trim())?.number?.trim();
         const primaryEmail = c.emails?.find((e) => e.email?.trim())?.email?.trim();
         if (!displayName && !primaryPhone && !primaryEmail) continue;
-        const dedupeKey = `${displayName.toLowerCase()}|${(primaryPhone || '').replace(/\s+/g, '')}|${(primaryEmail || '').toLowerCase()}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        normalized.push({
-          id: String(c.id || dedupeKey),
+
+        const digits = normalizePhoneDigits(primaryPhone);
+        const phoneKey = digits.length >= 9 ? digits.slice(-9) : digits.length >= 7 ? digits : '';
+        const item: PhoneContactItem = {
+          id: String(c.id || `${displayName}|${phoneKey || primaryEmail}`),
           name: displayName || primaryPhone || primaryEmail || 'Contact',
           phone: primaryPhone,
           email: primaryEmail,
           imageUri: c.imageAvailable && c.image?.uri ? c.image.uri : undefined,
-        });
+        };
+
+        if (phoneKey) {
+          const existing = byPhoneKey.get(phoneKey);
+          if (existing) {
+            // Prefer the longer/cleaner name (e.g. "Gilbert Asare" over "Gil🫂") and preserve any image/email
+            const existingAlpha = existing.name.replace(/[^a-zA-Z0-9 ]/g, '').trim().length;
+            const nextAlpha = item.name.replace(/[^a-zA-Z0-9 ]/g, '').trim().length;
+            if (nextAlpha > existingAlpha) {
+              existing.name = item.name;
+              existing.phone = item.phone || existing.phone;
+            }
+            if (!existing.imageUri && item.imageUri) existing.imageUri = item.imageUri;
+            if (!existing.email && item.email) existing.email = item.email;
+            continue;
+          }
+          byPhoneKey.set(phoneKey, item);
+          normalized.push(item);
+          continue;
+        }
+
+        const dedupeKey = `${displayName.toLowerCase()}|${(primaryEmail || '').toLowerCase()}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        normalized.push(item);
       }
 
       const phoneNumbers = normalized
@@ -388,58 +413,34 @@ export default function ContactsScreen() {
       rows.push({ kind: 'self', id: '__saved_messages__' });
     }
 
-    const filteredContacts = (q
-      ? contacts.filter((c) => {
-          const uname = (c.user.username || '').toLowerCase().replace(/^@/, '');
-          const phoneDigits = normalizePhoneDigits((c.user as any).phone);
-          return (
-            (c.nickname || '').toLowerCase().includes(q) ||
-            c.user.full_name.toLowerCase().includes(q) ||
-            uname.includes(q) ||
-            (qDigits.length >= 4 && phoneDigits.includes(qDigits))
-          );
-        })
-      : [...contacts]
-    ).sort((a, b) =>
-      (a.nickname || a.user.full_name).localeCompare(b.nickname || b.user.full_name, undefined, {
-        sensitivity: 'base',
-      }),
-    );
+    // Build ONE unified deduplicated list (device phone contacts + any saved MiniChat contacts not in phonebook)
+    const phoneMatchedUserIds = new Set<string>();
+    const seenMatchedIds = new Set<string>();
+    const unifiedPhone: PhoneContactItem[] = [];
 
-    if (filteredContacts.length > 0) {
-      const groupedContacts = new Map<string, ContactItem[]>();
-      for (const item of filteredContacts) {
-        const letter = getLetterKey(item.nickname || item.user.full_name);
-        const list = groupedContacts.get(letter);
-        if (list) list.push(item);
-        else groupedContacts.set(letter, [item]);
+    for (const p of phoneContacts) {
+      if (p.matchedUser?.id) {
+        if (seenMatchedIds.has(p.matchedUser.id)) continue;
+        seenMatchedIds.add(p.matchedUser.id);
+        phoneMatchedUserIds.add(p.matchedUser.id);
       }
-      const sortedLetters = Array.from(groupedContacts.keys()).sort(compareLetters);
-      for (const letter of sortedLetters) {
-        const items = groupedContacts.get(letter)!;
-        const groupKey = `app_${letter}`;
-        const collapsed = !q && Boolean(collapsedLetters[groupKey]);
-        rows.push({
-          kind: 'letter',
-          id: `__letter_${groupKey}__`,
-          groupKey,
-          letter,
-          count: items.length,
-          collapsed,
-        });
-        if (!collapsed) {
-          for (const item of items) {
-            rows.push({ kind: 'contact', id: item.id, item });
-          }
-        }
-      }
+      unifiedPhone.push(p);
     }
 
-    const savedUserIds = new Set(contacts.map((c) => c.user.id));
+    for (const c of contacts) {
+      if (phoneMatchedUserIds.has(c.user.id)) continue;
+      phoneMatchedUserIds.add(c.user.id);
+      unifiedPhone.push({
+        id: `contact_${c.id}`,
+        name: c.nickname || c.user.full_name,
+        phone: (c.user as any).phone || undefined,
+        imageUri: c.user.avatar_url || undefined,
+        matchedUser: c.user,
+      });
+    }
 
     const filteredPhone = (q
-      ? phoneContacts.filter((p) => {
-          if (p.matchedUser && savedUserIds.has(p.matchedUser.id)) return false;
+      ? unifiedPhone.filter((p) => {
           const pDigits = normalizePhoneDigits(p.phone);
           const matchedUname = (p.matchedUser?.username || (p.isSelf ? user?.username : '') || '').toLowerCase().replace(/^@/, '');
           const matchedName = (p.matchedUser?.full_name || (p.isSelf ? user?.fullName : '') || '').toLowerCase();
@@ -452,18 +453,11 @@ export default function ContactsScreen() {
             (matchedName && matchedName.includes(q))
           );
         })
-      : phoneContacts.filter((p) => !(p.matchedUser && savedUserIds.has(p.matchedUser.id)))
+      : unifiedPhone
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
     if (q && globalMatches.length > 0) {
-      const shownPhoneUserIds = new Set(
-        filteredPhone
-          .map((p) => p.matchedUser?.id)
-          .filter((id): id is string => Boolean(id)),
-      );
-      const extraUsers = globalMatches.filter(
-        (p) => !savedUserIds.has(p.id) && !shownPhoneUserIds.has(p.id),
-      );
+      const extraUsers = globalMatches.filter((p) => !phoneMatchedUserIds.has(p.id));
       if (extraUsers.length > 0) {
         rows.push({
           kind: 'section',
@@ -507,7 +501,7 @@ export default function ContactsScreen() {
     }
 
     return rows;
-  }, [contacts, phoneContacts, globalMatches, matchesSelfQuery, query, collapsedLetters]);
+  }, [contacts, phoneContacts, globalMatches, matchesSelfQuery, query, collapsedLetters, user?.username, user?.fullName]);
 
   const showSelfInDiscover = useMemo(
     () => Boolean(query.trim()) && matchesSelfQuery(query),
