@@ -309,8 +309,8 @@ def send_account_created_email(
         except Exception:
             pass
 
-    display_user = target_username or (name or email.split("@")[0])
-    subject = f"Welcome to MiniChat, {display_user}" if display_user else "Welcome to MiniChat"
+    display_name = (name or "").strip() or target_username or ""
+    subject = f"Welcome to MiniChat, {display_name}" if display_name else "Welcome to MiniChat"
     html_content, text_content = render_account_created_email(email=email, name=name, username=target_username)
     return _send_email_message(
         subject=subject,
@@ -436,7 +436,7 @@ def render_otp_verification_email(
     clean_code = "".join(ch for ch in str(code) if ch.isdigit())[:6].ljust(6, "0")
     digits = list(clean_code)
     target_identifier = (identifier or email).strip()
-    display_name = (name or "").strip() or (email.split("@")[0].replace(".", " ").title() if "@" in email else "MiniChat User")
+    display_name = (name or "").strip()
     ref_id = uuid.uuid4().hex[:8].upper()
 
     if purpose == "registration":

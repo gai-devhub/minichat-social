@@ -487,12 +487,14 @@ def read_users_me(
 @router.put("/me", response_model=schemas.UserMeOut)
 def update_user_me(
     user_in: schemas.UserUpdate,
+    background_tasks: BackgroundTasks,
     current_user: models.UserAccount = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ) -> Any:
     """
     Update current user profile information and persist to database.
     """
+    was_onboarding_placeholder = (current_user.full_name or "").strip() == "MiniChat User"
     update_data = user_in.model_dump(exclude_unset=True)
 
     # Validate and normalize username if provided
@@ -545,6 +547,25 @@ def update_user_me(
             detail="The username or email is already in use.",
         ) from error
     db.refresh(current_user)
+
+    # Send the welcome email once onboarding/profile setup finishes (when the
+    # placeholder "MiniChat User" name is replaced with the user's real name
+    # and chosen @username).
+    now_has_real_name = (
+        bool((current_user.full_name or "").strip())
+        and (current_user.full_name or "").strip() != "MiniChat User"
+    )
+    has_real_email = (
+        bool(current_user.email)
+        and not str(current_user.email).endswith("@phone.minichat.local")
+    )
+    if was_onboarding_placeholder and now_has_real_name and has_real_email:
+        background_tasks.add_task(
+            _send_account_created_email_safely,
+            current_user.email,
+            current_user.full_name,
+            current_user.username,
+        )
 
     if "availability_status" in update_data:
         try:
@@ -2255,7 +2276,11 @@ def request_auth_otp(
             code=code,
             channel="email",
             identifier=normalized,
-            name=(existing_user.username or existing_user.full_name) if existing_user else normalized.split("@")[0],
+            name=(
+                (existing_user.full_name or existing_user.username)
+                if (existing_user and (existing_user.full_name or "").strip() != "MiniChat User")
+                else None
+            ),
             expire_minutes=10,
             purpose="registration" if not existing_user else "login",
         )
@@ -2411,14 +2436,8 @@ def verify_auth_otp(
             db.rollback()
             raise HTTPException(status_code=409, detail="Could not create account. Please try again.") from err
         db.refresh(user)
-
-        if channel == "email":
-            background_tasks.add_task(
-                _send_account_created_email_safely,
-                user.email,
-                user.full_name,
-                user.username,
-            )
+        # Welcome email is sent once the user completes Profile Setup via PUT /api/auth/me
+        # so it greets them with their chosen full name and @username.
 
     # Record active session if device info provided
     if payload.device_name:

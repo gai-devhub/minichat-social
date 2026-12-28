@@ -26,9 +26,9 @@
             <td align="center" style="padding-bottom: 6px;">
               <h1 class="header-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #0F172A; letter-spacing: -0.4px; line-height: 1.25; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
                 {% if purpose == 'registration' %}
-                  Verify your {% if channel == 'phone' %}phone{% else %}email{% endif %},<br>{{ name }}!
+                  {% if name %}Verify your {% if channel == 'phone' %}phone{% else %}email{% endif %},<br>{{ name }}!{% else %}Verify your {% if channel == 'phone' %}phone{% else %}email{% endif %}!{% endif %}
                 {% else %}
-                  Sign in to MiniChat,<br>{{ name }}!
+                  {% if name %}Sign in to MiniChat,<br>{{ name }}!{% else %}Sign in to MiniChat!{% endif %}
                 {% endif %}
               </h1>
             </td>

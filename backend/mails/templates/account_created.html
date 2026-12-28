@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>Welcome to MiniChat, {{ username }}!</title>
+  <title>Welcome to MiniChat, {{ name or username }}!</title>
   {% include "components/styles.html" %}
 </head>
 <body style="margin: 0; padding: 0; background-color: #FFFFFF; width: 100% !important; -webkit-text-size-adjust: 100%;">
@@ -25,7 +25,7 @@
           <tr>
             <td align="center" style="padding-bottom: 6px;">
               <h1 class="header-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #0F172A; letter-spacing: -0.4px; line-height: 1.25; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                Welcome to MiniChat,<br>{{ username }}!
+                Welcome to MiniChat,<br>{{ name or username }}!
               </h1>
             </td>
           </tr>
@@ -62,7 +62,7 @@
                                   USERNAME
                                 </div>
                                 <div style="font-size: 13px; font-weight: 700; color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                                  {{ username }}
+                                  @{{ username.lstrip('@') }}
                                 </div>
                               </td>
                             </tr>
