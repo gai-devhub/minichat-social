@@ -295,7 +295,9 @@ export default function OtpVerifyScreen() {
               {errorMessage}
             </Text>
           ) : null}
+        </View>
 
+        <View style={styles.footer}>
           {/* Resend Row */}
           <Pressable
             onPress={handleResend}
@@ -318,9 +320,7 @@ export default function OtpVerifyScreen() {
                 : "Didn't receive code? Resend"}
             </Text>
           </Pressable>
-        </View>
 
-        <View style={styles.footer}>
           <Pressable
             onPress={() => void submitCode(digits.join(''))}
             disabled={isVerifying || digits.join('').length < 6}
@@ -362,8 +362,9 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 22,
+    paddingTop: 64,
   },
   content: {
     width: '100%',
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 8,
+    marginTop: 28,
   },
   otpHalf: {
     flexDirection: 'row',
@@ -441,6 +442,7 @@ const styles = StyleSheet.create({
   resendRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 8,
   },
@@ -453,6 +455,7 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     alignSelf: 'center',
     marginTop: 18,
+    gap: 12,
   },
   verifyBtn: {
     height: 50,
