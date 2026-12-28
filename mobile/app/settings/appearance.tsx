@@ -1110,7 +1110,7 @@ export default function AppearanceScreen() {
                         <View style={{ flex: 1, gap: 2 }}>
                           <Text
                             style={[
-                              styles.fontModalItemName,
+                              styles.actionTitle,
                               {
                                 color: isSelected ? colors.primary : colors.foreground,
                                 fontFamily: isSelected ? colors.systemFontFamilyBold : colors.systemFontFamily,

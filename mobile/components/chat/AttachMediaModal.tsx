@@ -421,7 +421,7 @@ export function AttachMediaModal({
     Haptics.selectionAsync();
     onClose();
     if (onOpenAgenda) onOpenAgenda();
-    else router.push('/agenda');
+    else router.push('/agenda' as never);
   };
 
   return (

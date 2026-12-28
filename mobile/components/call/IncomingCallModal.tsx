@@ -132,13 +132,13 @@ export function IncomingCallModal({
             />
           ) : null}
 
-          {/* Soft readability scrim so blurred photo shows through clearly */}
+          {/* Soft dark scrim matching VoiceCallModal so blurred photo keeps a consistent tone */}
           <View
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: isDark ? 'rgba(11, 15, 20, 0.48)' : 'rgba(248, 246, 242, 0.52)',
+                backgroundColor: 'rgba(11, 15, 20, 0.48)',
               },
             ]}
           />
@@ -163,7 +163,7 @@ export function IncomingCallModal({
                 styles.typeBadgeText,
                 compact && styles.typeBadgeTextCompact,
                 {
-                  color: colors.foreground,
+                  color: 'rgba(255, 255, 255, 0.75)',
                   fontFamily: colors.systemFontFamilyBold,
                 },
               ]}
@@ -189,7 +189,7 @@ export function IncomingCallModal({
                 styles.callerName,
                 compact && styles.callerNameCompact,
                 {
-                  color: colors.foreground,
+                  color: '#FFFFFF',
                   fontFamily: colors.systemFontFamilyBold,
                 },
               ]}
@@ -215,11 +215,11 @@ export function IncomingCallModal({
             )}
 
             {Boolean(teamName) && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8, marginBottom: compact ? 10 : 14, paddingHorizontal: compact ? 10 : 12, paddingVertical: compact ? 4 : 6, borderRadius: compact ? 14 : 18, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8, marginBottom: compact ? 10 : 14, paddingHorizontal: compact ? 10 : 12, paddingVertical: compact ? 4 : 6, borderRadius: compact ? 14 : 18, backgroundColor: 'rgba(255,255,255,0.12)' }}>
                 <UserAvatar url={teamAvatarUrl} name={teamName || 'Team'} showStatusDot={false} size={compact ? 20 : 24} shape="squircle" />
                 <View style={{ alignItems: 'flex-start' }}>
-                  <Text style={{ color: colors.mutedForeground, fontSize: compact ? 9 : 10, fontFamily: colors.systemFontFamily }}>Calling from</Text>
-                  <Text style={{ color: colors.foreground, fontSize: compact ? 11 : 12, fontFamily: colors.systemFontFamilyBold }} numberOfLines={1}>
+                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: compact ? 9 : 10, fontFamily: colors.systemFontFamily }}>Calling from</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: compact ? 11 : 12, fontFamily: colors.systemFontFamilyBold }} numberOfLines={1}>
                     {teamName}{teamUsername ? ` · ${teamUsername.startsWith('@') ? teamUsername : `@${teamUsername}`}` : ''}
                   </Text>
                 </View>

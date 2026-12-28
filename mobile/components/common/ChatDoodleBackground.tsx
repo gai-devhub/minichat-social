@@ -290,7 +290,7 @@ export function GlobalDoodleBackground() {
   }
 
   const root = segments[0];
-  const sub = segments[1];
+  const sub = (segments as string[])[1];
   const isHiddenOnRoute =
     root === 'reels' ||
     root === 'chat' ||
