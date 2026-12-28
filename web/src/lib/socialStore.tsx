@@ -82,6 +82,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [typingUserIds, setTypingUserIds] = useState<Record<string, string[]>>({});
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
+  const availabilityRef = useRef(user?.availability_status);
+  availabilityRef.current = user?.availability_status;
 
   const activeConversationRef = useRef<string | undefined>(undefined);
   activeConversationRef.current = activeConversationId;
@@ -189,7 +191,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
                 m.text?.trim().startsWith('{"type":"coffee_match"'),
             ),
           );
-        if (event.type === 'new_message' && !incoming.is_me) {
+        const isDnd = (availabilityRef.current || '').trim().toLowerCase() === 'do not disturb';
+        if (event.type === 'new_message' && !incoming.is_me && !isDnd) {
           if (isCoffeeMessage) {
             playCoffeeRingtone();
           } else {
@@ -199,6 +202,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (
           event.type === 'new_message' &&
           !incoming.is_me &&
+          !isDnd &&
           document.visibilityState === 'hidden' &&
           typeof Notification !== 'undefined' &&
           Notification.permission === 'granted' &&
@@ -338,7 +342,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setConversations((current) =>
           current.map((conversation) =>
             conversation.peer_user_id === event.user_id
-              ? { ...conversation, online: event.online }
+              ? {
+                  ...conversation,
+                  online: event.online,
+                  ...(event.availability_status !== undefined
+                    ? { availability_status: event.availability_status }
+                    : {}),
+                }
               : conversation,
           ),
         );

@@ -24,6 +24,7 @@ interface AvatarProps {
   size?: AvatarSize;
   tone?: AvatarTone;
   online?: boolean;
+  availabilityStatus?: string | null;
   showPresence?: boolean;
 }
 
@@ -33,6 +34,7 @@ export function Avatar({
   size = 'md',
   tone,
   online = false,
+  availabilityStatus,
   showPresence = false,
 }: AvatarProps) {
   const resolvedSrc = resolveMediaUrl(src);
@@ -71,9 +73,20 @@ export function Avatar({
           initials(name)
         )}
       </span>
-      {showPresence && (
-        <span className={`avatar__presence${online ? '' : ' is-offline'}`} />
-      )}
+      {showPresence && (() => {
+        const avail = (availabilityStatus || '').trim().toLowerCase();
+        if (avail === 'appear offline') return null;
+        const statusMod = !online
+          ? ' is-offline'
+          : avail === 'do not disturb'
+            ? ' is-dnd'
+            : avail === 'away'
+              ? ' is-away'
+              : avail === 'busy'
+                ? ' is-busy'
+                : '';
+        return <span className={`avatar__presence${statusMod}`} />;
+      })()}
     </span>
   );
 }

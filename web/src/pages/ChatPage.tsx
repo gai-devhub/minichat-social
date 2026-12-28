@@ -1230,7 +1230,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                   });
                 }}
               >
-                <Avatar name={conversation.name} src={conversation.avatar_url} online={conversation.online} showPresence={!conversation.is_team} />
+                <Avatar name={conversation.name} src={conversation.avatar_url} online={conversation.online} availabilityStatus={conversation.availability_status} showPresence={!conversation.is_team} />
                 <span className="list__body">
                   <span className="list__title">
                     <span className="list__title-text">{conversation.name}</span>
@@ -1425,13 +1425,19 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                     onClick={() => setInfoConversation(selected)}
                     aria-label={selected.is_team ? 'Open team info' : 'Open contact info'}
                   >
-                    <Avatar name={selected.name} src={selected.avatar_url} online={selected.online} showPresence={!selected.is_team} />
+                    <Avatar name={selected.name} src={selected.avatar_url} online={selected.online} availabilityStatus={selected.availability_status} showPresence={!selected.is_team} />
                     <div className="chat__thread-titles">
                       <div className="chat__thread-name">{selected.name}</div>
                       <div className="chat__thread-sub">
                         {(typingUserIds[selected.id] ?? []).some((id) => id !== user?.id)
                           ? <TypingIndicator />
-                          : (selected.is_team ? `${selected.members.length} members` : selected.online ? 'Online' : selected.profile_role || 'Conversation')}
+                          : (selected.is_team
+                              ? `${selected.members.length} members`
+                              : selected.online && (selected.availability_status || '').trim().toLowerCase() !== 'appear offline'
+                                ? (['do not disturb', 'away', 'busy'].includes((selected.availability_status || '').trim().toLowerCase())
+                                    ? selected.availability_status
+                                    : 'Online')
+                                : selected.profile_role || 'Conversation')}
                       </div>
                     </div>
                   </button>

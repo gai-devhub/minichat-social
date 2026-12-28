@@ -759,6 +759,18 @@ body {
   opacity: 0.5;
 }
 
+.avatar__presence.is-dnd {
+  background: #ef4444;
+}
+
+.avatar__presence.is-away {
+  background: #f59e0b;
+}
+
+.avatar__presence.is-busy {
+  background: #f97316;
+}
+
 /* ------------------------------------------------------------
    Chips, pills, tags
    ------------------------------------------------------------ */

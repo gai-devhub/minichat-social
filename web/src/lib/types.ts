@@ -156,6 +156,7 @@ export interface Conversation {
   peer_user_id?: string | null;
   profile_role?: string | null;
   online: boolean;
+  availability_status?: string | null;
   avatar_tone?: string | null;
   conversation_type?: ConversationType;
   is_team: boolean;

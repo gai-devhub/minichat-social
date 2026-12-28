@@ -36,7 +36,7 @@ export type RealtimeEvent =
   | { type: 'message_hidden_for_user'; conversation_id: string; message_id: string }
   | { type: 'messages_read'; conversation_id: string; reader_id: string }
   | { type: 'conversation_history_cleared'; conversation_id: string }
-  | { type: 'presence_update'; user_id: string; username: string; online: boolean }
+  | { type: 'presence_update'; user_id: string; username: string; online: boolean; availability_status?: string }
   | { type: 'typing'; conversation_id: string; user_id: string; is_typing: boolean }
   | { type: 'message_rejected'; conversation_id?: string; reason: string }
   | { type: 'call_rejected'; reason: string }
@@ -240,6 +240,9 @@ function normalizeEvent(payload: Record<string, unknown>): RealtimeEvent {
         user_id: String(payload.user_id ?? ''),
         username: String(payload.username ?? ''),
         online: Boolean(payload.online),
+        ...(payload.availability_status !== undefined && payload.availability_status !== null
+          ? { availability_status: String(payload.availability_status) }
+          : {}),
       };
     case 'typing':
       return {

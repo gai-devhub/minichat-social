@@ -313,10 +313,21 @@ def _format_connected_devices(identity_key: str) -> str:
 active_calls: Dict[str, dict] = {}
 
 
-async def broadcast_presence(user_id: UUID, username: str, online: bool) -> None:
+async def broadcast_presence(
+    user_id: UUID,
+    username: str,
+    online: bool,
+    availability_status: Optional[str] = None,
+) -> None:
     """Send a user's connection state to the people in their conversations."""
     db = SessionLocal()
     try:
+        if availability_status is None:
+            sender_user = db.query(models.UserAccount).filter_by(id=user_id).first()
+            availability_status = (sender_user.availability_status if sender_user else None) or "Show Active"
+        avail_clean = availability_status.strip() or "Show Active"
+        effective_online = False if avail_clean.lower() == "appear offline" else bool(online)
+
         memberships = db.query(models.ConversationMember).filter_by(user_id=user_id).all()
         recipient_sockets = set()
         for membership in memberships:
@@ -342,7 +353,8 @@ async def broadcast_presence(user_id: UUID, username: str, online: bool) -> None
         "type": "presence_update",
         "user_id": str(user_id),
         "username": username,
-        "online": online,
+        "online": effective_online,
+        "availability_status": avail_clean,
     }
     for recipient_socket in list(recipient_sockets):
         if recipient_socket.client_state != WebSocketState.CONNECTED:
@@ -377,11 +389,21 @@ async def send_peer_presence_snapshot(websocket: WebSocket, user_id: UUID) -> No
                     peers_by_id[str(peer_user.id)] = peer_user
 
         for peer_user in peers_by_id.values():
+            peer_avail = (peer_user.availability_status or "Show Active").strip()
+            peer_is_online = (
+                False
+                if peer_avail.lower() == "appear offline"
+                else bool(
+                    connected_clients.get(str(peer_user.id).lower())
+                    or connected_clients.get(peer_user.username.lower())
+                )
+            )
             await websocket.send_json({
                 "type": "presence_update",
                 "user_id": str(peer_user.id),
                 "username": peer_user.username,
-                "online": bool(connected_clients.get(peer_user.username.lower())),
+                "online": peer_is_online,
+                "availability_status": peer_avail,
             })
     finally:
         db.close()
@@ -488,9 +510,16 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         try:
             connected_user = presence_db.query(models.UserAccount).filter_by(id=user_account.id).first()
             if connected_user:
-                connected_user.is_online = True
+                connected_avail = (connected_user.availability_status or "Show Active").strip()
+                effective_online = connected_avail.lower() != "appear offline"
+                connected_user.is_online = effective_online
                 presence_db.commit()
-                await broadcast_presence(connected_user.id, connected_user.username, True)
+                await broadcast_presence(
+                    connected_user.id,
+                    connected_user.username,
+                    effective_online,
+                    connected_avail,
+                )
                 await send_peer_presence_snapshot(websocket, connected_user.id)
         except Exception as presence_err:
             presence_db.rollback()
@@ -1121,10 +1150,16 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
             try:
                 disconnected_user = presence_db.query(models.UserAccount).filter_by(id=user_account.id).first()
                 if disconnected_user:
+                    disconnected_avail = (disconnected_user.availability_status or "Show Active").strip()
                     disconnected_user.is_online = False
                     disconnected_user.last_seen_at = models.utcnow()
                     presence_db.commit()
-                    await broadcast_presence(disconnected_user.id, disconnected_user.username, False)
+                    await broadcast_presence(
+                        disconnected_user.id,
+                        disconnected_user.username,
+                        False,
+                        disconnected_avail,
+                    )
             except Exception as presence_err:
                 presence_db.rollback()
                 print(f"Error updating offline status for {user_id}: {presence_err}")
