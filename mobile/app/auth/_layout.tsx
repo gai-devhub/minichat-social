@@ -15,6 +15,8 @@ export default function AuthLayout() {
       <Stack.Screen name="phone-verify" />
       <Stack.Screen name="otp-verify" />
       <Stack.Screen name="restore-backup" />
+      <Stack.Screen name="restoring-backup" />
+      <Stack.Screen name="restore-profile" />
       <Stack.Screen name="profile-setup" />
       <Stack.Screen name="two-step-verify" />
       <Stack.Screen name="passcode-verify" />

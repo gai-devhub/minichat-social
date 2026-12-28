@@ -53,6 +53,26 @@ export interface InspectedBackupFile {
   rawEnvelope: any;
 }
 
+export interface PendingRestoreJob {
+  backup: InspectedBackupFile;
+  passphrase?: string;
+  providerLabel?: string;
+}
+
+let pendingRestoreJob: PendingRestoreJob | null = null;
+
+export function setPendingRestoreJob(job: PendingRestoreJob | null): void {
+  pendingRestoreJob = job;
+}
+
+export function getPendingRestoreJob(): PendingRestoreJob | null {
+  return pendingRestoreJob;
+}
+
+export function clearPendingRestoreJob(): void {
+  pendingRestoreJob = null;
+}
+
 const TOKEN_STORAGE_KEY = '@minichat_access_token';
 const BACKUP_PASSPHRASE_HINT_KEY = '@minichat_backup_e2e_enabled';
 

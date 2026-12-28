@@ -30,7 +30,7 @@ import {
   inspectBackupFile,
   listLocalBackups,
   pickBackupFromCloudDrive,
-  restoreFromBackupEnvelope,
+  setPendingRestoreJob,
   verifyBackupE2eSecret,
 } from '@/services/chatBackupService';
 
@@ -52,9 +52,7 @@ export default function RestoreBackupScreen() {
   const [passphrase, setPassphrase] = useState('');
   const [showPassphrase, setShowPassphrase] = useState(false);
 
-  const [restoring, setRestoring] = useState(false);
   const [backingUpNow, setBackingUpNow] = useState(false);
-  const [restoreProgressText, setRestoreProgressText] = useState('');
   const [completeMsg, setCompleteMsg] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -141,35 +139,16 @@ export default function RestoreBackupScreen() {
       return;
     }
 
-    setRestoring(true);
     setErrorMessage('');
-    setRestoreProgressText(
-      selectedBackup.isEncrypted ? 'Decrypting backup...' : 'Preparing backup...'
-    );
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    setTimeout(() => {
-      setRestoreProgressText('Restoring messages & contacts...');
-    }, 450);
+    setPendingRestoreJob({
+      backup: selectedBackup,
+      passphrase: selectedBackup.isEncrypted ? passphrase.trim() : undefined,
+      providerLabel: getProviderDisplayName(selectedBackup.provider || serverMeta?.provider),
+    });
 
-    const res = await restoreFromBackupEnvelope(
-      selectedBackup.rawEnvelope,
-      selectedBackup.isEncrypted ? passphrase : undefined
-    );
-
-    setRestoring(false);
-    setRestoreProgressText('');
-
-    if (!res.success) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setErrorMessage(res.error || 'Could not restore backup.');
-      return;
-    }
-
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCompleteMsg(
-      res.message ||
-        `Restored ${res.restoredMessages ?? 0} messages across ${res.restoredConversations ?? 0} chats.`
-    );
+    router.push('/auth/restoring-backup' as any);
   };
 
   const executeBackupNow = async (verifiedSecret?: string) => {
@@ -450,7 +429,7 @@ export default function RestoreBackupScreen() {
               {!checking && (serverMeta?.current_messages_count ?? 0) >= 0 && (
                 <Pressable
                   onPress={handleBackUpNowPress}
-                  disabled={backingUpNow || restoring}
+                  disabled={backingUpNow}
                   style={[styles.pickerBtn, { backgroundColor: colors.card, borderColor: colors.primary + '55' }]}
                 >
                   {backingUpNow ? (
@@ -500,10 +479,10 @@ export default function RestoreBackupScreen() {
             <>
               <Pressable
                 onPress={handleRestore}
-                disabled={restoring || backingUpNow}
+                disabled={backingUpNow}
                 style={({ pressed }) => [
                   styles.primaryBtn,
-                  { opacity: restoring || backingUpNow ? 0.7 : pressed ? 0.88 : 1 },
+                  { opacity: backingUpNow ? 0.7 : pressed ? 0.88 : 1 },
                 ]}
               >
                 <LinearGradient
@@ -512,22 +491,13 @@ export default function RestoreBackupScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.primaryBtnGradient}
                 >
-                  {restoring ? (
-                    <>
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                      <Text style={styles.primaryBtnText}>
-                        {restoreProgressText || 'Restoring...'}
-                      </Text>
-                    </>
-                  ) : (
-                    <Text style={styles.primaryBtnText}>
-                      {selectedBackup ? 'Restore Backup' : 'Select Backup to Restore'}
-                    </Text>
-                  )}
+                  <Text style={styles.primaryBtnText}>
+                    {selectedBackup ? 'Restore Backup' : 'Select Backup to Restore'}
+                  </Text>
                 </LinearGradient>
               </Pressable>
 
-              <Pressable onPress={handleSkip} disabled={restoring || backingUpNow} style={styles.skipBtn}>
+              <Pressable onPress={handleSkip} disabled={backingUpNow} style={styles.skipBtn}>
                 <Text style={[styles.skipText, { color: colors.mutedForeground }]}>
                   Skip
                 </Text>
