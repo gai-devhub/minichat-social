@@ -59,6 +59,47 @@ const NATIVE_ICON_MAP: Record<ConcreteAppIconId, string | null> = {
   obsidian_chrome: 'ObsidianChrome',
 };
 
+let pendingNativeIconJob: Promise<{ status: 'applied' | 'unsupported' | 'failed'; error?: string }> | null = null;
+let lastRequestedNativeIcon: string | null | undefined = undefined;
+
+export async function applyNativeAppIcon(
+  resolvedId: ConcreteAppIconId,
+  force = false,
+): Promise<{ status: 'applied' | 'unsupported' | 'failed'; error?: string }> {
+  const altIcons = getAlternateAppIconsModule();
+  if (!altIcons?.supportsAlternateIcons || !altIcons.setAlternateAppIcon) {
+    return { status: 'unsupported' };
+  }
+  const targetNativeName = NATIVE_ICON_MAP[resolvedId] ?? null;
+
+  // Avoid firing duplicate concurrent UIApplication.setAlternateIconName calls
+  if (!force && pendingNativeIconJob && lastRequestedNativeIcon === targetNativeName) {
+    return pendingNativeIconJob;
+  }
+
+  lastRequestedNativeIcon = targetNativeName;
+
+  const run = async (): Promise<{ status: 'applied' | 'unsupported' | 'failed'; error?: string }> => {
+    try {
+      const currentNativeName = altIcons.getAppIconName?.() ?? null;
+      if (currentNativeName !== targetNativeName) {
+        await altIcons.setAlternateAppIcon!(targetNativeName);
+      }
+      return { status: 'applied' };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { status: 'failed', error: msg };
+    } finally {
+      pendingNativeIconJob = null;
+    }
+  };
+
+  pendingNativeIconJob = pendingNativeIconJob
+    ? pendingNativeIconJob.then(run, run)
+    : run();
+  return pendingNativeIconJob;
+}
+
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = '@mini-chat/theme-preference';
@@ -379,22 +420,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   // Dynamically sync native iOS/Android Home Screen icon with active occasion or user selection
   useEffect(() => {
     if (!prefsHydrated) return;
-    const altIcons = getAlternateAppIconsModule();
-    if (!altIcons?.supportsAlternateIcons || !altIcons.setAlternateAppIcon) return;
     const activeOcc = resolveActiveOccasion(
       systemPrefs.seasonalAnimations ?? true,
       systemPrefs.seasonalOverride ?? 'auto',
     );
     const resolvedId = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOcc?.id ?? null);
-    const targetNativeName = NATIVE_ICON_MAP[resolvedId] ?? null;
-    try {
-      const currentNativeName = altIcons.getAppIconName?.() ?? null;
-      if (currentNativeName !== targetNativeName) {
-        void altIcons.setAlternateAppIcon(targetNativeName).catch(() => {});
-      }
-    } catch {
-      // ignore if native module unavailable on web/unsupported runtime
-    }
+    void applyNativeAppIcon(resolvedId);
   }, [
     prefsHydrated,
     systemPrefs.appIcon,

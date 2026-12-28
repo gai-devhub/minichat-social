@@ -132,6 +132,12 @@ export function AppearancePanel() {
   const [fontPopoverAnchor, setFontPopoverAnchor] = useState<'preview-chat' | 'display-system' | null>(null);
   const [fontSearch, setFontSearch] = useState('');
   const [offlineEnabled, setOfflineEnabled] = useState<boolean>(() => getOfflineSendMode());
+  const savedAppIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+  const [draftAppIcon, setDraftAppIcon] = useState<AppIconId>(savedAppIcon);
+
+  useEffect(() => {
+    setDraftAppIcon(savedAppIcon);
+  }, [savedAppIcon]);
   const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
     month: '',
     used: 0,
@@ -774,16 +780,47 @@ export function AppearancePanel() {
 
             {/* Custom App Icon Gallery (16 Icons: Auto + Classic + 8 Occasions + 7 Styles) */}
             {(() => {
-              const selectedIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+              const selectedIcon: AppIconId = draftAppIcon;
+              const hasIconChanges = draftAppIcon !== savedAppIcon;
               const autoResolved = resolveAppIconId('auto');
+              const handleSaveAppIcon = () => {
+                updateSystemPrefs({ appIcon: draftAppIcon });
+                const label =
+                  draftAppIcon === 'auto'
+                    ? 'Auto (seasonal)'
+                    : APP_ICON_CATALOG.find((i) => i.id === draftAppIcon)?.name ?? 'Classic';
+                notify(`App icon updated to ${label}`);
+              };
               return (
                 <div className="seasonal-picker-box">
                   <div className="seasonal-picker-box__head">
                     <span className="seasonal-picker-box__title">App Icon ({APP_ICON_CATALOG.length} Styles)</span>
-                    <span className="seasonal-picker-box__sub">
-                      {selectedIcon === 'auto'
-                        ? 'Auto-switches for holidays'
-                        : `Selected: ${APP_ICON_CATALOG.find((i) => i.id === selectedIcon)?.name ?? 'Classic'}`}
+                    <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+                      <span className="seasonal-picker-box__sub">
+                        {selectedIcon === 'auto'
+                          ? 'Auto-switches for holidays'
+                          : `Selected: ${APP_ICON_CATALOG.find((i) => i.id === selectedIcon)?.name ?? 'Classic'}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSaveAppIcon}
+                        aria-label="Save app icon"
+                        title="Save app icon"
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: '999px',
+                          border: '1px solid var(--border)',
+                          background: hasIconChanges ? 'var(--primary)' : 'var(--card)',
+                          color: hasIconChanges ? '#fff' : 'var(--primary)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Check size={15} strokeWidth={2.5} />
+                      </button>
                     </span>
                   </div>
                   <div className="app-icon-grid" role="radiogroup" aria-label="App icon">
@@ -792,10 +829,7 @@ export function AppearancePanel() {
                       role="radio"
                       aria-checked={selectedIcon === 'auto'}
                       className={`app-icon-tile${selectedIcon === 'auto' ? ' is-active' : ''}`}
-                      onClick={() => {
-                        updateSystemPrefs({ appIcon: 'auto' });
-                        notify('App icon set to Auto (seasonal)');
-                      }}
+                      onClick={() => setDraftAppIcon('auto')}
                     >
                       <MiniChatAppIcon iconId={autoResolved} size={44} />
                       <span>Auto</span>
@@ -809,10 +843,7 @@ export function AppearancePanel() {
                           role="radio"
                           aria-checked={active}
                           className={`app-icon-tile${active ? ' is-active' : ''}`}
-                          onClick={() => {
-                            updateSystemPrefs({ appIcon: icon.id });
-                            notify(`App icon updated to ${icon.name}`);
-                          }}
+                          onClick={() => setDraftAppIcon(icon.id)}
                         >
                           <MiniChatAppIcon iconId={icon.id} size={44} />
                           <span>{icon.name}</span>

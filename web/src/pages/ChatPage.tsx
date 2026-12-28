@@ -14,7 +14,7 @@ import { GroupProfileModal } from '../components/chat/GroupProfileModal';
 import { ChannelInfoModal } from '../components/chat/ChannelInfoModal';
 import { StartConversationDrawer } from '../components/chat/StartConversationDrawer';
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
-import { ChatDateJump, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
+import { ChatDateJump, OfflineModeFloatingBadge, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
 import { MarkdownText } from '../components/chat/MarkdownText';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
@@ -22,9 +22,12 @@ import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
 import { MessageTick } from '../components/chat/MessageTick';
 import {
   flushOfflineOutbox,
+  getLocalOfflineQuota,
   getOfflineSendMode,
   sendOfflineEmergencyText,
+  setOfflineSendMode,
   syncOfflineQuota,
+  type OfflineQuotaState,
 } from '../services/offlineMessaging';
 import {
   encodeEphemeralText,
@@ -240,6 +243,20 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
       active = false;
     };
   }, [aiChatOpen]);
+  const [offlineMode, setOfflineMode] = useState<boolean>(() => getOfflineSendMode());
+  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>(() => getLocalOfflineQuota());
+
+  useEffect(() => {
+    void syncOfflineQuota().then(setOfflineQuota);
+    const onOfflineChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<boolean>).detail;
+      setOfflineMode(typeof detail === 'boolean' ? detail : getOfflineSendMode());
+      void syncOfflineQuota().then(setOfflineQuota);
+    };
+    window.addEventListener('minichat:offline-mode-changed', onOfflineChange);
+    return () => window.removeEventListener('minichat:offline-mode-changed', onOfflineChange);
+  }, []);
+
   const updateTypingState = useChatTyping(selected?.id, sendTyping);
   const statusDockItems = useMemo(() => {
     const items = (storiesQuery.data ?? []).filter((story) => !(
@@ -597,8 +614,9 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
             : `Sent offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`,
         );
         playMessageCue('sent');
+        setOfflineQuota(offlineRes.quota);
         void flushOfflineOutbox();
-        void syncOfflineQuota();
+        void syncOfflineQuota().then(setOfflineQuota);
         return;
       }
 
@@ -2220,6 +2238,15 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
           } catch (error) {
             notifyError(error instanceof Error ? error.message : 'Could not delete status');
           }
+        }}
+      />
+      <OfflineModeFloatingBadge
+        visible={offlineMode}
+        quota={offlineQuota}
+        onGoOnline={() => {
+          setOfflineMode(false);
+          setOfflineSendMode(false);
+          notify('Switched back to Online Mode');
         }}
       />
     </>
