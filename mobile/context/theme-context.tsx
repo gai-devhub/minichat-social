@@ -246,12 +246,13 @@ export const Text = forwardRef<any, TextProps & FontOverride>(function ThemedTex
   ref,
 ) {
   const { systemFont, compactUi } = useThemePreference();
-  const compactStyle = preserveFont ? undefined : resolveCompactTextStyle(compactUi, style, false);
+  const flat = !preserveFont && style ? StyleSheet.flatten(style as any) : undefined;
+  const compactStyle = preserveFont ? undefined : resolveCompactTextStyleFromFlat(compactUi, flat, false);
   return (
     <NativeText
       ref={ref}
       {...props}
-      style={preserveFont ? style : [style, { fontFamily: resolveSystemFont(systemFont, style) }, compactStyle]}
+      style={preserveFont ? style : [style, { fontFamily: resolveSystemFontFromFlat(systemFont, flat) }, compactStyle]}
     />
   );
 });
@@ -261,12 +262,13 @@ export const TextInput = forwardRef<any, TextInputProps & FontOverride>(function
   ref,
 ) {
   const { systemFont, compactUi } = useThemePreference();
-  const compactStyle = preserveFont ? undefined : resolveCompactTextStyle(compactUi, style, true);
+  const flat = !preserveFont && style ? StyleSheet.flatten(style as any) : undefined;
+  const compactStyle = preserveFont ? undefined : resolveCompactTextStyleFromFlat(compactUi, flat, true);
   return (
     <NativeTextInput
       ref={ref}
       {...props}
-      style={preserveFont ? style : [style, { fontFamily: resolveSystemFont(systemFont, style) }, compactStyle]}
+      style={preserveFont ? style : [style, { fontFamily: resolveSystemFontFromFlat(systemFont, flat) }, compactStyle]}
     />
   );
 });
