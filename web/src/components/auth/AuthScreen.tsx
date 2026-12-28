@@ -1082,12 +1082,12 @@ export function AuthScreen() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 <div>
                   <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' }}>
-                    Set or reset
+                    Reset
                     <br />
                     your password
                   </h1>
                   <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-fg)' }}>
-                    MiniChat · Create a password for Web &amp; Desktop
+                    MiniChat · Verify your email to change your password
                   </p>
                 </div>
 
@@ -1273,7 +1273,7 @@ export function AuthScreen() {
                             cursor: 'pointer',
                           }}
                         >
-                          Forgot / Set password?
+                          Forgot password?
                         </button>
                         <button
                           type="button"

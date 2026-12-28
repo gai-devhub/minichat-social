@@ -67,7 +67,7 @@ const SETTINGS_GROUPS = [
       { key: 'two-factor', label: 'Two-step verification', icon: <ShieldCheck size={15} />, color: '#22C55E' },
       { key: 'active-sessions', label: 'Active sessions', icon: <MonitorSmartphone size={15} />, color: '#F97316' },
       { key: 'connected-accounts', label: 'Connected accounts', icon: <Link2 size={15} />, color: '#A855F7' },
-      { key: 'change-password', label: 'Password', icon: <KeyRound size={15} />, color: '#64748B' },
+      { key: 'change-password', label: 'Change Password', icon: <KeyRound size={15} />, color: '#64748B' },
     ],
   },
 ] as const;
