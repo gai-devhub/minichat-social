@@ -201,12 +201,14 @@ export default function RestoreProfileScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.content}>
+        <View style={styles.headerSection}>
           <Text style={[styles.title, { color: colors.foreground }]}>Profile info</Text>
           <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
             Confirm your restored profile and edit your username if you&apos;d like.
           </Text>
+        </View>
 
+        <View style={styles.content}>
           {/* Profile Avatar */}
           <Pressable
             onPress={handleChoosePhoto}
@@ -315,6 +317,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 16,
   },
+  headerSection: {
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    paddingTop: 20,
+  },
   content: {
     flex: 1,
     justifyContent: 'center',
@@ -322,6 +331,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     alignSelf: 'center',
+    paddingBottom: 62,
   },
   title: {
     fontFamily: 'Outfit_700Bold',
@@ -336,7 +346,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
     maxWidth: 310,
-    marginBottom: 32,
   },
   avatarWrap: {
     width: 112,
