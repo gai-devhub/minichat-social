@@ -44,7 +44,10 @@ export type RealtimeEvent =
   | { type: 'unknown'; payload: Record<string, unknown> };
 
 function detectClientDevice(): 'desktop' | 'web' {
-  if (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent)) {
+  if (
+    (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent)) ||
+    (typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || window.location.protocol === 'tauri:'))
+  ) {
     return 'desktop';
   }
   return 'web';

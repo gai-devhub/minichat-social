@@ -6,145 +6,81 @@ The backend is built with **FastAPI** (`backend/app/main.py`) and exposes intera
 
 ## 5.1 Router Modules (`backend/app/routers/`)
 
-### API Gateway & Modular Router Topology
-
 ```mermaid
 flowchart LR
-    Client["Mobile / Web / Desktop Clients"] --> MW["FastAPI Middleware (CORS + GZip)"]
-    MW --> R1["/api/auth (Identity, 2FA, QR, Settings)"]
-    MW --> R2["/api/chats (DMs, Groups, Channels, Calls)"]
-    MW --> R3["/api/contacts (Contacts, Discover, Match Phones)"]
-    MW --> R4["/api/status (24h Ephemeral Stories)"]
-    MW --> R5["/api/agenda (Calendar & Meetings)"]
-    MW --> R6["/api/coffee (Weekly Coffee Matching)"]
-    MW --> R7["/api/notifications (Alerts & Read State)"]
-    MW --> R8["/api/org & /api/management (Directory & Announcements)"]
-    MW --> R9["/api/upload (S3 / R2 / Local Media)"]
+    Client["Mobile / Web / Tauri Desktop Clients"] --> MW["FastAPI Middleware (CORS + GZip)"]
+    MW --> R1["/api/auth (OTP, Login, Profile, 2FA, QR, Backup, Data)"]
+    MW --> R2["/api/chats (DMs, Groups, Channels, Ephemeral, Offline, Calls)"]
+    MW --> R3["/api/contacts (Contacts, Discover, Match Phones, Block)"]
+    MW --> R4["/api/status (24h Stories, 24h Notes, Personalized Feed)"]
+    MW --> R5["/api/reels (Vertical Reels, Likes, Comments, Saves)"]
+    MW --> R6["/api/notifications (Alerts & Read State)"]
+    MW --> R7["/api/upload (S3 / R2 / Local Media + Presigned Redirect)"]
+    MW --> R8["/api/ai (AI Chat Assistant)"]
+    MW --> R9["/api/link-preview (URL Metadata & Favicons)"]
 ```
 
 | Router File | Prefix | Tag |
 | --- | --- | --- |
 | `auth.py` | `/api/auth` | Authentication |
-| `chats.py` | `/api/chats` | Chats & Messaging |
-| `status.py` | `/api/status` | Status Stories |
-| `agenda.py` | `/api/agenda` | Agenda & Meetings |
-| `coffee.py` | `/api/coffee` | Coffee Breaks |
-| `notifications.py` | `/api/notifications` | Notifications |
-| `organization.py` | `/api/org` | Organization & Companies |
-| `management.py` | `/api/management/announcements` | Management Announcements |
-| `upload.py` | `/api/upload` | Media Upload |
 | `contacts.py` | `/api/contacts` | Contacts & Social Graph |
-
-### Standard Authenticated REST Request Lifecycle
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant MW as GZip / CORS Middleware
-    participant Auth as get_current_user (JWT)
-    participant Router as Domain Router
-    participant DB as SQLAlchemy (Primary / Read Replica)
-    participant WS as ws_manager (Redis Pub/Sub)
-
-    Client->>MW: HTTP Request + Bearer JWT
-    MW->>Auth: Decode & verify HS256 token (uid / sub)
-    alt Invalid or expired JWT
-        Auth-->>Client: 401 Unauthorized
-    else Valid JWT
-        Auth->>DB: Load UserAccount
-        Auth->>Router: Inject current_user + validated Pydantic payload
-        Router->>DB: Execute indexed query / write transaction
-        opt Real-time event needed
-            Router->>WS: schedule_targeted_broadcast(member_keys, event)
-        end
-        Router-->>MW: Pydantic response model
-        MW-->>Client: Compressed JSON (200 / 201)
-    end
-```
+| `chats.py` | `/api/chats` | Chats & Messaging |
+| `notifications.py` | `/api/notifications` | Notifications |
+| `status.py` | `/api/status` | Status Stories & Notes |
+| `reels.py` | `/api/reels` | Reels |
+| `upload.py` | `/api/upload` | Media Upload |
+| `ai.py` | `/api/ai` | AI Assistant |
+| `link_preview.py` | `/api/link-preview` | Link Previews |
 
 ---
 
 ## 5.2 Endpoint Inventory by Domain
 
-### Authentication & Account (`/api/auth`)
-- **Registration**: `POST /register/request-code`, `POST /register/verify-code`
-- **Login**: `POST /login`, `POST /login/link/request`, `POST /login/link/verify`
+### Authentication, OTP, Profile & Account (`/api/auth`)
+- **OTP Auth**: `POST /otp/request` (generic `"Verify your email!"` greeting for new accounts), `POST /otp/verify` (creates placeholder account without premature welcome email)
+- **Registration & Login**: `POST /register/request-code`, `POST /register/verify-code`, `POST /login`, `POST /login/link/request`, `POST /login/link/verify`
 - **Password Reset**: `POST /forgot-password`, `POST /verify-reset-code`, `POST /reset-password`
-- **Profile & Privacy**: `GET /me`, `PUT /me`, `GET /privacy`, `PUT /privacy`, `GET /users/{identifier}`, `GET /public/profile/{username}`
-- **Two-Step Verification**: `GET /two-step`, `POST /two-step/setup`, `POST /two-step/change`, `POST /two-step/disable`, `POST /two-step/verify`
+- **Profile, Availability & Privacy**: `GET /me`, `PUT /me` (completes Profile Setup & queues Welcome email when `"MiniChat User"` transitions to real full name; broadcasts `presence_update` on `availability_status` change), `GET /privacy`, `PUT /privacy`, `GET /language`, `PUT /language`, `GET /users/{identifier}`, `GET /public/profile/{username}`
+- **Two-Step Verification & Security Keys**: `GET /two-step`, `POST /two-step/setup`, `POST /two-step/change`, `POST /two-step/disable`, `POST /two-step/verify`, `/security-keys`
 - **Sessions & QR Device Linking**: `GET /sessions`, `POST /sessions/sync`, `DELETE /sessions/{session_id}`, `DELETE /sessions`, `POST /qr/session`, `GET /qr/session/{session_id}`, `POST /qr/approve`, `POST /qr/regenerate`, `GET /qr/profile`, `GET /qr/devices`, `DELETE /qr/devices/{device_id}`
+- **Cloud Backups**: `GET /backup/settings`, `PUT /backup/settings`, `POST /backup/run`, `POST /backup/restore`
 - **Data & Account Lifecycle**: `GET /data-settings`, `PUT /data-settings`, `POST /data/export`, `POST /data/clear-cache`, `POST /data/clear-chat-media/{conversation_id}`, `DELETE /account`
 - **Email Template Inspection**: `GET /email-templates`, `GET /email-preview`
 
-### Chats, Messages & Calls (`/api/chats`)
-- **Conversations**: `GET /`, `POST /`, `DELETE /{conversation_id}`, `PATCH /{conversation_id}/settings`, `PUT /{conversation_id}/policies`, `GET /weekly-activity`
-- **Messages**: `GET /{conversation_id}/messages`, `POST /{conversation_id}/messages`, `PATCH /{conversation_id}/messages/{message_id}`, `DELETE /{conversation_id}/messages/{message_id}`, `DELETE /{conversation_id}/messages`, `PATCH /{conversation_id}/messages/{message_id}/pin`, `PUT /{conversation_id}/messages/{message_id}/reaction`, `POST /{conversation_id}/read`, `GET /{conversation_id}/shared-media`
+### Chats, Messages, Ephemeral Media, Offline Quota & Calls (`/api/chats`)
+- **Conversations, Groups & Channels**: `GET /`, `POST /`, `POST /groups`, `POST /channels`, `POST /saved`, `GET /discover?type=channel`, `POST /join/{invite_code}`, `POST /{conversation_id}/subscribe`, `POST /{conversation_id}/leave`, `DELETE /{conversation_id}`, `PATCH /{conversation_id}/settings`, `PATCH /{conversation_id}/member-state`, `PUT /{conversation_id}/policies`, `GET /search`
+- **Messages**: `GET /{conversation_id}/messages`, `POST /{conversation_id}/messages`, `PATCH /{conversation_id}/messages/{message_id}`, `DELETE /{conversation_id}/messages/{message_id}`, `DELETE /{conversation_id}/messages`, `PATCH /{conversation_id}/messages/{message_id}/pin`, `PUT /{conversation_id}/messages/{message_id}/reaction`, `POST /{conversation_id}/messages/{message_id}/forward`, `POST /{conversation_id}/messages/{message_id}/poll-vote`, `POST /{conversation_id}/read`
+- **View Once / View Twice & Shared Media**:
+  - `POST /{conversation_id}/messages/{message_id}/open-ephemeral` — increments `ephemeral_views_used`, broadcasts `message_updated`, and schedules S3 media purge (`expires_at = now + 30m`) once all allowed views are consumed (keeping the `"Opened"` / `"Viewed"` stub in chat).
+  - `GET /{conversation_id}/shared-media` — returns shared media, files, and links, explicitly **excluding** all `[[view:1]]` / `[[view:2]]` ephemeral items.
+- **Offline Emergency Texts (Mobile)**: `GET /offline-quota`, `POST /offline-send` (250 texts/month).
 - **Members & Blocking**: `POST /{conversation_id}/members`, `DELETE /{conversation_id}/members/{member_id}`, `POST /{conversation_id}/members/{member_id}/block`, `POST /{conversation_id}/block`, `DELETE /{conversation_id}/block`
-- **Call Logs**: `POST /calls`, `PUT /calls/{call_id}`
+- **Call Logs**: `GET /calls`, `POST /calls`, `PUT /calls/{call_id}`
 
-### Channel Discovery, Visibility & Invite Flow
+### Contacts & Discovery (`/api/contacts`)
+- `GET /`, `POST /`, `PATCH /{contact_id}`, `DELETE /{contact_id}` — Contact list & favorites
+- `GET /discover?q=...` — Indexed `@username` / full-name / phone search
+- `POST /match-phones` — Normalized device phonebook matching (`phone_digits` & `phone_last9`)
+- `POST /block/{user_id}`, `DELETE /block/{user_id}` — User blocking
 
-```mermaid
-flowchart TD
-    Req["GET /api/chats/discover"] --> Filter{"Channel Visibility?"}
-    Filter -->|Public Channel| ShowAll["Visible to All Users (Unjoined Ranked First)"]
-    Filter -->|Private Channel| CheckMem{"Is Current User a Member?"}
-    CheckMem -->|Yes| ShowMember["Included in User's List"]
-    CheckMem -->|No| Hide["Hidden from Public Discover"]
-
-    Admin["Channel / Group Admin"] --> Gen["POST /api/chats/{id}/invite"]
-    Gen --> Code["Generate / Rotate invite_code"]
-    Code --> Share["Members Copy or Share https://minichat.app/join/{code}"]
-    Share --> Join["New User Joins via Code -> Broadcast channel_membership_updated"]
-```
-
-### Status Stories (`/api/status`)
-- `GET /` — Active (non-expired) status feed
-- `POST /` — Create text, photo, video, or audio story
-- `PATCH /{status_id}` — Update story
-- `DELETE /{status_id}` — Delete story and associated media
+### Status Stories, Notes & Feed (`/api/status`)
+- `GET /`, `POST /`, `PATCH /{status_id}`, `DELETE /{status_id}` — Active ephemeral status stories
 - `POST /{status_id}/like`, `POST /{status_id}/comment`, `POST /{status_id}/view`
-- `GET /settings`, `PUT /settings` — Story privacy settings
+- `GET /notes`, `POST /notes`, `DELETE /notes` — 24-hour Notes
+- `GET /feed?mode=for_you|following`, `GET /interests/me`, `PUT /interests/me` — Personalized feed (excludes `BlockedUser` entries)
+- `GET /settings`, `PUT /settings` — Story lifetime & audience privacy settings
 
-### Agenda (`/api/agenda`)
-- `GET /`, `POST /`, `PUT /{item_id}`, `DELETE /{item_id}` — Manage calendar/agenda items and conversation-linked meetings.
-
-### Coffee Breaks (`/api/coffee`)
-- `GET /matches` — List user's coffee matches
-- `GET /matches/{match_id}` — Fetch match details
-- `POST /matches/{match_id}/response` — Accept or decline a match
-- `POST /matches/{match_id}/feedback` — Submit post-break rating, comments, and meet-again preference
-
-### Management Announcements (`/api/management/announcements`)
-- `GET /`, `POST /`, `GET /{announcement_id}`, `POST /{announcement_id}/likes`, `DELETE /{announcement_id}`
+### Reels (`/api/reels`)
+- `GET /`, `POST /`, `DELETE /{reel_id}` — Vertical short-form video feed & creation
+- `POST /{reel_id}/like`, `GET /POST /{reel_id}/comments`, `POST /{reel_id}/repost`, `POST /{reel_id}/save`
 
 ### Notifications (`/api/notifications`)
 - `GET /`, `POST /`, `PATCH /{notification_id}/read`, `POST /mark-all-read`, `DELETE /clear-read`, `DELETE /{notification_id}`
 
-### Organization (`/api/org`)
-- `GET /companies` — List companies (**JI Holdings**, **JI Tech**, **JI Tour**, **JI Aid**)
-- `GET /directory` — Searchable employee directory
+### Media Upload & Presigned Redirects (`/api/upload`)
+- `POST /` — Multipart file upload to S3/R2/MinIO (or `backend/uploads/` fallback)
+- `GET /media/{object_key:path}` — Issues a `302 Found` redirect to a short-lived presigned S3 URL (or local file)
 
-### Media Upload (`/api/upload`)
-- `POST /` — Multipart file upload returning a public S3 or `/uploads/...` URL.
-
-### Indexed Contact Discovery & Phonebook Sync Sequence
-
-```mermaid
-sequenceDiagram
-    participant Mobile as Mobile Client (5-min Cache)
-    participant API as /api/contacts
-    participant DB as PostgreSQL (phone_digits & pg_trgm)
-
-    Mobile->>API: POST /api/contacts/match-phones (device phone numbers)
-    API->>API: Normalize digits & extract last 9 digits
-    API->>DB: SELECT users WHERE phone_digits IN (...) OR phone_last9 IN (...)
-    DB-->>API: Matched MiniChat accounts (O(1) B-Tree lookup)
-    API->>DB: Auto-insert missing Contact rows & update people_connected_count
-    API-->>Mobile: { matches, contacts_count }
-
-    Mobile->>API: GET /api/contacts/discover?q=@g.asare (Read Replica)
-    API->>DB: GIN pg_trgm search on username/full_name + indexed phone_digits
-    DB-->>API: Matching PublicProfileOut list
-    API-->>Mobile: 200 OK (7-12 ms)
-```
+### AI Assistant (`/api/ai`) & Link Previews (`/api/link-preview`)
+- `GET /api/ai/messages`, `POST /api/ai/messages`, `DELETE /api/ai/messages`
+- `GET /api/link-preview?url=...` — Fetches title, description, preview image, and site favicon

@@ -1,50 +1,47 @@
 # 3. Architecture Overview
 
-**Mini Chat** is a multi-platform, real-time collaboration suite structured as a monorepo containing a Python FastAPI backend, a React + Vite + Electron desktop/web client, and a React Native + Expo mobile client.
+**MiniChat Social** is a multi-platform, real-time consumer messaging and social media suite structured as a monorepo containing a Python FastAPI backend, a React 19 + Vite 8 + **Tauri v2** web/desktop client, and a React Native 0.86 + Expo SDK 57 mobile client.
 
 ---
 
 ## 3.1 Repository Layout
 
 ```text
-mini-chat/
+minichat-social/
 ├── .github/
 │   └── workflows/
-│       └── desktop-release.yml   # Tag-triggered macOS DMG & Windows NSIS CI/CD
+│       └── desktop-release.yml   # Tag-triggered macOS & Windows desktop CI/CD
 ├── backend/
 │   ├── app/
-│   │   ├── main.py               # FastAPI app, lifespan, background workers, WebSocket hub
-│   │   ├── database.py           # SQLAlchemy engine & SessionLocal
-│   │   ├── models.py             # 34 ORM models mapped to PostgreSQL
-│   │   ├── schemas.py            # Pydantic request/response schemas
-│   │   ├── auth.py               # JWT & password hashing helpers
+│   │   ├── main.py               # FastAPI app, lifespan, 3 background workers, WebSocket hub
+│   │   ├── database.py           # SQLAlchemy 2.0 engine, read replica & SessionLocal
+│   │   ├── models.py             # 36 ORM models mapped to PostgreSQL
+│   │   ├── schemas.py            # Pydantic v2 request/response schemas
+│   │   ├── auth.py               # JWT & bcrypt password hashing helpers
 │   │   ├── crypto.py             # AES-256-GCM encryption + EncryptedText TypeDecorator
-│   │   ├── storage.py            # S3/R2/MinIO + local uploads storage abstraction
-│   │   ├── ws_manager.py         # Connected WebSocket registry & broadcast helpers
-│   │   ├── coffee_matching.py    # Weekly coffee-break pairing algorithm
-│   │   └── routers/              # 9 modular API routers
-│   ├── mails/                    # SMTP mailer & Jinja2 HTML/TXT templates
+│   │   ├── storage.py            # S3/R2/MinIO presigned URLs + local uploads fallback & auto-delete hooks
+│   │   ├── ws_manager.py         # Connected WebSocket registry, multi-device tracking & Redis Pub/Sub fan-out
+│   │   └── routers/              # 9 modular API routers (auth, contacts, chats, notifications, status, reels, upload, ai, link_preview)
+│   ├── mails/                    # SMTP mailer & Jinja2 HTML/TXT templates (OTP, welcome, reset, login link)
 │   ├── 001_chat.sql              # Reference SQL schema
-│   ├── init_db.py                # Schema reset, creation & org/default user seeding
+│   ├── init_db.py                # Schema creation & baseline setup
 │   ├── migrate_encrypt_messages.py # One-time migration to encrypt legacy plaintext rows
 │   └── requirements.txt
 ├── web/
-│   ├── electron/
-│   │   ├── main.cjs              # Electron BrowserWindow & security configuration
-│   │   └── refresh-mac.sh        # Local macOS build & ~/Applications installer
+│   ├── src-tauri/                # Tauri v2 Rust desktop shell (macOS .app/.dmg & Windows)
 │   ├── src/
 │   │   ├── AppRoot.tsx           # Root router & authenticated shell
-│   │   ├── pages/                # 10 top-level pages (Chat, Story, Agenda, Break, etc.)
-│   │   ├── components/           # Modular UI components by domain
-│   │   ├── services/             # Typed HTTP & WebSocket client modules
-│   │   └── lib/                  # Contexts, theme, router, audio feedback, types
-│   └── package.json              # Vite 8, React 19, Electron 33, electron-builder 25
+│   │   ├── pages/                # 7 pages (Chat, Story, ManageStories, Profile, PublicProfile, Settings, VerifyLink)
+│   │   ├── components/           # Modular UI components (auth, chat, common, profile, settings, status)
+│   │   ├── services/             # 12 typed HTTP, WebSocket & media preload services
+│   │   └── lib/                  # Contexts (Auth, Theme, Call, SocialStore), i18n, router, audio, occasions
+│   └── package.json              # Vite 8, React 19, TypeScript 6, Tauri v2
 ├── mobile/
-│   ├── app/                      # Expo Router file-based screens & (tabs) layout
-│   ├── components/               # Native & shared UI components
+│   ├── app/                      # Expo Router screens: (tabs)/, account/, auth/, chat/, settings/, reels, calls, ai-chat
+│   ├── components/               # Native & shared UI components (chat/, common/, stories/, call/, legal/)
 │   ├── context/                  # Auth, Chat, Call, Passcode, Theme providers
-│   ├── services/                 # API URL, media cache, upload, coffee, tones
-│   └── package.json              # Expo ~57, React Native 0.86, Reanimated 4.5
+│   ├── services/                 # API URL, mediaPreload, upload, offlineMessaging, dataSettings, tones
+│   └── package.json              # Expo ~57.0.31, React Native 0.86.3, expo-alternate-app-icons
 └── docs/                         # System & codebase documentation
 ```
 
@@ -55,90 +52,61 @@ mini-chat/
 ```mermaid
 flowchart LR
     subgraph Clients
-        M["Mobile App (Expo / React Native)"]
-        W["Web App (React + Vite)"]
-        E["Desktop App (Electron 33)"]
+        M["Mobile App (Expo SDK 57 / RN 0.86)"]
+        W["Web App (React 19 + Vite 8)"]
+        D["Desktop App (Tauri v2 macOS / Windows)"]
     end
 
     subgraph Backend["Backend (FastAPI + Uvicorn)"]
-        API["REST Routers (/api/*)"]
-        WS["WebSocket Hub (/ws/*)"]
-        BG["5 Asyncio Background Workers"]
+        API["9 REST Routers (/api/*)"]
+        WS["WebSocket Hub (/ws/*, max 3 devices/user)"]
+        BG["3 Asyncio Background Workers"]
         SEC["Auth (JWT/bcrypt) & Crypto (AES-256-GCM)"]
     end
 
     subgraph Data["Data & External Services"]
         PG[("PostgreSQL 14+")]
+        REDIS[("Optional Redis Pub/Sub")]
         S3["S3 / R2 / MinIO or local uploads/"]
         SMTP["SMTP Server (Gmail / Custom)"]
+        LLM["AI Provider (Groq / OpenAI / Claude)"]
     end
 
     M -->|HTTPS + WSS| API
     M -->|WSS| WS
     W -->|HTTPS + WSS| API
     W -->|WSS| WS
-    E -->|Loads Vite bundle| W
+    D -->|HTTPS + WSS (127.0.0.1:8000 / API)| API
+    D -->|WSS| WS
 
     API --> SEC
     API --> PG
     API --> S3
     API --> SMTP
+    API --> LLM
     WS --> PG
+    WS --> REDIS
     BG --> PG
     BG --> S3
-    BG --> SMTP
 ```
 
 ---
 
 ## 3.3 Architectural Patterns
 
-### 1. Unified REST + WebSocket Backend
-
-```mermaid
-flowchart TD
-    Req["Incoming HTTP / WS Request"] --> GZip["GZipMiddleware & CORS"]
-    GZip --> Route{"Transport Type?"}
-    Route -->|REST /api/*| Auth["JWT Bearer Dependency (auth.py)"]
-    Route -->|WebSocket /ws/*| WSAuth["Identity Resolver & Session Registry"]
-
-    Auth --> Schema["Pydantic v2 Request Validation"]
-    Schema --> Router["Domain Router (chats, contacts, status, etc.)"]
-    Router --> Crypto["AES-256-GCM Encryption Layer"]
-    Router --> DB["SQLAlchemy Session (Primary / Read Replica)"]
-    Router --> Storage["Hybrid Media Storage (S3 / Local)"]
-    Router --> Fanout["schedule_targeted_broadcast (ws_manager.py)"]
-
-    WSAuth --> Hub["connected_clients + Redis Pub/Sub Bridge"]
-    Fanout --> Hub
-```
-
-- **REST (`/api/*`)** handles CRUD, authentication, file uploads, historical message fetches, and settings.
-- **WebSocket (`/ws/chat/{user_id}`, `/ws/signaling/{user_id}`, `/ws/{user_id}`)** handles low-latency push events: incoming messages, typing indicators, online presence snapshots, status story updates, and WebRTC call signaling.
-- **Single Active Socket per Account**: On WebSocket connect, `main.py` supersedes older sockets for the same user identity with close code `4001` (`Replaced by a newer session`) to prevent duplicate delivery.
+### 1. Unified REST + Multi-Device WebSocket Backend
+- **REST (`/api/*`)** handles auth/OTP, contacts, CRUD, file uploads, presigned S3 media redirects (`/api/upload/media/{key}`), link previews, AI chat, and settings.
+- **WebSocket (`/ws/chat/{user_id}`, `/ws/signaling/{user_id}`, `/ws/{user_id}`)** handles low-latency push events: `new_message`, `message_updated`, `message_reactions_updated`, `messages_read`, `typing`, `presence_update` (with `availability_status`), `status_*`, and WebRTC call signaling.
+- **Multi-Device Concurrent Sessions**: Up to **3 concurrent WebSocket connections** per user (`MAX_ACTIVE_SESSIONS = 3`, tracking `mobile`, `web`, `desktop`). A 4th connection is rejected with `session_limit_reached` and close code `4003`.
 
 ### 2. Transparent Encryption at Rest
-- `backend/app/crypto.py` implements `EncryptedText` (a SQLAlchemy `TypeDecorator`) and `encrypt_snapshot` / `decrypt_snapshot` helpers using `AESGCM` (AES-256-GCM with 96-bit random nonces and `aes-gcm:v1:` prefix).
-- Encryption keys come from `AES_ENCRYPTION_KEY` (64-char hex) or are derived from `SECRET_KEY` via HKDF-SHA256.
-- Legacy unencrypted rows remain readable for backwards compatibility and can be migrated with `migrate_encrypt_messages.py`.
+- `backend/app/crypto.py` implements `EncryptedText` (`TypeDecorator`) and `encrypt_snapshot` / `decrypt_snapshot` using `AESGCM` (AES-256-GCM, 96-bit random nonces, `aes-gcm:v1:` prefix).
+- Keys come from `AES_ENCRYPTION_KEY` (64-char hex) or are derived from `SECRET_KEY` via HKDF-SHA256.
 
-### 3. Hybrid Media Storage
-
-```mermaid
-flowchart TD
-    Upload["Client POST /api/upload (Multipart File)"] --> Validate["Validate File Type, Size & Generate UUID Key"]
-    Validate --> CheckS3{"AWS_S3_BUCKET & Creds Configured?"}
-    CheckS3 -->|Yes| PutS3["boto3 put_object to S3 / R2 / MinIO"]
-    PutS3 --> S3OK{"Upload Succeeded?"}
-    S3OK -->|Yes| ReturnCDN["Return Public S3 / Custom Endpoint URL"]
-    S3OK -->|No| FallbackLocal["Log Warning & Write to backend/uploads/"]
-    CheckS3 -->|No| FallbackLocal
-    FallbackLocal --> ReturnLocal["Return SERVER_BASE_URL/uploads/{key}"]
-```
-
-- `backend/app/storage.py` checks for `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_S3_BUCKET`.
-- When configured, media is uploaded to S3 (or a custom `AWS_S3_ENDPOINT` like Cloudflare R2 or MinIO).
-- When unconfigured (or on S3 upload error), it falls back to `backend/uploads/` served via FastAPI `StaticFiles` at `/uploads`.
+### 3. Hybrid Media Storage & Automatic S3 Cleanup
+- `backend/app/storage.py` uploads media to S3 / R2 / MinIO via `boto3` when configured, falling back to `backend/uploads/` served at `/uploads`.
+- Private S3 media is served via `GET /api/upload/media/{key}` returning a short-lived `302 Found` presigned URL; mobile caches local `file://` copies (`mediaPreload.ts`) for smooth image/video playback.
+- SQLAlchemy `after_delete` listeners in `storage.py` automatically purge S3/local files when messages, status stories, users, or conversations are deleted.
 
 ### 4. Background Lifecycle Workers
 
@@ -147,22 +115,17 @@ flowchart LR
     Lifespan["FastAPI Lifespan Startup"] --> L1["cleanup_inactive_accounts_loop (Every 6h)"]
     Lifespan --> L2["cleanup_expired_messages_loop (Every 60s)"]
     Lifespan --> L3["cleanup_expired_statuses_loop (Every 30s)"]
-    Lifespan --> L4["cleanup_expired_announcements_loop (Every 60s)"]
-    Lifespan --> L5["weekly_coffee_matching_loop (Wed 09:00 Accra)"]
 
     L1 --> PG[("PostgreSQL")]
     L2 --> PG
+    L2 --> S3["Storage delete_file() (30m ephemeral S3 purge + disappearing msgs)"]
     L3 --> PG
-    L3 --> S3["Storage delete_file()"]
-    L4 --> PG
-    L4 --> S3
-    L5 --> PG
-    L5 --> SMTP["SMTP Mailer"]
+    L3 --> S3
 ```
 
 Started in FastAPI's `lifespan` context manager (`backend/app/main.py`):
-1. `cleanup_inactive_accounts_loop` — every 6 hours, deletes accounts exceeding their `delete_account_away_for` policy.
-2. `cleanup_expired_messages_loop` — every 60 seconds, removes disappearing messages past `expires_at`.
-3. `cleanup_expired_statuses_loop` — every 30 seconds, removes expired 24h status stories and deletes their media.
-4. `cleanup_expired_announcements_loop` — every 60 seconds, removes expired management announcements and attachments.
-5. `weekly_coffee_matching_loop` — sleeps until Wednesday 09:00 `Africa/Accra` and runs `run_weekly_coffee_matching`.
+1. `cleanup_inactive_accounts_loop` — every 6 hours, deletes accounts exceeding their `delete_account_away_for` threshold.
+2. `cleanup_expired_messages_loop` — every 60 seconds:
+   - For exhausted **View Once / View Twice** (`[[view:1]]` / `[[view:2]]`) messages past `expires_at` (30 minutes after viewed): deletes **only the S3 media file**, sets `media_url = NULL` and `expires_at = NULL`, and broadcasts `message_updated` so the `"Opened"` / `"Viewed"` stub remains in chat.
+   - For regular **disappearing messages** (24h / 7d): deletes the message row (triggering S3 file cleanup) and broadcasts `is_deleted: true`.
+3. `cleanup_expired_statuses_loop` — every 30 seconds, removes expired status stories and purges their S3/local media.

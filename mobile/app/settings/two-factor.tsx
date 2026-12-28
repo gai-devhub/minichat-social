@@ -7,6 +7,7 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -297,7 +298,8 @@ export default function TwoFactorScreen() {
       {/* Password Modal */}
       <Modal visible={showModal} animationType="slide" transparent onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, paddingTop: 0 }]}>
+            <ModalSheetHandle />
             <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {modalStep === 'verifyOld' ? 'Confirm Current Password' :

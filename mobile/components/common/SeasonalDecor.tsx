@@ -1,15 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
-import { Dimensions, StyleSheet, View, type ViewStyle } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Dimensions, Easing, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSegments } from 'expo-router';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { useThemePreference } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
@@ -49,34 +40,47 @@ export function SeasonalLogoAccessory({
 }) {
   const { systemPrefs } = useThemePreference();
   const occasion = useActiveOccasion();
-  const sway = useSharedValue(0);
+  const sway = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!occasion || systemPrefs.reduceMotion) {
-      sway.value = 0;
+      sway.setValue(0);
       return;
     }
-    sway.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-      ),
-      -1,
-      false,
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sway, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(sway, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
     );
+    loop.start();
+    return () => loop.stop();
   }, [occasion, systemPrefs.reduceMotion, sway]);
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: -1.5 * sway.value },
-      { scale: 1 + 0.04 * sway.value },
-    ],
-  }));
 
   if (!occasion) return null;
 
+  const translateY = sway.interpolate({ inputRange: [0, 1], outputRange: [0, -1.5] });
+  const scale = sway.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+
   return (
-    <Animated.View pointerEvents="none" style={[styles.accessoryBase, style, animStyle]}>
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.accessoryBase,
+        style,
+        { transform: [{ translateY }, { scale }] },
+      ]}
+    >
       <MiniChatAppIcon iconId={occasion.id} size={size} />
     </Animated.View>
   );
@@ -165,67 +169,102 @@ function AnimatedParticle({
   motion: 'fall' | 'rise' | 'twinkle';
   screenHeight: number;
 }) {
-  const progress = useSharedValue(0);
+  const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    progress.value = 0;
-    if (motion === 'twinkle') {
-      progress.value = withDelay(
-        spec.delay,
-        withRepeat(
-          withSequence(
-            withTiming(1, { duration: spec.duration / 2, easing: Easing.inOut(Easing.sin) }),
-            withTiming(0, { duration: spec.duration / 2, easing: Easing.inOut(Easing.sin) }),
-          ),
-          -1,
-          false,
-        ),
-      );
-    } else {
-      progress.value = withDelay(
-        spec.delay,
-        withRepeat(
-          withTiming(1, { duration: spec.duration, easing: Easing.linear }),
-          -1,
-          false,
-        ),
-      );
-    }
+    progress.setValue(0);
+    let anim: Animated.CompositeAnimation;
+    const timer = setTimeout(() => {
+      if (motion === 'twinkle') {
+        anim = Animated.loop(
+          Animated.sequence([
+            Animated.timing(progress, {
+              toValue: 1,
+              duration: spec.duration / 2,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+            Animated.timing(progress, {
+              toValue: 0,
+              duration: spec.duration / 2,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+          ]),
+        );
+      } else {
+        anim = Animated.loop(
+          Animated.timing(progress, {
+            toValue: 1,
+            duration: spec.duration,
+            easing: Easing.linear,
+            useNativeDriver: true,
+          }),
+        );
+      }
+      anim.start();
+    }, spec.delay);
+
+    return () => {
+      clearTimeout(timer);
+      anim?.stop();
+    };
   }, [motion, progress, spec.delay, spec.duration]);
 
-  const animatedStyle = useAnimatedStyle(() => {
+  const animatedStyle = useMemo(() => {
     if (motion === 'twinkle') {
       return {
-        opacity: 0.08 + progress.value * spec.opacity,
+        opacity: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.08, 0.08 + spec.opacity],
+        }),
         transform: [
-          { scale: 0.7 + progress.value * 0.45 },
-          { rotate: `${progress.value * 24}deg` },
+          {
+            scale: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.7, 1.15],
+            }),
+          },
+          {
+            rotate: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: ['0deg', '24deg'],
+            }),
+          },
         ],
       };
     }
 
-    const travelY =
-      motion === 'fall'
-        ? -24 + progress.value * (screenHeight + 48)
-        : screenHeight + 24 - progress.value * (screenHeight + 48);
-
-    const driftX = Math.sin(progress.value * Math.PI * 2) * spec.drift;
-    const fade =
-      progress.value < 0.1
-        ? progress.value / 0.1
-        : progress.value > 0.85
-          ? (1 - progress.value) / 0.15
-          : 1;
+    const startY = motion === 'fall' ? -24 : screenHeight + 24;
+    const endY = motion === 'fall' ? screenHeight + 24 : -24;
 
     return {
-      opacity: fade * spec.opacity,
+      opacity: progress.interpolate({
+        inputRange: [0, 0.1, 0.85, 1],
+        outputRange: [0, spec.opacity, spec.opacity, 0],
+      }),
       transform: [
-        { translateX: driftX },
-        { translateY: travelY },
-        { rotate: `${progress.value * 240}deg` },
+        {
+          translateX: progress.interpolate({
+            inputRange: [0, 0.25, 0.5, 0.75, 1],
+            outputRange: [0, spec.drift, 0, -spec.drift, 0],
+          }),
+        },
+        {
+          translateY: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [startY, endY],
+          }),
+        },
+        {
+          rotate: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: ['0deg', '240deg'],
+          }),
+        },
       ],
     };
-  });
+  }, [motion, progress, screenHeight, spec.drift, spec.opacity]);
 
   return (
     <Animated.View
@@ -278,9 +317,10 @@ export function SeasonalAmbientOverlay() {
   }, [occasion, isLight, width, height]);
 
   if (!occasion || systemPrefs.reduceMotion) return null;
+  const segs = segments as string[];
   const isHiddenOnRoute =
-    segments[0] === 'reels' ||
-    (segments[0] === 'settings' && (segments[1] === 'chat-style' || segments[1] === 'app-icon'));
+    segs[0] === 'reels' ||
+    (segs[0] === 'settings' && (segs[1] === 'chat-style' || segs[1] === 'app-icon'));
 
   return (
     <View

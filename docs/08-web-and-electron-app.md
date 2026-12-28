@@ -1,6 +1,6 @@
-# 8. Web & Electron Desktop Application
+# 8. Web & Tauri Desktop Application
 
-The `web/` workspace provides both the browser web app and the **MiniChat Beta** desktop application for macOS and Windows.
+The `web/` workspace provides both the browser web app and the **MiniChat** native desktop application for macOS and Windows powered by **Tauri v2**.
 
 ---
 
@@ -9,21 +9,19 @@ The `web/` workspace provides both the browser web app and the **MiniChat Beta**
 - **UI Framework**: React `^19.3.0`, React DOM `^19.3.1`, TypeScript `^6.0.3`
 - **Bundler**: Vite `^8.3.4` (`@vitejs/plugin-react ^6.0.1`)
 - **Icons & QR**: `lucide-react ^1.84.0`, `qrcode ^1.5.4`
-- **Desktop Shell**: Electron `^33.2.0`, `electron-builder ^25.1.8`
-
-### Web & Electron Dual-Target Runtime Architecture
+- **Desktop Shell**: Tauri v2 (`@tauri-apps/api ^2.13.0`, `@tauri-apps/cli ^2.13.1`, Rust backend in `web/src-tauri/`)
 
 ```mermaid
 flowchart LR
-    Src["web/src/ (React 19 + TypeScript + Vite 8)"] --> Dev["Dev Mode (http://127.0.0.1:1234)"]
+    Src["web/src/ (React 19 + TypeScript 6 + Vite 8)"] --> Dev["Dev Mode (http://127.0.0.1:1234)"]
     Src --> Build["Production Build (web/dist/index.html)"]
 
     Dev --> Browser["Web Browser"]
     Build --> CDN["Static Web Hosting / CDN"]
-    Build --> Electron["Electron 33 Main Process (main.cjs)"]
+    Build --> Tauri["Tauri v2 Native Shell (web/src-tauri/)"]
 
-    Electron --> MacApp["MiniChat Beta.app (macOS arm64 DMG)"]
-    Electron --> WinApp["MiniChat Beta.exe (Windows x64 NSIS)"]
+    Tauri --> MacApp["MiniChat.app & MiniChat_1.0.0_aarch64.dmg (/Applications/MiniChat.app)"]
+    Tauri --> WinApp["Windows Installer (MSI / NSIS)"]
 ```
 
 ---
@@ -31,90 +29,39 @@ flowchart LR
 ## 8.2 Source Structure (`web/src/`)
 
 ### Entry & Routing
-- `main.tsx` — React mount point and global stylesheet imports (`styles.css`, `styles.app.css`, `styles.settings.css`).
-- `AppRoot.tsx` — Root application shell managing authenticated vs. unauthenticated views, navigation, modals, and global call overlays.
+- `main.tsx` — React mount point and global stylesheets (`styles.css`, `styles.app.css`, `styles.settings.css`).
+- `AppRoot.tsx` — Root application shell managing authenticated vs. unauthenticated views (`AuthScreen`), navigation, modals, seasonal ambient overlay, and global call overlays.
 - `lib/router.tsx` — Client-side navigation/routing helpers.
 
 ### Pages (`web/src/pages/`)
 | Page | Purpose |
 | --- | --- |
-| `DashboardPage.tsx` | Workspace home, activity summary, quick navigation |
-| `ChatPage.tsx` | Full-featured 1:1 & group messaging, reactions, replies, media, voice notes |
-| `StoryPage.tsx` | 24-hour status stories feed, viewer, likes, comments, and composer |
-| `StatusManagementPage.tsx` | Manage own stories and status privacy settings |
-| `AgendaPage.tsx` | Calendar & scheduled meetings |
-| `BreakPage.tsx` | Weekly coffee-break matches, invitations, and feedback |
-| `ProfilePage.tsx` | Current user profile editor & QR profile |
+| `ChatPage.tsx` | 1:1, group, channel & Saved Messages chat with `PinnedMessageBar`, reply context bar, reactions, media tiles, `ViewOnceBubble` (`Protected`), link previews with favicons, voice notes, and polls |
+| `StoryPage.tsx` | 24-hour Status Stories, 24-hour Notes, and vertical Reels feed & composer (line-style captions & custom topic input) |
+| `ManageStoriesPage.tsx` | Manage own active stories and status privacy settings |
+| `ProfilePage.tsx` | Current user profile, availability selector (`Show Active`, `Do Not Disturb`, `Away`, `Busy`, `Appear Offline`), interests, socials, education & QR profile |
 | `PublicProfilePage.tsx` | Public profile view (`/public/profile/:username`) |
-| `SettingsPage.tsx` | Account, 2FA, active sessions, linked devices, appearance, data settings |
+| `SettingsPage.tsx` | Account, 2FA, active sessions, linked devices, appearance (26 App Icons with top-right save button, themes, fonts, 58 languages), chat backup, privacy & data settings (monochrome aligned icons) |
 | `VerifyLinkPage.tsx` | Magic login-link verification handler |
 
+### Key Components (`web/src/components/`)
+- `auth/AuthScreen.tsx`, `auth/QrCodeBox.tsx` — QR login (center logo hidden while generating), password & OTP sign-in.
+- `chat/PinnedMessageBar.tsx` — Full-width feathered sticky pinned message bar right under the header (click to jump/cycle, `×` to unpin).
+- `chat/ViewOnceBubble.tsx` — Protected View Once / View Twice pill (`Opened` / `Viewed`, `Protected` badge).
+- `chat/ChatMediaTile.tsx`, `chat/MessageTick.tsx`, `chat/LinkPreviewCard.tsx` — Custom tick styles on media/files, favicon link previews.
+- `chat/chat-helpers/OfflineModeFloatingBadge.tsx` — Retained in codebase; offline sending is commented out on web (web receives offline messages sent from mobile normally).
+- `common/Avatar.tsx` — Color-coded presence dots (`#35b47b` Active, `#ef4444` DND, `#f59e0b` Away, `#f97316` Busy, hidden on `Appear Offline`).
+- `common/SeasonalDecor.tsx` — Theme-aware ambient seasonal particles (distinct `lightParticleColors` and higher opacity on light theme).
+
 ### Services (`web/src/services/`) & Libraries (`web/src/lib/`)
-- **Services**: `chats.ts`, `status.ts`, `agenda.ts`, `coffee.ts`, `management.ts`, `notifications.ts`, `organization.ts`, `profile.ts`, `realtime.ts`, `upload.ts`.
-- **State & Contexts**: `context.tsx`, `ThemeContext.tsx`, `callContext.tsx`, `workspace.tsx`.
-- **Utilities**: `api.ts`, `types.ts`, `format.ts`, `fonts.ts`, `statusFonts.ts`, `audioFeedback.ts`, `coffeeTopics.ts`, `shareProfile.ts`.
-
-### Frontend Context, State & Service Architecture
-
-```mermaid
-flowchart TD
-    Root["AppRoot.tsx"] --> Theme["ThemeContext (Light/Dark/Accent + 58-Language i18n)"]
-    Theme --> Auth["Auth & Workspace Context"]
-    Auth --> Call["CallContext (WebRTC Audio/Video Overlay)"]
-    Auth --> Pages["Pages (Chat, Story, Channels, Settings, Profile)"]
-
-    Pages --> Svc["Typed Service Layer (chats, status, profile, upload)"]
-    Svc --> HTTP["api.ts (Fetch + Bearer JWT)"]
-    Call --> RT["realtime.ts (WebSocket Client)"]
-    Pages --> RT
-
-    HTTP --> Backend["FastAPI /api/*"]
-    RT --> WSHub["FastAPI /ws/*"]
-```
-
-### Live 58-Language DOM Auto-Translation Flow (`web/src/lib/i18n.ts`)
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant Settings as Appearance / Language Modal
-    participant Theme as ThemeContext
-    participant Observer as MutationObserver Translator
-    participant API as PUT /api/auth/language
-
-    User->>Settings: Select Language (e.g. Twi, French, Arabic)
-    Settings->>Theme: setAppLanguage(code)
-    Theme->>API: Persist language preference to backend
-    Theme->>Observer: Apply language + set document.dir (RTL for Arabic/Urdu/Hebrew/Persian)
-    Observer->>Observer: Store original English text & replace matching UI phrases
-    Observer-->>User: Entire UI updates live without page reload
-```
+- **12 Services**: `chats.ts`, `contacts.ts`, `dataSettings.ts`, `downloadServices.ts`, `mediaPreload.ts`, `notifications.ts`, `offlineMessaging.ts`, `profile.ts`, `realtime.ts`, `reels.ts`, `status.ts`, `upload.ts`.
+- **Contexts & Libs**: `context.tsx`, `ThemeContext.tsx` (defaults to **`light`** on first launch, memoized context value), `callContext.tsx`, `socialStore.tsx` (live `presence_update` with `availability_status` + DND audio/notification silencing), `api.ts` (auto-routes Tauri `tauri://localhost` to `http://127.0.0.1:8000/api`), `i18n.ts` (batched `requestAnimationFrame` 58-language DOM translator), `occasions.ts`.
 
 ---
 
-## 8.3 Electron Desktop Wrapper (`web/electron/`)
+## 8.3 Tauri v2 Desktop Wrapper (`web/src-tauri/`)
 
-- **`web/electron/main.cjs`**:
-  - Window size: `1280x860` (min `800x700`), `titleBarStyle: 'hiddenInset'`, `trafficLightPosition: { x: 20, y: 24 }`, `backgroundColor: '#15232a'`.
-  - In dev (`!app.isPackaged`), loads `http://127.0.0.1:1234`; in production, loads `dist/index.html`.
-- **`web/electron/refresh-mac.sh`**:
-  - Builds the Vite app, packages the macOS `.app` bundle into `web/release/`, replaces `~/Applications/Mini Chat.app`, and launches it.
-
-### Packaging Configuration (`web/package.json` `build`)
-- **App ID**: `com.jholdings.minichat`
-- **Product Name**: `MiniChat Beta`
-- **Output Directory**: `web/release` (ignored in `.gitignore`)
-- **Targets**: macOS `dmg` (`arm64`), Windows `nsis` (`x64`).
-
-### Local & CI Desktop Build Pipeline
-
-```mermaid
-flowchart LR
-    Code["web/ Source Changes"] --> Vite["npm run build (Vite Bundle -> web/dist)"]
-    Vite --> EB["electron-builder"]
-    EB --> Mac["macOS arm64 (.dmg / .app)"]
-    EB --> Win["Windows x64 (NSIS .exe)"]
-    Mac --> Local["refresh-mac.sh -> ~/Applications/Mini Chat.app"]
-    Mac --> GH["GitHub Release Asset"]
-    Win --> GH
-```
+- **Dev mode**: `cd web && npm run tauri:dev`
+- **Production build**: `cd web && npm run tauri:build` (runs `tsc -b && vite build` then bundles Rust + WebView into `web/src-tauri/target/release/bundle/macos/MiniChat.app` and `MiniChat_1.0.0_aarch64.dmg`).
+- **macOS installation**: Copy `MiniChat.app` to `/Applications/MiniChat.app`.
+- **Desktop API & WebSocket Routing**: `api.ts` detects Tauri (`tauri:` protocol, `tauri.localhost`, or `__TAURI_INTERNALS__`) and targets `http://127.0.0.1:8000/api` (or `VITE_API_URL` if configured), while `realtime.ts` registers as `device=desktop`.

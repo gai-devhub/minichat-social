@@ -10,7 +10,7 @@ import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { ModalSheetHandle, ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { useAuth } from '@/context/auth-context';
 import { usePasscode } from '@/context/passcode-context';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
@@ -331,7 +331,8 @@ export default function PrivacySettingsScreen() {
       {/* Pin Modal */}
       <Modal visible={showPinModal} animationType="slide" transparent={true} onRequestClose={() => setShowPinModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.background, paddingHorizontal: 24, paddingVertical: 32 }]}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, paddingHorizontal: 24, paddingTop: 0, paddingBottom: 32 }]}>
+            <ModalSheetHandle />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
               <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 20, color: colors.foreground }}>
                 {pinStep === 'create' ? 'Set Passcode' : pinStep === 'confirm' ? 'Confirm Passcode' : 'Turn Off Passcode'}

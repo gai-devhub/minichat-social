@@ -14,7 +14,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { ModalSheetHandle, ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { applyMediaRetentionPeriod } from '@/services/downloadServices';
@@ -807,9 +807,10 @@ export default function DataSettingsScreen() {
       <Modal visible={exportModalVisible} animationType="slide" transparent onRequestClose={() => setExportModalVisible(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setExportModalVisible(false)}>
           <Pressable
-            style={[styles.modalContent, { backgroundColor: colors.background, maxHeight: '85%' }]}
+            style={[styles.modalContent, { backgroundColor: colors.background, maxHeight: '85%', paddingTop: 0 }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <ModalSheetHandle />
             <View style={styles.modalHeader}>
               <View>
                 <Text style={[styles.modalTitle, { color: colors.foreground }]}>Personal Data Archive</Text>
@@ -871,9 +872,10 @@ export default function DataSettingsScreen() {
       <Modal visible={deleteModalVisible} animationType="slide" transparent onRequestClose={() => setDeleteModalVisible(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setDeleteModalVisible(false)}>
           <Pressable
-            style={[styles.modalContent, { backgroundColor: colors.background, paddingBottom: insets.bottom + 24 }]}
+            style={[styles.modalContent, { backgroundColor: colors.background, paddingBottom: insets.bottom + 24, paddingTop: 0 }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <ModalSheetHandle />
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={[styles.iconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.18)' }]}>

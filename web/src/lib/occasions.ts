@@ -19,6 +19,7 @@ export interface OccasionConfig {
   primaryColor: string;
   secondaryColor: string;
   particleColors: string[];
+  lightParticleColors?: string[];
   particleMotion: 'fall' | 'rise' | 'twinkle';
 }
 
@@ -32,6 +33,7 @@ export const OCCASIONS: Record<OccasionId, OccasionConfig> = {
     primaryColor: '#DC2626',
     secondaryColor: '#F8FAFC',
     particleColors: ['#FFFFFF', '#E0F2FE', '#BAE6FD', '#FDE68A'],
+    lightParticleColors: ['#3B82F6', '#0284C7', '#DC2626', '#D97706'],
     particleMotion: 'fall',
   },
   new_year: {

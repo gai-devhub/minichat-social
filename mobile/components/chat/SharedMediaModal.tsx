@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { parseEphemeralText } from '@/utils/chatEnhancements';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
@@ -223,6 +224,8 @@ export function SharedMediaModal({
     const urlRegex = /(https?:\/\/[^\s]+)/g;
 
     messages.forEach((msg, idx) => {
+      // Exclude View Once / View Twice ephemeral items from Shared Media
+      if (parseEphemeralText(msg.text).maxViews) return;
       const timeStr = msg.createdAt
         ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : 'Recently';

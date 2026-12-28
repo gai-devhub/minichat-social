@@ -17,6 +17,7 @@ import { Message, normalizeServerMediaUrl, ReplyTarget, TeamPolicies, useChat } 
 import { BackButton } from '@/components/common/BackButton';
 import { ChatDoodleBackground, DOODLE_PRESET_ACCENT, isDoodlePreset, setBottomOverlayClipDisabled, WALLPAPER_TINTS } from '@/components/common/ChatDoodleBackground';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
 import { MediaPreviewModal, SelectedMediaItem } from '@/components/chat/MediaPreviewModal';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
@@ -24,6 +25,8 @@ import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { ChannelInfoModal } from '@/components/chat/ChannelInfoModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
+import { ReplyPreviewBar } from '@/components/chat/ReplyPreviewBar';
+import { PinnedMessageBar } from '@/components/chat/PinnedMessageBar';
 import { ChatDateJump, OfflineModeFloatingBadge, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment, VoicePreviewField } from '@/components/chat/ChatMediaAttachments';
 import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
@@ -1787,9 +1790,8 @@ function SwipeableBubble({
             conversationIsTeam={conversationIsTeam}
           />
           </View>
-          {item.type === 'single' && Boolean(item.message.isPinned || item.message.reactions?.length) && (
+          {item.type === 'single' && Boolean(item.message.reactions?.length) && (
             <View style={{ alignSelf: item.message.sender === 'me' ? 'flex-end' : 'flex-start', flexDirection: 'row', gap: 5, marginTop: -3, marginHorizontal: 8 }}>
-              {item.message.isPinned && <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>📌 Pinned</Text>}
               {(item.message.reactions || []).map((reaction) => (
                 <View key={reaction.reaction} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, backgroundColor: colors.card,  borderColor: colors.border }}>
                   <Text style={{ color: colors.foreground, fontSize: 12 }}>{reaction.reaction} {reaction.count}</Text>
@@ -3301,6 +3303,22 @@ export default function ChatThreadScreen() {
             </View>
           </View>
 
+          {/* Pinned Messages Bar (centered feathered overlay right under chat header) */}
+          <PinnedMessageBar
+            pinnedMessages={[...(conversation?.messages || [])]
+              .reverse()
+              .filter((m) => m.isPinned && !m.isDeleted)}
+            accentColor={activeAccent}
+            getPreviewText={(msg) => msg.text || getReplyPreviewLabel(msg)}
+            onJumpToMessage={(messageId) =>
+              handlePressQuotedReply({ id: messageId, sender: 'them', senderName: '', text: '' })
+            }
+            onUnpin={(msg) => {
+              if (!conversation) return;
+              void pinMessage(conversation.id, msg.id, false).catch(reportMessageActionError);
+            }}
+          />
+
           {/* Message Thread List */}
           <FlatList
             ref={flatListRef}
@@ -3476,60 +3494,17 @@ export default function ChatThreadScreen() {
             }
           />
 
-          {/* Reply preview bar (sits on top of the curved edges inside the chat card) */}
+          {/* Reply preview bar */}
           {canSendTeamMessages && Boolean(replyingTo) && (
-            <View style={[styles.replyPreviewBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={[styles.replyPreviewIndicator, { backgroundColor: activeAccent }]} />
-              <Ionicons name="arrow-undo" size={14} color={activeAccent} style={{ marginLeft: 6, marginRight: 2 }} />
-              <View style={styles.replyPreviewInfo}>
-                <Text style={[styles.replyPreviewTitle, { color: activeAccent }]} numberOfLines={1}>
-                  Replying to {replyingTo?.sender === 'me' ? '@you' : (replyingTo?.senderName || 'Contact')}
-                </Text>
-                <Text style={[styles.replyPreviewText, { color: colors.mutedForeground }]} numberOfLines={1}>
-                  {replyingTo?.text || getReplyPreviewLabel(replyingTo!)}
-                </Text>
-              </View>
-              {Boolean(replyingTo?.mediaUrl) && (() => {
-                const resolvedReplyingUri = normalizeServerMediaUrl(replyingTo!.mediaUrl);
-                const isReplyingVideo =
-                  replyingTo!.mediaType === 'video' ||
-                  (Boolean(replyingTo!.mediaUrl) && /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(replyingTo!.mediaUrl!));
-
-                return (
-                  <View style={styles.replyPreviewThumbWrap}>
-                    {isReplyingVideo ? (
-                      <View style={styles.replyPreviewThumb}>
-                        <Video
-                          source={{ uri: (resolvedReplyingUri || '').includes('#t=') ? (resolvedReplyingUri || '') : `${resolvedReplyingUri || ''}#t=0.001` }}
-                          style={styles.quotedReplyVideoInner}
-                          videoStyle={{ objectFit: 'cover', width: '100%', height: '100%' } as any}
-                          resizeMode={ResizeMode.COVER}
-                          useNativeControls={false}
-                          isLooping={false}
-                          shouldPlay={false}
-                          positionMillis={100}
-                        />
-                        <View style={styles.quotedVideoBadge}>
-                          <Ionicons name="play" size={9} color="#FFFFFF" />
-                        </View>
-                      </View>
-                    ) : (
-                      <Image source={{ uri: resolvedReplyingUri || '' }} style={styles.replyPreviewThumb} contentFit="cover" />
-                    )}
-                  </View>
-                );
-              })()}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setReplyingTo(null);
-                }}
-                style={[styles.mediaPreviewRemoveBtn, { backgroundColor: colors.muted }]}
-                hitSlop={8}
-              >
-                <Ionicons name="close" size={13} color={colors.foreground} />
-              </Pressable>
-            </View>
+            <ReplyPreviewBar
+              replyingTo={replyingTo!}
+              avatarUrl={replyingTo?.sender === 'me' ? user?.avatarUrl : conversation?.avatarUrl}
+              avatarName={replyingTo?.sender === 'me' ? (user?.fullName || 'You') : (replyingTo?.senderName || conversation?.name || 'Contact')}
+              senderLabel={replyingTo?.sender === 'me' ? 'You' : (replyingTo?.senderName || conversation?.name || 'Contact')}
+              previewText={replyingTo?.text || getReplyPreviewLabel(replyingTo!)}
+              accentColor={activeAccent}
+              onClose={() => setReplyingTo(null)}
+            />
           )}
 
           {/* Attachment preview bar if media is chosen (sits on top of the curved edges inside the chat card) */}
@@ -4213,7 +4188,8 @@ export default function ChatThreadScreen() {
           onRequestClose={() => setSettingsVisible(false)}
         >
           <View style={[styles.settingsModalOverlay, { backgroundColor: 'rgba(17, 32, 42, 0.55)' }]}>
-            <View style={[styles.settingsModalSheet, { backgroundColor: colors.background, borderColor: colors.border, maxHeight: '88%' }]}>
+            <View style={[styles.settingsModalSheet, { backgroundColor: colors.background, borderColor: colors.border, maxHeight: '88%', paddingTop: 0 }]}>
+              <ModalSheetHandle />
               {/* Settings Header */}
               <View style={styles.settingsHeader}>
                 <View>
@@ -4460,7 +4436,8 @@ export default function ChatThreadScreen() {
                   onPress={closeTonePicker}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={[styles.tonePickerSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <View style={[styles.tonePickerSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingTop: 0 }]}>
+                  <ModalSheetHandle />
                   <View style={styles.tonePickerHeader}>
                     <View style={styles.tonePickerHeading}>
                       <Text style={[styles.settingsEyebrow, { color: activeAccent }]}>SOUND</Text>
@@ -4578,7 +4555,8 @@ export default function ChatThreadScreen() {
 
         <Modal visible={deleteChoiceVisible} transparent animationType="slide" onRequestClose={cancelDeleteChoice}>
           <Pressable onPress={cancelDeleteChoice} style={styles.deleteChoiceOverlay}>
-            <Pressable onPress={(event) => event.stopPropagation()} style={[styles.deleteChoiceSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <Pressable onPress={(event) => event.stopPropagation()} style={[styles.deleteChoiceSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingTop: 0 }]}>
+              <ModalSheetHandle />
               <View style={styles.deleteChoiceHeader}>
                 <View style={styles.deleteChoiceHeading}>
                   <Text style={[styles.deleteChoiceEyebrow, { color: activeAccent }]}>CONVERSATION</Text>
