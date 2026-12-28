@@ -1,7 +1,7 @@
 MiniChat Verification Code
 ==========================
 
-Hi {{ name }},
+{% if name %}Hi {{ name }},{% else %}Hi there,{% endif %}
 
 Your 6-digit MiniChat verification code for {{ identifier }} is:
 
