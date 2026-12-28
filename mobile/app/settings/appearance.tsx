@@ -1263,7 +1263,7 @@ export default function AppearanceScreen() {
                 paddingTop: 0,
                 borderTopLeftRadius: 28,
                 borderTopRightRadius: 28,
-                paddingBottom: 0,
+                paddingBottom: Math.max(insets.bottom, 20) + 12,
               },
             ]}
             onPress={(e) => e.stopPropagation()}

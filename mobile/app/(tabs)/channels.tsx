@@ -464,7 +464,7 @@ export default function ChannelsScreen() {
                 height: '71%',
                 maxHeight: '81%',
                 paddingTop: createStep === 1 ? 0 : 18,
-                paddingBottom: 0,
+                paddingBottom: Math.max(insets.bottom, 20) + 12,
                 overflow: 'hidden',
               },
             ]}
@@ -876,7 +876,7 @@ export default function ChannelsScreen() {
           <View
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, maxHeight: '88%', paddingBottom: 0 },
+              { backgroundColor: colors.background, maxHeight: '88%', paddingBottom: Math.max(insets.bottom, 20) + 12 },
             ]}
           >
             <View style={styles.modalHeader}>

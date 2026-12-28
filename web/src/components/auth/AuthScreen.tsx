@@ -21,9 +21,11 @@ import { useTheme } from '../../lib/ThemeContext';
 import { SeasonalAmbientOverlay, SeasonalBrandBadge, useActiveOccasion } from '../common/SeasonalDecor';
 import { MiniChatAppIcon, resolveAppIconId } from '../common/AppIcons';
 
-type AuthMode = 'qr' | 'login';
+type AuthMode = 'qr' | 'login' | 'otp' | 'reset';
 type LoginPhase = 'idle' | 'loading' | 'success' | 'error';
 type QrPhase = 'loading' | 'pending' | 'verifying' | 'success' | 'expired' | 'error';
+type OtpStep = 'email' | 'code';
+type ResetStep = 'email' | 'code' | 'password';
 const CURRENT_YEAR = new Date().getFullYear();
 
 function AuthStatusStage({
@@ -92,7 +94,21 @@ export function AuthScreen() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [loginPhase, setLoginPhase] = useState<LoginPhase>('idle');
+  const [statusLabel, setStatusLabel] = useState<string>('');
   const [linkEmail, setLinkEmail] = useState<string>();
+
+  // Email OTP sign-in state
+  const [otpStep, setOtpStep] = useState<OtpStep>('email');
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+
+  // Forgot / Set Password state
+  const [resetStep, setResetStep] = useState<ResetStep>('email');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   // Backend-generated QR login session state
   const [qrSessionId, setQrSessionId] = useState<string>();
@@ -192,6 +208,7 @@ export function AuthScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
+    setStatusLabel('Signing in...');
     setLoginPhase('loading');
 
     if (pendingTwoStep) {
@@ -207,6 +224,174 @@ export function AuthScreen() {
     }
 
     await requestLinkCode();
+  };
+
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const cleaned = otpEmail.trim().toLowerCase();
+    if (!cleaned || !cleaned.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setError(undefined);
+    setStatusLabel('Sending verification code...');
+    setLoginPhase('loading');
+    try {
+      await apiFetch('/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ channel: 'email', identifier: cleaned }),
+      });
+      setOtpEmail(cleaned);
+      setOtpCode('');
+      setOtpStep('code');
+      setLoginPhase('idle');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send verification code.');
+      setLoginPhase('error');
+      timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = otpCode.replace(/\D/g, '');
+    if (cleanedCode.length !== 6) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setError(undefined);
+    setStatusLabel('Verifying code...');
+    setLoginPhase('loading');
+    try {
+      const { device_name } = detectDeviceLabel();
+      const res = await apiFetch<{
+        access_token: string;
+        requires_two_step?: boolean;
+      }>('/auth/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          channel: 'email',
+          identifier: otpEmail.trim().toLowerCase(),
+          code: cleanedCode,
+          device_name,
+          device_type: 'web',
+        }),
+      });
+      const result = await loginWithToken(res.access_token, Boolean(res.requires_two_step), {
+        deferCommit: true,
+      });
+      if (result.requiresTwoStep) {
+        setLoginPhase('idle');
+        return;
+      }
+      if (result.success) {
+        setStatusLabel('Signed in!');
+        setLoginPhase('success');
+        timerRef.current = window.setTimeout(() => {
+          void completeAuth();
+        }, 1600);
+      } else {
+        setError(result.error || 'Could not complete sign in.');
+        setLoginPhase('error');
+        timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired verification code.');
+      setLoginPhase('error');
+      timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+    }
+  };
+
+  const handleRequestPasswordReset = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const cleaned = resetEmail.trim().toLowerCase();
+    if (!cleaned || !cleaned.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setError(undefined);
+    setStatusLabel('Sending 6-digit code...');
+    setLoginPhase('loading');
+    try {
+      await apiFetch('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleaned }),
+      });
+      setResetEmail(cleaned);
+      setResetCode('');
+      setResetStep('code');
+      setLoginPhase('idle');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send verification code.');
+      setLoginPhase('error');
+      timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+    }
+  };
+
+  const handleVerifyResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = resetCode.replace(/\D/g, '');
+    if (cleanedCode.length !== 6) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setError(undefined);
+    setStatusLabel('Verifying code...');
+    setLoginPhase('loading');
+    try {
+      await apiFetch('/auth/verify-reset-code', {
+        method: 'POST',
+        body: JSON.stringify({ email: resetEmail.trim().toLowerCase(), code: cleanedCode }),
+      });
+      setResetCode(cleanedCode);
+      setResetStep('password');
+      setLoginPhase('idle');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired verification code.');
+      setLoginPhase('error');
+      timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+    }
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newPassword.trim();
+    if (trimmed.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+    if (trimmed !== confirmNewPassword.trim()) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setError(undefined);
+    setStatusLabel('Saving password...');
+    setLoginPhase('loading');
+    try {
+      await apiFetch('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: resetEmail.trim().toLowerCase(),
+          code: resetCode.trim(),
+          new_password: trimmed,
+        }),
+      });
+      setStatusLabel('Password saved! Sign in now.');
+      setLoginPhase('success');
+      timerRef.current = window.setTimeout(() => {
+        setIdentifier(resetEmail.trim().toLowerCase());
+        setPassword('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setResetStep('email');
+        setLoginPhase('idle');
+        setMode('login');
+      }, 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update password.');
+      setLoginPhase('error');
+      timerRef.current = window.setTimeout(() => setLoginPhase('idle'), 2000);
+    }
   };
 
   return (
@@ -465,6 +650,478 @@ export function AuthScreen() {
                 </button>
               </div>
             </>
+          ) : mode === 'otp' ? (
+            /* Two-Column Email Code (OTP) Sign-In View */
+            <div
+              className="auth-main-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '0.88fr 1.12fr',
+                gap: 28,
+                alignItems: 'center',
+              }}
+            >
+              <div>
+                {loginPhase === 'loading' ? (
+                  <AuthStatusStage state="loading" label={statusLabel || 'Working...'} />
+                ) : loginPhase === 'success' ? (
+                  <AuthStatusStage state="success" label={statusLabel || 'Signed in!'} />
+                ) : loginPhase === 'error' ? (
+                  <AuthStatusStage state="error" label={error || 'Verification failed'} />
+                ) : otpStep === 'email' ? (
+                  <form
+                    onSubmit={handleRequestOtp}
+                    style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        Email address
+                      </label>
+                      <input
+                        className="input"
+                        data-underline="true"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={otpEmail}
+                        onChange={(e) => {
+                          setOtpEmail(e.target.value);
+                          if (error) setError(undefined);
+                        }}
+                        style={{
+                          border: 'none',
+                          borderBottom: '1.5px solid var(--border)',
+                          background: 'transparent',
+                          borderRadius: 0,
+                          padding: '10px 4px',
+                        }}
+                        required
+                      />
+                    </div>
+                    {error && (
+                      <div style={{ fontSize: 12.5, color: 'var(--destructive)' }}>{error}</div>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      style={{ marginTop: 4, borderRadius: 999, padding: '12px 24px', fontSize: 14 }}
+                    >
+                      Send 6-Digit Code
+                    </button>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={handleVerifyOtp}
+                    style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div style={{ fontSize: 13, color: 'var(--muted-fg)' }}>
+                      Code sent to <strong style={{ color: 'var(--fg)' }}>{otpEmail}</strong>
+                    </div>
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        6-Digit Verification Code
+                      </label>
+                      <input
+                        className="input"
+                        data-underline="true"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="000000"
+                        value={otpCode}
+                        onChange={(e) => {
+                          setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          if (error) setError(undefined);
+                        }}
+                        style={{
+                          border: 'none',
+                          borderBottom: '1.5px solid var(--border)',
+                          background: 'transparent',
+                          borderRadius: 0,
+                          padding: '10px 4px',
+                          fontSize: 20,
+                          letterSpacing: '0.35em',
+                          fontWeight: 700,
+                        }}
+                        required
+                      />
+                    </div>
+                    {error && (
+                      <div style={{ fontSize: 12.5, color: 'var(--destructive)' }}>{error}</div>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      style={{ marginTop: 4, borderRadius: 999, padding: '12px 24px', fontSize: 14 }}
+                    >
+                      Verify &amp; Sign In
+                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpStep('email');
+                          setError(undefined);
+                        }}
+                        style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--muted-fg)', cursor: 'pointer' }}
+                      >
+                        Change email
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleRequestOtp()}
+                        style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--primary)', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Resend code
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                    Sign in with
+                    <br />
+                    email code
+                  </h1>
+                  <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-fg)' }}>
+                    Passwordless sign-in · Same as mobile
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+                  {[
+                    'Enter the email linked to your MiniChat account',
+                    'Check your inbox for the 6-digit verification code',
+                    'Sign in instantly without needing a password',
+                  ].map((step, idx) => (
+                    <div key={step} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                      <span
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 999,
+                          background: 'var(--secondary)',
+                          color: 'var(--fg)',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          marginTop: 1,
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--fg)' }}>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : mode === 'reset' ? (
+            /* Two-Column Forgot / Set Password View */
+            <div
+              className="auth-main-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '0.88fr 1.12fr',
+                gap: 28,
+                alignItems: 'center',
+              }}
+            >
+              <div>
+                {loginPhase === 'loading' ? (
+                  <AuthStatusStage state="loading" label={statusLabel || 'Working...'} />
+                ) : loginPhase === 'success' ? (
+                  <AuthStatusStage state="success" label={statusLabel || 'Password saved!'} />
+                ) : loginPhase === 'error' ? (
+                  <AuthStatusStage state="error" label={error || 'Something went wrong'} />
+                ) : resetStep === 'email' ? (
+                  <form
+                    onSubmit={handleRequestPasswordReset}
+                    style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        Account email
+                      </label>
+                      <input
+                        className="input"
+                        data-underline="true"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={resetEmail}
+                        onChange={(e) => {
+                          setResetEmail(e.target.value);
+                          if (error) setError(undefined);
+                        }}
+                        style={{
+                          border: 'none',
+                          borderBottom: '1.5px solid var(--border)',
+                          background: 'transparent',
+                          borderRadius: 0,
+                          padding: '10px 4px',
+                        }}
+                        required
+                      />
+                    </div>
+                    {error && (
+                      <div style={{ fontSize: 12.5, color: 'var(--destructive)' }}>{error}</div>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      style={{ marginTop: 4, borderRadius: 999, padding: '12px 24px', fontSize: 14 }}
+                    >
+                      Send Verification Code
+                    </button>
+                  </form>
+                ) : resetStep === 'code' ? (
+                  <form
+                    onSubmit={handleVerifyResetCode}
+                    style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div style={{ fontSize: 13, color: 'var(--muted-fg)' }}>
+                      Code sent to <strong style={{ color: 'var(--fg)' }}>{resetEmail}</strong>
+                    </div>
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        6-Digit Verification Code
+                      </label>
+                      <input
+                        className="input"
+                        data-underline="true"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="000000"
+                        value={resetCode}
+                        onChange={(e) => {
+                          setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          if (error) setError(undefined);
+                        }}
+                        style={{
+                          border: 'none',
+                          borderBottom: '1.5px solid var(--border)',
+                          background: 'transparent',
+                          borderRadius: 0,
+                          padding: '10px 4px',
+                          fontSize: 20,
+                          letterSpacing: '0.35em',
+                          fontWeight: 700,
+                        }}
+                        required
+                      />
+                    </div>
+                    {error && (
+                      <div style={{ fontSize: 12.5, color: 'var(--destructive)' }}>{error}</div>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      style={{ marginTop: 4, borderRadius: 999, padding: '12px 24px', fontSize: 14 }}
+                    >
+                      Verify Code
+                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetStep('email');
+                          setError(undefined);
+                        }}
+                        style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--muted-fg)', cursor: 'pointer' }}
+                      >
+                        Change email
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleRequestPasswordReset()}
+                        style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--primary)', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Resend code
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={handleConfirmResetPassword}
+                    style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        New password
+                      </label>
+                      <div style={{ position: 'relative', width: '100%' }}>
+                        <input
+                          className="input"
+                          data-underline="true"
+                          type={showNewPassword ? 'text' : 'password'}
+                          placeholder="Min. 6 characters"
+                          value={newPassword}
+                          onChange={(e) => {
+                            setNewPassword(e.target.value);
+                            if (error) setError(undefined);
+                          }}
+                          style={{
+                            border: 'none',
+                            borderBottom: '1.5px solid var(--border)',
+                            background: 'transparent',
+                            borderRadius: 0,
+                            padding: '10px 36px 10px 4px',
+                          }}
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((v) => !v)}
+                          aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                          style={{
+                            position: 'absolute',
+                            right: 12,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--muted-fg)',
+                            padding: 4,
+                            display: 'inline-flex',
+                          }}
+                        >
+                          {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        style={{
+                          display: 'block',
+                          marginBottom: 6,
+                          color: 'var(--muted-fg)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        Confirm password
+                      </label>
+                      <input
+                        className="input"
+                        data-underline="true"
+                        type={showNewPassword ? 'text' : 'password'}
+                        placeholder="Re-enter new password"
+                        value={confirmNewPassword}
+                        onChange={(e) => {
+                          setConfirmNewPassword(e.target.value);
+                          if (error) setError(undefined);
+                        }}
+                        style={{
+                          border: 'none',
+                          borderBottom: '1.5px solid var(--border)',
+                          background: 'transparent',
+                          borderRadius: 0,
+                          padding: '10px 4px',
+                        }}
+                        required
+                      />
+                    </div>
+                    {error && (
+                      <div style={{ fontSize: 12.5, color: 'var(--destructive)' }}>{error}</div>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      style={{ marginTop: 4, borderRadius: 999, padding: '12px 24px', fontSize: 14 }}
+                    >
+                      Save Password
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                    Set or reset
+                    <br />
+                    your password
+                  </h1>
+                  <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-fg)' }}>
+                    MiniChat · Create a password for Web &amp; Desktop
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+                  {[
+                    'Enter your account email to receive a 6-digit code',
+                    'Verify the code sent to your inbox',
+                    'Choose a new password to sign in on Web & Desktop',
+                  ].map((step, idx) => (
+                    <div key={step} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                      <span
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 999,
+                          background: 'var(--secondary)',
+                          color: 'var(--fg)',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          marginTop: 1,
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--fg)' }}>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : (
             /* Two-Column Email / Username + Password View (Form on Left, Steps on Right) */
             <>
@@ -586,6 +1243,60 @@ export function AuthScreen() {
                       >
                         Sign In
                       </button>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginTop: 2,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (identifier.includes('@')) setResetEmail(identifier.trim().toLowerCase());
+                            setResetStep('email');
+                            setError(undefined);
+                            setLoginPhase('idle');
+                            setMode('reset');
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            color: 'var(--muted-fg)',
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Forgot / Set password?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (identifier.includes('@')) setOtpEmail(identifier.trim().toLowerCase());
+                            setOtpStep('email');
+                            setError(undefined);
+                            setLoginPhase('idle');
+                            setMode('otp');
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            color: 'var(--primary)',
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Sign in with email code
+                        </button>
+                      </div>
                     </form>
                   )}
                 </div>
@@ -607,7 +1318,7 @@ export function AuthScreen() {
                     {[
                       'Enter your email or @username',
                       'Type your account password (and 2-step PIN if enabled)',
-                      'Sync your team chats, status stories, and meeting agenda',
+                      'Sync your chats, stories, channels, and contacts',
                     ].map((step, idx) => (
                       <div key={step} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                         <span
@@ -696,7 +1407,7 @@ export function AuthScreen() {
                 flexWrap: 'wrap',
               }}
             >
-              <span>{mode === 'qr' ? 'Prefer password sign-in?' : 'Have your mobile device handy?'}</span>
+              <span>{mode === 'qr' ? 'Prefer email sign-in?' : 'Have your mobile device handy?'}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -714,11 +1425,69 @@ export function AuthScreen() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 3,
+                  cursor: 'pointer',
                 }}
               >
-                <span>{mode === 'qr' ? 'Log in with email or username' : 'Log in with QR code'}</span>
+                <span>{mode === 'qr' ? 'Log in with password' : 'Log in with QR code'}</span>
                 <ChevronRight size={15} />
               </button>
+              {mode === 'qr' && (
+                <>
+                  <span style={{ opacity: 0.4 }}>·</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep('email');
+                      setError(undefined);
+                      setLoginPhase('idle');
+                      setMode('otp');
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: 'var(--primary)',
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>Email code</span>
+                    <ChevronRight size={15} />
+                  </button>
+                </>
+              )}
+              {(mode === 'otp' || mode === 'reset') && (
+                <>
+                  <span style={{ opacity: 0.4 }}>·</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(undefined);
+                      setLoginPhase('idle');
+                      setMode('login');
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: 'var(--primary)',
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>Use password</span>
+                    <ChevronRight size={15} />
+                  </button>
+                </>
+              )}
             </div>
           )}
           <div

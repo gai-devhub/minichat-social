@@ -693,6 +693,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfileDetails = async (profileData: Partial<UserAccount>) => {
     const normalizedProfileData = { ...profileData };
+    const plainPassword = typeof normalizedProfileData.password === 'string'
+      ? normalizedProfileData.password.trim()
+      : '';
+    delete normalizedProfileData.password;
     if (normalizedProfileData.avatarUrl && /^(ph|file|content|assets-library|blob|data):/i.test(normalizedProfileData.avatarUrl)) {
       normalizedProfileData.avatarUrl = await uploadMediaFile(normalizedProfileData.avatarUrl, { folder: 'avatars' });
     }
@@ -714,6 +718,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const payload: Record<string, any> = {};
         if (profileData.fullName !== undefined) payload.full_name = profileData.fullName;
         if (profileData.username !== undefined) payload.username = profileData.username.replace(/^@/, '');
+        if (plainPassword) payload.password = plainPassword;
         if (normalizedProfileData.avatarUrl !== undefined) payload.avatar_url = normalizedProfileData.avatarUrl;
         if (normalizedProfileData.coverUrl !== undefined) payload.cover_url = normalizedProfileData.coverUrl;
         if (profileData.website !== undefined) payload.website = profileData.website;

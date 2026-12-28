@@ -52,6 +52,9 @@ export default function ProfileSetupScreen() {
 
   const [fullName, setFullName] = useState(initialName);
   const [username, setUsername] = useState(user?.username || '');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(hasRealEmail ? user?.email || '' : '');
   const [about, setAbout] = useState(user?.aboutMe || 'Hey there! I am using MiniChat.');
@@ -296,6 +299,16 @@ export default function ProfileSetupScreen() {
       return;
     }
 
+    const trimmedPassword = password.trim();
+    if (trimmedPassword.length < 6) {
+      setErrorMessage('Create a password (at least 6 characters) so you can also sign in on Web & Desktop.');
+      return;
+    }
+    if (trimmedPassword !== confirmPassword.trim()) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     setIsInitializing(true);
     try {
       const trimmedSchool = school.trim();
@@ -316,6 +329,7 @@ export default function ProfileSetupScreen() {
       await updateProfileDetails({
         fullName: trimmedName,
         username: cleanHandle || user?.username,
+        password: trimmedPassword,
         phone: phone.trim() || undefined,
         ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
         aboutMe: about.trim() || 'Hey there! I am using MiniChat.',
@@ -567,6 +581,75 @@ export default function ProfileSetupScreen() {
               </View>
             ) : null}
           </View>
+
+          {/* Create Password for Web & Desktop Login */}
+          <View style={styles.flexRow}>
+            <View style={[styles.fieldGroup, { flex: 1 }]}>
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
+                CREATE PASSWORD
+              </Text>
+              <View style={[styles.underlineInputWrap, { borderBottomColor: colors.border }]}>
+                <TextInput
+                  value={password}
+                  onChangeText={(val) => {
+                    setPassword(val);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="Min. 6 characters"
+                  placeholderTextColor={colors.mutedForeground}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={[styles.textInput, { color: colors.foreground }]}
+                />
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setShowPassword((v) => !v);
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={colors.mutedForeground}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={[styles.fieldGroup, { flex: 1 }]}>
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
+                CONFIRM PASSWORD
+              </Text>
+              <View style={[styles.underlineInputWrap, { borderBottomColor: colors.border }]}>
+                <TextInput
+                  value={confirmPassword}
+                  onChangeText={(val) => {
+                    setConfirmPassword(val);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="Re-enter password"
+                  placeholderTextColor={colors.mutedForeground}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={[styles.textInput, { color: colors.foreground }]}
+                />
+              </View>
+            </View>
+          </View>
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.mutedForeground,
+              marginTop: -10,
+              marginBottom: 14,
+            }}
+          >
+            Use this password with your @username or email to sign in on Web &amp; Desktop.
+          </Text>
 
           {/* 2-Column Flex: Location (with GPS detect) + Website */}
           <View style={styles.flexRow}>

@@ -311,7 +311,14 @@ export default function NotificationsScreen() {
       <Modal visible={activePicker !== null} transparent animationType="fade" onRequestClose={() => setActivePicker(null)}>
         <Pressable style={styles.popoverOverlay} onPress={() => setActivePicker(null)}>
           <Pressable
-            style={[styles.popoverCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[
+              styles.popoverCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                paddingBottom: Math.max(insets.bottom, 20) + 12,
+              },
+            ]}
             onPress={(e) => e.stopPropagation()}
           >
             {pickerOptions.map((opt, idx) => {
