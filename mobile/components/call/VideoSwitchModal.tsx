@@ -1,11 +1,136 @@
 import React, { useEffect, useRef } from 'react';
 import { Text } from '@/context/theme-context';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserAvatar } from '@/components/common/UserAvatar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useColors } from '@/hooks/useColors';
+
+const SURFACE_ZERO = 'rgba(24, 28, 34, 0)';
+const SURFACE_MID = 'rgba(24, 28, 34, 0.52)';
+const SURFACE_CENTER = 'rgba(24, 28, 34, 0.80)';
+
+interface CallFeatheredBannerProps {
+  visible: boolean;
+  iconName: keyof typeof Ionicons.glyphMap;
+  accentColor: string;
+  title: string;
+  subtitle: string;
+  onBodyPress?: () => void;
+  rightContent?: React.ReactNode;
+}
+
+function CallFeatheredBanner({
+  visible,
+  iconName,
+  accentColor,
+  title,
+  subtitle,
+  onBodyPress,
+  rightContent,
+}: CallFeatheredBannerProps) {
+  const colors = useColors();
+  const compact = colors.compactUi;
+  const slideAnim = useRef(new Animated.Value(-16)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          bounciness: 4,
+          speed: 18,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 1,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      slideAnim.setValue(-16);
+      opacityAnim.setValue(0);
+    }
+  }, [visible, slideAnim, opacityAnim]);
+
+  if (!visible) return null;
+
+  const body = (
+    <>
+      <Ionicons name={iconName} size={compact ? 14 : 15} color={accentColor} />
+      <View style={styles.textCol}>
+        <Text
+          style={[
+            styles.title,
+            compact && styles.titleCompact,
+            { color: accentColor, fontFamily: colors.systemFontFamilyBold },
+          ]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+        <Text
+          style={[
+            styles.subtitle,
+            compact && styles.subtitleCompact,
+            { fontFamily: colors.systemFontFamily },
+          ]}
+          numberOfLines={1}
+        >
+          {subtitle}
+        </Text>
+      </View>
+    </>
+  );
+
+  return (
+    <View pointerEvents="box-none" style={styles.anchorWrap}>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.outerWrap,
+          {
+            opacity: opacityAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        <View style={[styles.container, compact && styles.containerCompact]}>
+          <LinearGradient
+            colors={[
+              SURFACE_ZERO,
+              SURFACE_MID,
+              SURFACE_CENTER,
+              SURFACE_CENTER,
+              SURFACE_MID,
+              SURFACE_ZERO,
+            ]}
+            locations={[0, 0.06, 0.14, 0.86, 0.94, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+
+          {onBodyPress ? (
+            <Pressable
+              onPress={onBodyPress}
+              style={({ pressed }) => [styles.bodyBtn, { opacity: pressed ? 0.72 : 1 }]}
+            >
+              {body}
+            </Pressable>
+          ) : (
+            <View style={styles.bodyBtn}>{body}</View>
+          )}
+
+          {rightContent ? <View style={styles.actionsRow}>{rightContent}</View> : null}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
 
 export interface VideoSwitchModalProps {
   visible: boolean;
@@ -19,49 +144,11 @@ export interface VideoSwitchModalProps {
 export function VideoSwitchModal({
   visible,
   requesterName,
-  requesterHandle,
-  requesterAvatarUrl,
   onAccept,
   onDecline,
 }: VideoSwitchModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
-  const insets = useSafeAreaInsets();
-  const slideAnim = useRef(new Animated.Value(-60)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.spring(slideAnim, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 6,
-          speed: 14,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: -60,
-          duration: 150,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 0,
-          duration: 150,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [visible]);
-
-  if (!visible) return null;
 
   const handleAccept = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -73,213 +160,155 @@ export function VideoSwitchModal({
     onDecline();
   };
 
-  const isDark = colors.scheme === 'dark';
-
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        styles.container,
-        compact && styles.containerCompact,
-        {
-          top: Math.max(insets.top, compact ? 36 : 44) + (compact ? 4 : 6),
-          opacity: opacityAnim,
-          transform: [{ translateY: slideAnim }],
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.bannerCard,
-          compact && styles.bannerCardCompact,
-          {
-            backgroundColor: isDark ? 'rgba(24, 34, 44, 0.95)' : 'rgba(255, 255, 255, 0.96)',
-            borderColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(0, 0, 0, 0.1)',
-          },
-        ]}
-      >
-        {/* Left: Requester Avatar */}
-        <View style={styles.avatarContainer}>
-          <UserAvatar
-            url={requesterAvatarUrl}
-            name={requesterName}
-            showStatusDot={false}
-            size={compact ? 28 : 34}
-            shape="squircle"
-          />
-          <View style={[styles.videoBadge, compact && styles.videoBadgeCompact]}>
-            <Ionicons name="videocam" size={compact ? 7 : 8.5} color="#FFFFFF" />
-          </View>
-        </View>
-
-        {/* Middle: Name & Subtitle */}
-        <View style={styles.infoContainer}>
-          <Text
-            style={[
-              styles.titleText,
-              compact && styles.titleTextCompact,
-              { color: isDark ? '#FFFFFF' : colors.foreground, fontFamily: colors.systemFontFamilyBold },
-            ]}
-            numberOfLines={1}
-          >
-            {requesterName}
-          </Text>
-          <Text
-            style={[
-              styles.subtitleText,
-              compact && styles.subtitleTextCompact,
-              { color: isDark ? '#94A3B8' : colors.mutedForeground, fontFamily: colors.systemFontFamily },
-            ]}
-            numberOfLines={1}
-          >
-            Wants to switch to video
-          </Text>
-        </View>
-
-        {/* Right: Quick Action Buttons */}
-        <View style={[styles.actionsRow, compact && styles.actionsRowCompact]}>
-          {/* Decline Button */}
-          <Pressable
-            onPress={handleDecline}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.declineBtn,
-              compact && styles.declineBtnCompact,
-              { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)' },
-              pressed && { opacity: 0.6, transform: [{ scale: 0.92 }] },
-            ]}
-          >
-            <Ionicons name="close" size={compact ? 13 : 16} color={isDark ? '#CBD5E1' : colors.mutedForeground} />
-          </Pressable>
-
-          {/* Accept Button */}
+    <CallFeatheredBanner
+      visible={visible}
+      iconName="videocam"
+      accentColor="#34D399"
+      title="Video switch request"
+      subtitle={`${requesterName} wants to switch to video`}
+      rightContent={
+        <>
           <Pressable
             onPress={handleAccept}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Accept video switch"
             style={({ pressed }) => [
               styles.acceptBtn,
               compact && styles.acceptBtnCompact,
-              pressed && { opacity: 0.85, transform: [{ scale: 0.92 }] },
+              pressed && { opacity: 0.8, transform: [{ scale: 0.92 }] },
             ]}
           >
-            <Ionicons name="videocam" size={compact ? 12 : 15} color="#FFFFFF" />
+            <Ionicons name="videocam" size={compact ? 12 : 14} color="#FFFFFF" />
           </Pressable>
-        </View>
-      </View>
-    </Animated.View>
+          <Pressable
+            onPress={handleDecline}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Decline video switch"
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.55 : 1 }]}
+          >
+            <Ionicons name="close" size={compact ? 15 : 16} color="rgba(255, 255, 255, 0.72)" />
+          </Pressable>
+        </>
+      }
+    />
+  );
+}
+
+export interface VideoSwitchDeclinedBarProps {
+  visible: boolean;
+  message: string;
+  onDismiss?: () => void;
+}
+
+export function VideoSwitchDeclinedBar({
+  visible,
+  message,
+  onDismiss,
+}: VideoSwitchDeclinedBarProps) {
+  const colors = useColors();
+  const compact = colors.compactUi;
+
+  const handleDismiss = () => {
+    Haptics.selectionAsync();
+    onDismiss?.();
+  };
+
+  return (
+    <CallFeatheredBanner
+      visible={visible}
+      iconName="videocam-off"
+      accentColor="#F87171"
+      title="Video switch declined"
+      subtitle={message}
+      onBodyPress={onDismiss ? handleDismiss : undefined}
+      rightContent={
+        <Pressable
+          onPress={handleDismiss}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss notice"
+          style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.55 : 1 }]}
+        >
+          <Ionicons name="close" size={compact ? 15 : 16} color="rgba(255, 255, 255, 0.72)" />
+        </Pressable>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    right: 12,
-    left: 12,
-    zIndex: 9999,
-    alignItems: 'flex-end',
+  anchorWrap: {
+    position: 'relative',
+    zIndex: 24,
   },
-  bannerCard: {
-    maxWidth: 320,
+  outerWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  container: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 10,
+    paddingHorizontal: 16,
+  },
+  containerCompact: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
     gap: 8,
   },
-  avatarContainer: {
-    position: 'relative',
-  },
-  videoBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    backgroundColor: '#10B981',
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#18222C',
-  },
-  infoContainer: {
+  bodyBtn: {
     flex: 1,
-    justifyContent: 'center',
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  titleText: {
-    fontSize: 13,
-    letterSpacing: -0.2,
+  textCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
   },
-  subtitleText: {
-    fontSize: 10.5,
-    marginTop: 1,
+  title: {
+    fontSize: 12,
+  },
+  titleCompact: {
+    fontSize: 11.5,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.78)',
+  },
+  subtitleCompact: {
+    fontSize: 11,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  declineBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   acceptBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: '#10B981',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  containerCompact: {
-    right: 10,
-    left: 10,
-  },
-  bannerCardCompact: {
-    maxWidth: 290,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 16,
-    gap: 6,
-  },
-  videoBadgeCompact: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  titleTextCompact: {
-    fontSize: 12,
-  },
-  subtitleTextCompact: {
-    fontSize: 9.5,
-  },
-  actionsRowCompact: {
-    gap: 5,
-  },
-  declineBtnCompact: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
   },
   acceptBtnCompact: {
     width: 24,
     height: 24,
     borderRadius: 12,
+  },
+  closeBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

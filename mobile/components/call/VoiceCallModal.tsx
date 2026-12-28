@@ -5,15 +5,14 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { UserAvatar } from '@/components/common/UserAvatar';
-import { VideoSwitchModal } from './VideoSwitchModal';
+import { VideoSwitchDeclinedBar, VideoSwitchModal } from './VideoSwitchModal';
+import { CallAudioWaveform } from './CallAudioWaveform';
 import {
-  Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+  Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { playCallSound, stopCallSound } from '@/services/callSoundService';
-
-import { Audio } from '@/components/common/AppAudio';
 
 export interface VideoSwitchRequestInfo {
   requesterName: string;
@@ -38,216 +37,6 @@ interface VoiceCallModalProps {
   onDismissDeclinedNotice?: () => void;
   onAcceptVideoSwitch?: () => void;
   onDeclineVideoSwitch?: () => void;
-}
-
-const BAR_COUNT = 15;
-const BAR_WEIGHTS = [
-  0.35, 0.5, 0.7, 0.85, 0.94, 0.98, 1.0, 1.0, 1.0, 0.98, 0.94, 0.85, 0.7, 0.5, 0.35,
-];
-
-function useVoiceMetering({
-  isActive,
-  isMuted,
-}: {
-  isActive: boolean;
-  isMuted: boolean;
-}) {
-  const [audioLevels, setAudioLevels] = useState<number[]>(() => new Array(BAR_COUNT).fill(0));
-  const recordingRef = useRef<Audio.Recording | null>(null);
-  const webStreamRef = useRef<any>(null);
-  const webAudioCtxRef = useRef<any>(null);
-  const animFrameRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    if (!isActive || isMuted) {
-      cleanup();
-      setAudioLevels(new Array(BAR_COUNT).fill(0));
-      return;
-    }
-
-    async function startMetering() {
-      try {
-        if (Platform.OS === 'web') {
-          if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            if (!isMounted) {
-              stream.getTracks().forEach((t) => t.stop());
-              return;
-            }
-            webStreamRef.current = stream;
-            const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-            const audioCtx = new AudioCtx();
-            webAudioCtxRef.current = audioCtx;
-            const analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 64;
-            analyser.smoothingTimeConstant = 0.35;
-            const source = audioCtx.createMediaStreamSource(stream);
-            source.connect(analyser);
-
-            const bufferLength = analyser.frequencyBinCount;
-            const dataArray = new Uint8Array(bufferLength);
-
-            const updateWebMeter = () => {
-              if (!isMounted) return;
-              analyser.getByteFrequencyData(dataArray);
-
-              // Capture speech energy across vocal range (bins 1-12)
-              let speechSum = 0;
-              let speechCount = 0;
-              for (let k = 1; k < Math.min(bufferLength, 14); k++) {
-                speechSum += dataArray[k] || 0;
-                speechCount++;
-              }
-              const avgSpeech = speechCount > 0 ? speechSum / speechCount : 0;
-              const speechLevel = avgSpeech > 10 ? Math.min(1, (avgSpeech - 10) / 100) : 0;
-
-              const now = Date.now();
-              // Map symmetrically across full width from the center
-              const levels = BAR_WEIGHTS.map((weight, idx) => {
-                const distFromCenter = Math.abs(idx - 7);
-                const subBandVal = (dataArray[Math.min(bufferLength - 1, 1 + distFromCenter)] || 0) / 255;
-                const ripple = speechLevel > 0 ? Math.sin(now / 80 + idx * 0.7) * 0.14 : 0;
-                const combined = speechLevel * 0.75 + subBandVal * 0.25 + ripple;
-                return Math.max(0, Math.min(1, combined * weight));
-              });
-
-              setAudioLevels(levels);
-              animFrameRef.current = requestAnimationFrame(updateWebMeter);
-            };
-
-            animFrameRef.current = requestAnimationFrame(updateWebMeter);
-          }
-        } else {
-          // Native (iOS/Android) via expo-av
-          const permission = await Audio.requestPermissionsAsync();
-          if (!permission.granted || !isMounted) return;
-
-          await Audio.setAudioModeAsync({
-            allowsRecordingIOS: true,
-            playsInSilentModeIOS: true,
-          });
-
-          const recording = new Audio.Recording();
-          recordingRef.current = recording;
-
-          await recording.prepareToRecordAsync({
-            ...Audio.RecordingOptionsPresets.LOW_QUALITY,
-            isMeteringEnabled: true,
-          });
-
-          recording.setProgressUpdateInterval(50);
-
-          recording.setOnRecordingStatusUpdate((status) => {
-            if (!isMounted) return;
-            if (status.isRecording && typeof status.metering === 'number') {
-              const db = status.metering;
-              const minDb = -50;
-              const maxDb = -6;
-              const rawLevel = Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)));
-              const speechLevel = rawLevel > 0.06 ? rawLevel : 0;
-
-              const now = Date.now();
-              // Symmetrical wave centered in middle
-              const bars = BAR_WEIGHTS.map((weight, idx) => {
-                const ripple = speechLevel > 0 ? Math.sin(now / 75 + idx * 0.65) * 0.15 : 0;
-                return Math.max(0, Math.min(1, (speechLevel + ripple) * weight));
-              });
-              setAudioLevels(bars);
-            }
-          });
-
-          await recording.startAsync();
-        }
-      } catch (err) {
-        console.warn('Microphone metering init note:', err);
-      }
-    }
-
-    startMetering();
-
-    return () => {
-      isMounted = false;
-      cleanup();
-    };
-  }, [isActive, isMuted]);
-
-  const cleanup = () => {
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-    }
-    if (webStreamRef.current) {
-      try {
-        webStreamRef.current.getTracks().forEach((track: any) => track.stop());
-      } catch { }
-      webStreamRef.current = null;
-    }
-    if (webAudioCtxRef.current) {
-      try {
-        webAudioCtxRef.current.close();
-      } catch { }
-      webAudioCtxRef.current = null;
-    }
-    if (recordingRef.current) {
-      const rec = recordingRef.current;
-      recordingRef.current = null;
-      rec.stopAndUnloadAsync().catch(() => { });
-    }
-  };
-
-  return audioLevels;
-}
-
-function LiveWaveformBar({
-  level,
-  isActive,
-  isMuted,
-  color,
-  compact = false,
-}: {
-  level: number;
-  isActive: boolean;
-  isMuted: boolean;
-  color: string;
-  compact?: boolean;
-}) {
-  const scaleY = useRef(new Animated.Value(0.15)).current;
-
-  useEffect(() => {
-    if (!isActive || isMuted) {
-      Animated.timing(scaleY, {
-        toValue: 0.15,
-        duration: 140,
-        useNativeDriver: true,
-      }).start();
-      return;
-    }
-
-    const targetScale = Math.max(0.15, Math.min(1.0, 0.15 + level * 0.85));
-
-    Animated.timing(scaleY, {
-      toValue: targetScale,
-      duration: 70,
-      useNativeDriver: true,
-    }).start();
-  }, [level, isActive, isMuted]);
-
-  const isSpeaking = isActive && !isMuted && level > 0.04;
-
-  return (
-    <Animated.View
-      style={[
-        styles.waveformBar,
-        compact && styles.waveformBarCompact,
-        {
-          backgroundColor: isSpeaking ? color : 'rgba(255, 255, 255, 0.22)',
-          transform: [{ scaleY }],
-        },
-      ]}
-    />
-  );
 }
 
 export function VoiceCallModal({
@@ -279,12 +68,6 @@ export function VoiceCallModal({
 
   const callStatus = externalStatus ?? internalStatus;
   const callSeconds = externalDuration ?? internalSeconds;
-
-  // Live microphone metering for waveform reactivity
-  const voiceLevels = useVoiceMetering({
-    isActive: visible && callStatus === 'connected',
-    isMuted,
-  });
 
   // Auto connect call after 2.5s if not externally provided
   useEffect(() => {
@@ -377,61 +160,6 @@ export function VoiceCallModal({
             style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11, 15, 20, 0.48)' }]}
           />
 
-          {/* Top Video Switch Prompt Banner */}
-          {videoSwitchRequest && onAcceptVideoSwitch && onDeclineVideoSwitch ? (
-            <VideoSwitchModal
-              visible={Boolean(videoSwitchRequest)}
-              requesterName={videoSwitchRequest.requesterName}
-              requesterHandle={videoSwitchRequest.requesterHandle}
-              requesterAvatarUrl={videoSwitchRequest.requesterAvatarUrl}
-              onAccept={onAcceptVideoSwitch}
-              onDecline={onDeclineVideoSwitch}
-            />
-          ) : null}
-
-          {/* Video Switch Declined Notice Banner for Requester */}
-          {Boolean(videoSwitchDeclinedNotice) && (
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.declinedNoticeContainer,
-                compact && styles.declinedNoticeContainerCompact,
-                {
-                  top: Math.max(insets.top, compact ? 36 : 44) + (compact ? 4 : 6),
-                },
-              ]}
-            >
-              <Pressable
-                onPress={onDismissDeclinedNotice}
-                style={({ pressed }) => [
-                  styles.declinedNoticeBanner,
-                  compact && styles.declinedNoticeBannerCompact,
-                  pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <View style={[styles.declinedNoticeIconWrap, compact && styles.declinedNoticeIconWrapCompact]}>
-                  <Ionicons name="videocam-off" size={compact ? 13 : 15} color="#EF4444" />
-                </View>
-                <Text
-                  style={[
-                    styles.declinedNoticeText,
-                    compact && styles.declinedNoticeTextCompact,
-                    { fontFamily: colors.systemFontFamilyBold },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {videoSwitchDeclinedNotice}
-                </Text>
-                <Ionicons
-                  name="close"
-                  size={compact ? 14 : 16}
-                  color="rgba(255, 255, 255, 0.6)"
-                  style={{ marginLeft: 4 }}
-                />
-              </Pressable>
-            </View>
-          )}
-
           {/* Top Header */}
           <View style={[styles.topHeader, compact && styles.topHeaderCompact, { paddingTop: Math.max(insets.top, compact ? 36 : 44) + (compact ? 6 : 12) }]}>
             <Pressable
@@ -461,6 +189,26 @@ export function VoiceCallModal({
 
             <View style={{ width: compact ? 34 : 40 }} />
           </View>
+
+          {/* Video Switch Prompt / Declined Notice (centered feathered overlay right under call header) */}
+          {videoSwitchRequest && onAcceptVideoSwitch && onDeclineVideoSwitch ? (
+            <VideoSwitchModal
+              visible={Boolean(videoSwitchRequest)}
+              requesterName={videoSwitchRequest.requesterName}
+              requesterHandle={videoSwitchRequest.requesterHandle}
+              requesterAvatarUrl={videoSwitchRequest.requesterAvatarUrl}
+              onAccept={onAcceptVideoSwitch}
+              onDecline={onDeclineVideoSwitch}
+            />
+          ) : null}
+
+          {Boolean(videoSwitchDeclinedNotice) && (
+            <VideoSwitchDeclinedBar
+              visible={Boolean(videoSwitchDeclinedNotice)}
+              message={videoSwitchDeclinedNotice ?? ''}
+              onDismiss={onDismissDeclinedNotice}
+            />
+          )}
 
           {/* Main Caller Profile & Sound Pulse */}
           <View style={[styles.callerCenterWrap, compact && styles.callerCenterWrapCompact]}>
@@ -496,18 +244,12 @@ export function VoiceCallModal({
             </View>
 
             {/* Live Microphone Voice Waveform Visualization */}
-            <View style={[styles.waveformContainer, compact && styles.waveformContainerCompact]}>
-              {voiceLevels.map((level, index) => (
-                <LiveWaveformBar
-                  key={index}
-                  level={level}
-                  isActive={callStatus === 'connected'}
-                  isMuted={isMuted}
-                  color={colors.primary}
-                  compact={compact}
-                />
-              ))}
-            </View>
+            <CallAudioWaveform
+              isActive={visible && callStatus === 'connected'}
+              isMuted={isMuted}
+              color={colors.primary}
+              compact={compact}
+            />
           </View>
         </View>
 
@@ -748,17 +490,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     letterSpacing: 0.5,
   },
-  waveformContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 40,
-  },
-  waveformBar: {
-    width: 3.5,
-    height: 38,
-    borderRadius: 2,
-  },
   bottomControls: {
     paddingHorizontal: 24,
     gap: 24,
@@ -803,45 +534,6 @@ const styles = StyleSheet.create({
   },
   endCallIcon: {
     transform: [{ rotate: '135deg' }],
-  },
-  declinedNoticeContainer: {
-    position: 'absolute',
-    right: 12,
-    left: 12,
-    zIndex: 9999,
-    alignItems: 'flex-end',
-  },
-  declinedNoticeBanner: {
-    maxWidth: 320,
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(24, 34, 44, 0.95)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.45)',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 10,
-    gap: 8,
-  },
-  declinedNoticeIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  declinedNoticeText: {
-    flex: 1,
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    letterSpacing: -0.1,
   },
   curvedMainScreenCompact: {
     borderBottomLeftRadius: 28,
@@ -901,14 +593,6 @@ const styles = StyleSheet.create({
   statusPillTimerCompact: {
     fontSize: 12.5,
   },
-  waveformContainerCompact: {
-    gap: 3,
-    height: 30,
-  },
-  waveformBarCompact: {
-    width: 3,
-    height: 28,
-  },
   bottomControlsCompact: {
     paddingHorizontal: 14,
     gap: 16,
@@ -928,24 +612,5 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-  },
-  declinedNoticeContainerCompact: {
-    right: 10,
-    left: 10,
-  },
-  declinedNoticeBannerCompact: {
-    maxWidth: 290,
-    borderRadius: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    gap: 6,
-  },
-  declinedNoticeIconWrapCompact: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
-  declinedNoticeTextCompact: {
-    fontSize: 11.5,
   },
 });

@@ -233,9 +233,7 @@ export function LegalDocumentScreen({
             </LinearGradient>
           </Pressable>
         </View>
-      ) : (
-        {/* Edge-to-edge bottom: ScrollView content handles safe inset */}
-      )}
+      ) : null}
     </View>
   );
 }

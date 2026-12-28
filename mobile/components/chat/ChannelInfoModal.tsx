@@ -483,7 +483,7 @@ export function ChannelInfoModal({
                     }}
                   >
                     <View style={{ padding: 10, borderRadius: 14, backgroundColor: '#FFFFFF' }}>
-                      <QrSvg value={inviteUrl} size={168} color="#0F172A" backgroundColor="#FFFFFF" />
+                      <QrSvg value={inviteUrl} size={168} color="#0F172A" />
                     </View>
                     <Text style={{ fontSize: 12, color: colors.mutedForeground, textAlign: 'center' }}>
                       Scan with MiniChat to subscribe to {conversation.name}
