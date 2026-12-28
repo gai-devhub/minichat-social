@@ -14,21 +14,22 @@ import { GroupProfileModal } from '../components/chat/GroupProfileModal';
 import { ChannelInfoModal } from '../components/chat/ChannelInfoModal';
 import { StartConversationDrawer } from '../components/chat/StartConversationDrawer';
 import { StoryViewerModal, type StoryUserGroup } from '../components/status/StoryViewerModal';
-import { ChatDateJump, OfflineModeFloatingBadge, TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
+import { ChatDateJump, /* OfflineModeFloatingBadge, */ TypingIndicator, dateKeyFor, dateLabelFor } from '../components/chat/chat-helpers';
 import { MarkdownText } from '../components/chat/MarkdownText';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
 import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
 import { MessageTick } from '../components/chat/MessageTick';
-import {
-  flushOfflineOutbox,
-  getLocalOfflineQuota,
-  getOfflineSendMode,
-  sendOfflineEmergencyText,
-  setOfflineSendMode,
-  syncOfflineQuota,
-  type OfflineQuotaState,
-} from '../services/offlineMessaging';
+// Offline Mode sending is disabled on web (web receives offline messages normally).
+// import {
+//   flushOfflineOutbox,
+//   getLocalOfflineQuota,
+//   getOfflineSendMode,
+//   sendOfflineEmergencyText,
+//   setOfflineSendMode,
+//   syncOfflineQuota,
+//   type OfflineQuotaState,
+// } from '../services/offlineMessaging';
 import {
   encodeEphemeralText,
   getWebChatDraft,
@@ -243,19 +244,20 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
       active = false;
     };
   }, [aiChatOpen]);
-  const [offlineMode, setOfflineMode] = useState<boolean>(() => getOfflineSendMode());
-  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>(() => getLocalOfflineQuota());
-
-  useEffect(() => {
-    void syncOfflineQuota().then(setOfflineQuota);
-    const onOfflineChange = (ev: Event) => {
-      const detail = (ev as CustomEvent<boolean>).detail;
-      setOfflineMode(typeof detail === 'boolean' ? detail : getOfflineSendMode());
-      void syncOfflineQuota().then(setOfflineQuota);
-    };
-    window.addEventListener('minichat:offline-mode-changed', onOfflineChange);
-    return () => window.removeEventListener('minichat:offline-mode-changed', onOfflineChange);
-  }, []);
+  // Offline Mode sending & floating badge disabled on web (web receives offline messages normally).
+  // const [offlineMode, setOfflineMode] = useState<boolean>(() => getOfflineSendMode());
+  // const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>(() => getLocalOfflineQuota());
+  //
+  // useEffect(() => {
+  //   void syncOfflineQuota().then(setOfflineQuota);
+  //   const onOfflineChange = (ev: Event) => {
+  //     const detail = (ev as CustomEvent<boolean>).detail;
+  //     setOfflineMode(typeof detail === 'boolean' ? detail : getOfflineSendMode());
+  //     void syncOfflineQuota().then(setOfflineQuota);
+  //   };
+  //   window.addEventListener('minichat:offline-mode-changed', onOfflineChange);
+  //   return () => window.removeEventListener('minichat:offline-mode-changed', onOfflineChange);
+  // }, []);
 
   const updateTypingState = useChatTyping(selected?.id, sendTyping);
   const statusDockItems = useMemo(() => {
@@ -586,39 +588,40 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
         : undefined;
 
       const outgoingText = encodeEphemeralText(text, viewLimit);
-      if (getOfflineSendMode() && !viewLimit) {
-        const offlineRes = await sendOfflineEmergencyText({
-          conversationId: selected.id,
-          text: outgoingText,
-        });
-        if (!offlineRes.ok) {
-          notifyError(offlineRes.error || 'Offline text limit reached');
-          return;
-        }
-        const localMsg: Message = {
-          id: `offline-${Date.now()}`,
-          conversation_id: selected.id,
-          sender_id: user?.id || 'me',
-          text: outgoingText,
-          status: offlineRes.queued ? 'sent' : 'sent',
-          created_at: new Date().toISOString(),
-          is_me: true,
-          sender: 'me',
-        };
-        thread.setData([...currentMessages, localMsg]);
-        setDraft('');
-        setReplyingTo(null);
-        notify(
-          offlineRes.queued
-            ? `Queued offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`
-            : `Sent offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`,
-        );
-        playMessageCue('sent');
-        setOfflineQuota(offlineRes.quota);
-        void flushOfflineOutbox();
-        void syncOfflineQuota().then(setOfflineQuota);
-        return;
-      }
+      // Offline sending disabled on web (web still receives offline messages sent from mobile).
+      // if (getOfflineSendMode() && !viewLimit) {
+      //   const offlineRes = await sendOfflineEmergencyText({
+      //     conversationId: selected.id,
+      //     text: outgoingText,
+      //   });
+      //   if (!offlineRes.ok) {
+      //     notifyError(offlineRes.error || 'Offline text limit reached');
+      //     return;
+      //   }
+      //   const localMsg: Message = {
+      //     id: `offline-${Date.now()}`,
+      //     conversation_id: selected.id,
+      //     sender_id: user?.id || 'me',
+      //     text: outgoingText,
+      //     status: offlineRes.queued ? 'sent' : 'sent',
+      //     created_at: new Date().toISOString(),
+      //     is_me: true,
+      //     sender: 'me',
+      //   };
+      //   thread.setData([...currentMessages, localMsg]);
+      //   setDraft('');
+      //   setReplyingTo(null);
+      //   notify(
+      //     offlineRes.queued
+      //       ? `Queued offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`
+      //       : `Sent offline (${offlineRes.quota.remaining}/${offlineRes.quota.limit} left this month)`,
+      //   );
+      //   playMessageCue('sent');
+      //   setOfflineQuota(offlineRes.quota);
+      //   void flushOfflineOutbox();
+      //   void syncOfflineQuota().then(setOfflineQuota);
+      //   return;
+      // }
 
       const message = await sendMessage(selected.id, {
         text: outgoingText,
@@ -2240,6 +2243,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
           }
         }}
       />
+      {/* Offline Mode floating badge disabled on web (mobile-only sender)
       <OfflineModeFloatingBadge
         visible={offlineMode}
         quota={offlineQuota}
@@ -2249,6 +2253,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
           notify('Switched back to Online Mode');
         }}
       />
+      */}
     </>
   );
 }
