@@ -17,8 +17,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/common/BackButton';
 import { isDoodlePreset } from '@/components/common/ChatDoodleBackground';
 import { AttachMediaModal } from '@/components/chat/AttachMediaModal';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
 import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 import { MarkdownText } from '@/components/chat/MarkdownText';
+import { StyledMessageBubble } from '@/components/chat/StyledMessageBubble';
 import { useColors } from '@/hooks/useColors';
 import { chatWithAi, fetchAiMessages } from '@/services/aiService';
 
@@ -35,12 +37,14 @@ export default function AIChatScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
-  const [messages, setMessages] = useState<Array<{ id: string; role: 'user' | 'assistant'; content: string }>>([]);
+  const [messages, setMessages] = useState<Array<{ id: string; role: 'user' | 'assistant'; content: string; time?: string }>>([]);
   const [sending, setSending] = useState(false);
   const [file, setFile] = useState<AISelectedFile | null>(null);
   const [attachmentPickerVisible, setAttachmentPickerVisible] = useState(false);
+  const [emojiModalVisible, setEmojiModalVisible] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const recorderRef = useRef<any>(null);
+  const inputRef = useRef<any>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -108,7 +112,8 @@ export default function AIChatScreen() {
     const content = draft.trim() || (file ? `Attached: ${file.name || file.type}` : '');
     if (!content || sending) return;
     Haptics.selectionAsync();
-    const userMsg = { id: `ai-u-${Date.now()}`, role: 'user' as const, content };
+    const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const userMsg = { id: `ai-u-${Date.now()}`, role: 'user' as const, content, time: nowTime };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     setDraft('');
@@ -117,7 +122,8 @@ export default function AIChatScreen() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
     try {
       const res = await chatWithAi(nextHistory.map((m) => ({ role: m.role, content: m.content })));
-      setMessages((prev) => [...prev, { id: `ai-a-${Date.now()}`, role: 'assistant', content: res.reply }]);
+      const replyTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      setMessages((prev) => [...prev, { id: `ai-a-${Date.now()}`, role: 'assistant', content: res.reply, time: replyTime }]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
     } catch (error) {
       Alert.alert('Gil could not reply', error instanceof Error ? error.message : 'Please try again.');
@@ -127,6 +133,11 @@ export default function AIChatScreen() {
   };
 
   const canvasBackground = colors.canvas;
+  const canSend = Boolean(draft.trim() || file);
+  const composerBottomPadding = emojiModalVisible ? 0 : Math.max(insets.bottom, 10);
+  const composerBaseHeight = 14 + 44 + composerBottomPadding + (file ? 48 : 0);
+  const composerAreaHeight =
+    composerBaseHeight + (emojiModalVisible ? 296 + Math.max(insets.bottom, 10) : 0);
 
   return (
     <View style={[styles.root, { backgroundColor: canvasBackground }]}>
@@ -155,7 +166,7 @@ export default function AIChatScreen() {
               />
               <View style={styles.headerCopy}>
                 <Text style={[styles.headerTitle, { color: colors.foreground }]}>Gil</Text>
-                <Text style={[styles.headerSubtitle, { color: colors.primary }]}>Staff AI Researcher</Text>
+                <Text style={[styles.headerSubtitle, { color: colors.primary }]}>Assistant</Text>
               </View>
             </View>
             <View style={styles.headerSpacer} />
@@ -184,32 +195,23 @@ export default function AIChatScreen() {
                   <View
                     key={msg.id}
                     style={{
-                      flexDirection: 'row',
-                      justifyContent: isMe ? 'flex-end' : 'flex-start',
-                      alignItems: 'stretch',
-                      gap: 10,
+                      width: '100%',
+                      alignItems: isMe ? 'flex-end' : 'flex-start',
                     }}
                   >
-                    {!isMe && <View style={{ width: 2, borderRadius: 2, backgroundColor: colors.foreground }} />}
-                    <View style={{ flex: 1, maxWidth: '88%' }}>
-                      {isMe ? (
-                        <Text
-                          {...({ preserveFont: true } as any)}
-                          style={{
-                            fontSize: 15,
-                            lineHeight: 21,
-                            color: colors.foreground,
-                            textAlign: 'right',
-                            fontFamily: colors.chatFontFamily,
-                          }}
-                        >
-                          {msg.content}
-                        </Text>
-                      ) : (
-                        <MarkdownText content={msg.content} />
-                      )}
-                    </View>
-                    {isMe && <View style={{ width: 2, borderRadius: 2, backgroundColor: colors.primary }} />}
+                    <StyledMessageBubble
+                      bubbleStyle={colors.chatBubbleStyle}
+                      mine={isMe}
+                      text={isMe ? msg.content : ''}
+                      customContent={!isMe ? <MarkdownText content={msg.content} /> : undefined}
+                      time={msg.time || ''}
+                      accentColor={colors.primary}
+                      fontFamily={colors.chatFontFamily}
+                      fontSize={colors.chatFontSize}
+                      tickStyle={colors.chatTickStyle}
+                      status="read"
+                      maxWidth="88%"
+                    />
                   </View>
                 );
               })}
@@ -223,7 +225,27 @@ export default function AIChatScreen() {
           )}
         </View>
 
-        <View style={[styles.composerArea, { backgroundColor: canvasBackground, paddingBottom: Math.max(insets.bottom, 14) }]}>
+        <View
+          style={[
+            styles.composerArea,
+            {
+              backgroundColor: canvasBackground,
+              height: composerAreaHeight,
+              paddingBottom: composerBottomPadding,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.composerStack,
+              {
+                position: emojiModalVisible ? 'relative' : 'absolute',
+                left: emojiModalVisible ? 0 : 16,
+                right: emojiModalVisible ? 0 : 16,
+                bottom: emojiModalVisible ? 0 : composerBottomPadding,
+              },
+            ]}
+          >
             {file && (
               <View style={[styles.filePreview, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Ionicons name={file.type === 'audio' ? 'mic-outline' : file.type === 'image' ? 'image-outline' : 'document-outline'} size={17} color={colors.primary} />
@@ -240,29 +262,51 @@ export default function AIChatScreen() {
                 onPress={() => {
                   Haptics.selectionAsync();
                   Keyboard.dismiss();
+                  setEmojiModalVisible(false);
                   setAttachmentPickerVisible(true);
                 }}
                 style={({ pressed }) => [styles.roundButton, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
               >
-                <Ionicons name="attach-outline" size={21} color={colors.foreground} />
+                <Ionicons name="attach-outline" size={20} color={colors.foreground} style={{ transform: [{ rotate: '40deg' }] }} />
               </Pressable>
 
               <ExpandingMessageInput
+                ref={inputRef}
                 value={draft}
                 onChangeText={setDraft}
+                onFocus={() => setEmojiModalVisible(false)}
                 onSubmit={handleSend}
                 placeholder={isRecording ? 'Recording voice message…' : file ? 'Add a message…' : 'Write a message…'}
                 editable={!isRecording}
                 accessibilityLabel="Message AI"
                 rightAccessory={
-                  <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      if (emojiModalVisible) {
+                        setEmojiModalVisible(false);
+                        setTimeout(() => inputRef.current?.focus(), 60);
+                      } else {
+                        Keyboard.dismiss();
+                        setEmojiModalVisible(true);
+                      }
+                    }}
+                    hitSlop={6}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                  >
+                    {emojiModalVisible ? (
+                      <KeyboardGlyphIcon size={20} color={colors.primary} />
+                    ) : (
+                      <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                    )}
+                  </Pressable>
                 }
               />
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={isRecording ? 'Stop voice recording' : draft.trim() || file ? 'Send message' : 'Record voice message'}
-                onPress={draft.trim() || file ? handleSend : handleVoiceRecord}
+                accessibilityLabel={isRecording ? 'Stop voice recording' : canSend ? 'Send message' : 'Record voice message'}
+                onPress={canSend ? handleSend : handleVoiceRecord}
                 style={({ pressed }) => [
                   styles.roundButton,
                   {
@@ -273,12 +317,26 @@ export default function AIChatScreen() {
                 ]}
               >
                 <Ionicons
-                  name={isRecording ? 'stop' : draft.trim() || file ? 'send' : 'mic-outline'}
+                  name={isRecording ? 'stop' : canSend ? 'send' : 'mic-outline'}
                   size={20}
-                  color={isRecording ? '#FFFFFF' : colors.foreground}
+                  color={isRecording ? '#FFFFFF' : canSend ? colors.primary : colors.foreground}
                 />
               </Pressable>
             </View>
+          </View>
+
+          <EmojiKeyboardDrawer
+            visible={emojiModalVisible}
+            activeAccent={colors.primary}
+            onInsertEmoji={(emoji) => setDraft((prev) => `${prev}${emoji}`)}
+            onBackspace={() => {
+              setDraft((prev) => {
+                const chars = Array.from(prev);
+                chars.pop();
+                return chars.join('');
+              });
+            }}
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -310,7 +368,8 @@ const styles = StyleSheet.create({
   welcomeTitle: { fontFamily: 'Inter_700Bold', fontSize: 20, textAlign: 'center' },
   welcomeCopy: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 8 },
   availability: { fontFamily: 'Inter_400Regular', fontSize: 12, textAlign: 'center', marginTop: 16 },
-  composerArea: { paddingHorizontal: 16, paddingTop: 14 },
+  composerArea: { paddingHorizontal: 16, paddingTop: 14, overflow: 'visible', zIndex: 20 },
+  composerStack: { zIndex: 20 },
   filePreview: { minHeight: 40, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   fileName: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 12 },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
