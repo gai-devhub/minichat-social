@@ -58,3 +58,4 @@ website/next-env.d.ts
 # Web / Electron / Tauri build output
 web/release/
 web/src-tauri/target/
+builds/
