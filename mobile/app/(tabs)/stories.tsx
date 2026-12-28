@@ -306,19 +306,19 @@ export default function StoriesScreen() {
             }}
             style={({ pressed }) => [
               styles.headerAddBtn,
-              compact && { width: 32, height: 32, borderRadius: 16 },
-              { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.72 : 1 },
+              compact && { width: 34, height: 34, borderRadius: 17 },
+              { backgroundColor: colors.card, opacity: pressed ? 0.72 : 1 },
             ]}
             accessibilityLabel="Manage my statuses"
           >
-            <Ionicons name="albums-outline" size={compact ? 17 : 20} color={colors.foreground} />
+            <Ionicons name="albums-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
           <Pressable
             onPress={() => openCreator('media')}
             style={({ pressed }) => [
               styles.headerAddBtn,
-              compact && { width: 32, height: 32, borderRadius: 16 },
-              { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.72 : 1 },
+              compact && { width: 34, height: 34, borderRadius: 17 },
+              { backgroundColor: colors.card, opacity: pressed ? 0.72 : 1 },
             ]}
             accessibilityLabel="Create story"
           >
@@ -924,7 +924,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

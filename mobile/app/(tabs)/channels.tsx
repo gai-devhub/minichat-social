@@ -309,10 +309,10 @@ export default function ChannelsScreen() {
             <Ionicons name="link-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
           <Pressable
-            style={[styles.iconBtn, compact && { width: 34, height: 34, borderRadius: 17 }, { backgroundColor: colors.primary }]}
+            style={[styles.iconBtn, compact && { width: 34, height: 34, borderRadius: 17 }, { backgroundColor: colors.card }]}
             onPress={() => setCreateVisible(true)}
           >
-            <Ionicons name="megaphone-outline" size={compact ? 17 : 20} color="#fff" />
+            <Ionicons name="megaphone-outline" size={compact ? 17 : 20} color={colors.primary} />
           </Pressable>
         </View>
       </View>
