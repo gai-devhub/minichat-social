@@ -2,7 +2,7 @@ import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions, FlatList, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -15,7 +15,14 @@ import { MinimizedCallPill } from '@/components/call';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { useColors } from '@/hooks/useColors';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
-import { TypingIndicator } from '@/components/chat/chat-helpers';
+import { OfflineModeFloatingBadge, TypingIndicator } from '@/components/chat/chat-helpers';
+import {
+  getOfflineSendMode,
+  OFFLINE_MONTHLY_LIMIT,
+  setOfflineSendMode,
+  syncOfflineQuota,
+  type OfflineQuotaState,
+} from '@/services/offlineMessagingService';
 import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import {
   getChatDraftSync,
@@ -127,6 +134,30 @@ export default function MessagesScreen() {
 
   // Create Group Modal State
   const [createGroupModalVisible, setCreateGroupModalVisible] = useState(false);
+
+  // Offline / Emergency Text Mode state
+  const [offlineSendMode, setOfflineSendModeState] = useState(false);
+  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
+    month: '',
+    used: 0,
+    limit: OFFLINE_MONTHLY_LIMIT,
+    remaining: OFFLINE_MONTHLY_LIMIT,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getOfflineSendMode().then((enabled) => {
+        if (active) setOfflineSendModeState(enabled);
+      });
+      void syncOfflineQuota().then((q) => {
+        if (active) setOfflineQuota(q);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const filteredConversations = useMemo(() => {
     let list = conversations.filter(
@@ -656,6 +687,17 @@ export default function MessagesScreen() {
         onClose={() => setCreateGroupModalVisible(false)}
         conversations={conversations}
         createTeam={createTeam}
+      />
+
+      {/* Draggable Side Offline Mode Icon + Quota Popover */}
+      <OfflineModeFloatingBadge
+        visible={offlineSendMode}
+        quota={offlineQuota}
+        accentColor={colors.primary}
+        onGoOnline={() => {
+          setOfflineSendModeState(false);
+          void setOfflineSendMode(false);
+        }}
       />
     </View>
   );

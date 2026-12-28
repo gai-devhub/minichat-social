@@ -1,8 +1,9 @@
-import { Text, useThemePreference } from '@/context/theme-context';
+import { Text, applyNativeAppIcon, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Stack, router } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -21,7 +22,15 @@ export default function AppIconScreen() {
   const { systemPrefs, updateSystemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
 
-  const selectedIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+  const savedIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
+  const [draftIcon, setDraftIcon] = useState<AppIconId>(savedIcon);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraftIcon(savedIcon);
+  }, [savedIcon]);
+
+  const selectedIcon: AppIconId = draftIcon;
   const resolvedIcon = resolveAppIconId(selectedIcon, activeOccasion?.id ?? null);
   const autoResolved = resolveAppIconId('auto', activeOccasion?.id ?? null);
   const activeLabel =
@@ -31,11 +40,66 @@ export default function AppIconScreen() {
 
   const handleSelect = (id: AppIconId) => {
     Haptics.selectionAsync();
-    updateSystemPrefs({ appIcon: id });
+    setDraftIcon(id);
   };
+
+  const handleSave = useCallback(async () => {
+    if (saving) return;
+    Haptics.selectionAsync();
+    setSaving(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      updateSystemPrefs({ appIcon: draftIcon });
+      const result = await applyNativeAppIcon(resolvedIcon, true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (result.status === 'failed') {
+        Alert.alert(
+          'In-App Icon Saved',
+          'This icon was added recently and is not in the current iOS build yet. Rebuild the native app (npx expo run:ios) to use it on your Home Screen.',
+          [{ text: 'OK', onPress: () => router.back() }],
+        );
+      } else {
+        router.back();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }, [saving, updateSystemPrefs, draftIcon, resolvedIcon]);
+
+  const headerBtnSize = colors.compactUi ? 32 : 38;
+  const headerBtnBg = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.62)';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={() => void handleSave()}
+              disabled={saving}
+              hitSlop={10}
+              accessibilityLabel="Save app icon"
+              style={({ pressed }) => [
+                styles.headerDoneBtn,
+                {
+                  width: headerBtnSize,
+                  height: headerBtnSize,
+                  borderRadius: Math.round(headerBtnSize / 2),
+                  backgroundColor: headerBtnBg,
+                  opacity: pressed ? 0.72 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
+                },
+              ]}
+            >
+              {saving ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons name="checkmark" size={colors.compactUi ? 18 : 20} color={colors.primary} />
+              )}
+            </Pressable>
+          ),
+        }}
+      />
       {/* Pinned Home-Screen Preview Stage at Top */}
       <View
         style={[
@@ -60,7 +124,7 @@ export default function AppIconScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 20) + 20 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -142,6 +206,10 @@ export default function AppIconScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  headerDoneBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   previewStage: {
     alignItems: 'center',
     paddingVertical: 22,

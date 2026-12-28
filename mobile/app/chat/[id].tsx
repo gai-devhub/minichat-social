@@ -24,7 +24,7 @@ import { UserProfileModal } from '@/components/chat/UserProfileModal';
 import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { ChannelInfoModal } from '@/components/chat/ChannelInfoModal';
 import { SharedMediaModal } from '@/components/chat/SharedMediaModal';
-import { ChatDateJump, TypingIndicator } from '@/components/chat/chat-helpers';
+import { ChatDateJump, OfflineModeFloatingBadge, TypingIndicator } from '@/components/chat/chat-helpers';
 import { DocumentAttachment, LiveRecordingField, VoiceMessageAttachment, VoicePreviewField } from '@/components/chat/ChatMediaAttachments';
 import { DocumentPreviewCard } from '@/components/chat/DocumentPreviewCard';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '@/components/chat/LinkPreviewCard';
@@ -3618,44 +3618,6 @@ export default function ChatThreadScreen() {
             </View>
           ) : (
             <>
-          {/* Offline / Emergency Text Mode Banner */}
-          {offlineSendMode && (
-            <View
-              style={{
-                position: emojiModalVisible ? 'relative' : 'absolute',
-                left: emojiModalVisible ? 0 : 16,
-                right: emojiModalVisible ? 0 : 16,
-                bottom: emojiModalVisible ? 4 : composerBottomPadding + Math.max(44, Math.min(112, inputHeight)) + 8,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 12,
-                backgroundColor: colors.card,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: `${activeAccent}55`,
-                zIndex: 15,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                <Ionicons name="cloud-offline-outline" size={14} color={activeAccent} />
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.foreground }} numberOfLines={1}>
-                  Offline Mode · {offlineQuota.remaining}/{offlineQuota.limit} texts left
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setOfflineSendModeState(false);
-                  void setOfflineSendMode(false);
-                }}
-                hitSlop={8}
-              >
-                <Text style={{ fontSize: 11.5, fontWeight: '700', color: activeAccent }}>Go Online</Text>
-              </Pressable>
-            </View>
-          )}
 
           {/* Composer Row */}
           <View style={[styles.composerRow, { position: emojiModalVisible ? 'relative' : 'absolute', left: emojiModalVisible ? 0 : 16, right: emojiModalVisible ? 0 : 16, bottom: emojiModalVisible ? 0 : composerBottomPadding }]}>
@@ -4665,6 +4627,15 @@ export default function ChatThreadScreen() {
           autoPlayGifs={mediaLoadingPolicy.autoplayGifs}
         />}
       </KeyboardAvoidingView>
+      <OfflineModeFloatingBadge
+        visible={offlineSendMode && !hideComposer && canSendTeamMessages}
+        quota={offlineQuota}
+        accentColor={activeAccent}
+        onGoOnline={() => {
+          setOfflineSendModeState(false);
+          void setOfflineSendMode(false);
+        }}
+      />
       {flyingDeleteGhosts.length > 0 && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 999, elevation: 999 }]} pointerEvents="none">
           {flyingDeleteGhosts.map((ghost) => (
