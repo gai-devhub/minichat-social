@@ -584,7 +584,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: 0 },
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
@@ -881,7 +881,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: 0 },
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
@@ -929,7 +929,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: 0 },
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >

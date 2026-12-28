@@ -31,6 +31,7 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     username: Optional[str] = None
     email: Optional[EmailStr] = None
+    password: Optional[str] = None
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
     cover_url: Optional[str] = None

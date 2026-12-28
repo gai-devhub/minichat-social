@@ -528,6 +528,17 @@ def update_user_me(
                 raise HTTPException(status_code=400, detail="Email is already in use.")
             update_data["email"] = clean_email
 
+    # Allow setting or updating account password (e.g. during mobile onboarding for web/desktop login)
+    raw_password = update_data.pop("password", None)
+    if raw_password is not None and str(raw_password).strip():
+        clean_password = str(raw_password).strip()
+        if len(clean_password) < 6:
+            raise HTTPException(
+                status_code=400,
+                detail="Password must be at least 6 characters long.",
+            )
+        current_user.password_hash = auth.get_password_hash(clean_password)
+
     for field, value in update_data.items():
         if hasattr(current_user, field):
             setattr(current_user, field, value)

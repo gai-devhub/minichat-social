@@ -93,14 +93,14 @@ export default function ChangePasswordScreen() {
     >
       <Stack.Screen
         options={{
-          title: 'Change Password',
+          title: 'Set / Change Password',
         }}
       />
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 84 }]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
           {step === 'email' ? (
-            'Enter your email address to receive a 6-digit verification code before updating your password.'
+            'Enter your email address to receive a 6-digit verification code to create or update your password for Web & Desktop sign-in.'
           ) : step === 'code' ? (
             <>
               Enter the 6-digit verification code sent to{' '}
@@ -122,7 +122,7 @@ export default function ChangePasswordScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 placeholderTextColor={colors.mutedForeground}
-                placeholder="you@company.com"
+                placeholder="you@example.com"
               />
             </View>
           </View>

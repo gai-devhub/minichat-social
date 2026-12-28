@@ -316,7 +316,7 @@ export default function NotificationsScreen() {
           <Pressable
             style={[
               styles.sheetCard,
-              { backgroundColor: colors.background, paddingBottom: 0 },
+              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
