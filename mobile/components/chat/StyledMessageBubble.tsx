@@ -494,6 +494,7 @@ export interface StyledMessageBubbleProps {
   isDeleted?: boolean;
   headerSlot?: React.ReactNode;
   footerSlot?: React.ReactNode;
+  customContent?: React.ReactNode;
   maxWidth?: `${number}%` | number;
 }
 
@@ -510,6 +511,7 @@ export function StyledMessageBubble({
   isDeleted = false,
   headerSlot,
   footerSlot,
+  customContent,
   maxWidth = '84%',
 }: StyledMessageBubbleProps) {
   const colors = useColors();
@@ -538,36 +540,42 @@ export function StyledMessageBubble({
         {!mine && <View style={[styles.editorialBar, { backgroundColor: colors.foreground }]} />}
         <View style={[styles.editorialBody, mine && { alignItems: 'flex-end' }]}>
           {headerSlot}
-          <Text
-            {...({ preserveFont: true } as any)}
-            style={[
-              styles.msgText,
-              {
-                color: colors.foreground,
-                fontFamily,
-                fontSize,
-                lineHeight,
-                textAlign: mine ? 'right' : 'left',
-                fontStyle: isDeleted ? 'italic' : 'normal',
-                opacity: isDeleted ? 0.65 : 1,
-              },
-            ]}
-          >
-            {text}
-          </Text>
+          {customContent ? (
+            customContent
+          ) : (
+            <Text
+              {...({ preserveFont: true } as any)}
+              style={[
+                styles.msgText,
+                {
+                  color: colors.foreground,
+                  fontFamily,
+                  fontSize,
+                  lineHeight,
+                  textAlign: mine ? 'right' : 'left',
+                  fontStyle: isDeleted ? 'italic' : 'normal',
+                  opacity: isDeleted ? 0.65 : 1,
+                },
+              ]}
+            >
+              {text}
+            </Text>
+          )}
           {footerSlot}
-          <View style={[styles.metaRow, { marginTop: 3 }]}>
-            <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{time}</Text>
-            {mine && (
-              <MessageTick
-                status={status}
-                tickStyle={tickStyle}
-                accentColor={accentColor}
-                mutedColor={colors.mutedForeground}
-                size={12}
-              />
-            )}
-          </View>
+          {Boolean(time) && (
+            <View style={[styles.metaRow, { marginTop: 3 }]}>
+              <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{time}</Text>
+              {mine && (
+                <MessageTick
+                  status={status}
+                  tickStyle={tickStyle}
+                  accentColor={accentColor}
+                  mutedColor={colors.mutedForeground}
+                  size={12}
+                />
+              )}
+            </View>
+          )}
         </View>
         {mine && <View style={[styles.editorialBar, { backgroundColor: accentColor }]} />}
       </View>
@@ -748,11 +756,12 @@ export function StyledMessageBubble({
             {headerSlot}
             {(() => {
               const isShortSingleLine =
+                !customContent &&
                 !headerSlot &&
                 !footerSlot &&
                 text.length <= 24 &&
                 !text.includes('\n');
-              const metaNode = (
+              const metaNode = Boolean(time) ? (
                 <View style={[styles.inlineMeta, !isShortSingleLine && styles.stackedMeta]}>
                   <Text style={[styles.timeText, { color: timeColor }]}>{time}</Text>
                   {mine && (
@@ -765,10 +774,19 @@ export function StyledMessageBubble({
                     />
                   )}
                 </View>
-              );
+              ) : null;
 
               const resolvedLinkColor =
                 textColor === '#FFFFFF' ? '#FFFFFF' : accentColor;
+
+              if (customContent) {
+                return (
+                  <View style={styles.stackedCol}>
+                    {customContent}
+                    {metaNode}
+                  </View>
+                );
+              }
 
               if (isShortSingleLine) {
                 return (

@@ -79,7 +79,7 @@ export function AiChatPane({ aiIconSrc, onClose, notify, notifyError }: AiChatPa
             <div className="chat__thread-titles">
               <div className="chat__thread-name">Gil</div>
               <div className="chat__thread-sub" style={{ color: 'var(--primary)' }}>
-                Staff AI Researcher
+                Assistant
               </div>
             </div>
           </div>
