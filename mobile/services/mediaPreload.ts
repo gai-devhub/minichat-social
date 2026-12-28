@@ -40,6 +40,9 @@ const MAX_TRACKED_IMAGES = 500;
 const MAX_TRACKED_VIDEOS = 24;
 const prefetchedImages = new Set<string>();
 const inFlightImages = new Set<string>();
+const imageLoadedListeners = new Set<(url: string) => void>();
+const cachedImageFileUris = new Map<string, string>();
+const inFlightImageFileUris = new Map<string, Promise<string | undefined>>();
 const cachedVideos = new Map<string, string>();
 const inFlightVideos = new Map<string, Promise<string | undefined>>();
 
@@ -57,18 +60,97 @@ export function isImagePreloaded(url: string | null | undefined): boolean {
   return Boolean(normalized && prefetchedImages.has(normalized));
 }
 
+/** Subscribe to notifications when an image finishes loading into expo-image cache. */
+export function subscribeImageLoaded(listener: (url: string) => void): () => void {
+  imageLoadedListeners.add(listener);
+  return () => {
+    imageLoadedListeners.delete(listener);
+  };
+}
+
 /** Mark an image URL as loaded (e.g. from an Image onLoad callback). */
 export function markImageLoaded(url: string | null | undefined): void {
   const normalized = normalizeServerMediaUrl(url);
   if (!normalized) return;
   prefetchedImages.add(normalized);
   trimSet(prefetchedImages, MAX_TRACKED_IMAGES);
+  imageLoadedListeners.forEach((cb) => cb(normalized));
+}
+
+function toFileUri(path: string): string {
+  if (/^(file|data|content|ph|blob):/i.test(path)) return path;
+  return `file://${path}`;
+}
+
+/** Synchronously return a local file:// cache URI for an image if already resolved. */
+export function getCachedImageFileUriSync(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  if (Platform.OS === 'web' || /^(file|data|content|ph|blob):/i.test(url)) return url;
+  const normalized = normalizeServerMediaUrl(url) || url;
+  return cachedImageFileUris.get(normalized);
+}
+
+/**
+ * Resolve a remote image URL (including 302-redirected S3 URLs) to a local file://
+ * path from expo-image's disk cache so react-native-svg <SvgImage> renders it reliably.
+ */
+export async function resolveLocalCachedImageUri(url: string | null | undefined): Promise<string | undefined> {
+  if (!url) return undefined;
+  if (Platform.OS === 'web' || /^(file|data|content|ph|blob):/i.test(url)) return url;
+  const normalized = normalizeServerMediaUrl(url) || url;
+  const existing = cachedImageFileUris.get(normalized);
+  if (existing) return existing;
+
+  const inflight = inFlightImageFileUris.get(normalized);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    try {
+      let cachePath = await Image.getCachePathAsync(normalized);
+      if (!cachePath) {
+        await Image.prefetch(normalized, 'disk');
+        cachePath = await Image.getCachePathAsync(normalized);
+      }
+      if (cachePath) {
+        const fileUri = toFileUri(cachePath);
+        cachedImageFileUris.set(normalized, fileUri);
+        while (cachedImageFileUris.size > MAX_TRACKED_IMAGES) {
+          const oldestKey = cachedImageFileUris.keys().next().value;
+          if (oldestKey === undefined) break;
+          cachedImageFileUris.delete(oldestKey);
+        }
+        return fileUri;
+      }
+      // Fallback: download directly to FileSystem cache (follows 302 redirects cleanly for react-native-svg)
+      const downloadedUri = await downloadMediaToCache(normalized);
+      if (downloadedUri) {
+        const fileUri = toFileUri(downloadedUri);
+        cachedImageFileUris.set(normalized, fileUri);
+        while (cachedImageFileUris.size > MAX_TRACKED_IMAGES) {
+          const oldestKey = cachedImageFileUris.keys().next().value;
+          if (oldestKey === undefined) break;
+          cachedImageFileUris.delete(oldestKey);
+        }
+        return fileUri;
+      }
+    } catch {
+      // Ignore cache lookup failure
+    }
+    return undefined;
+  })().finally(() => {
+    inFlightImageFileUris.delete(normalized);
+  });
+
+  inFlightImageFileUris.set(normalized, task);
+  return task;
 }
 
 /** Clear in-memory prefetch tracking when the user clears app media cache. */
 export function clearPreloadTracking(): void {
   prefetchedImages.clear();
   inFlightImages.clear();
+  cachedImageFileUris.clear();
+  inFlightImageFileUris.clear();
   cachedVideos.clear();
   inFlightVideos.clear();
 }

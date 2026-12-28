@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 
 export interface FloatingSaveButtonProps {
-  onPress: () => void;
+  onPress: () => void | Promise<void>;
   loading?: boolean;
   disabled?: boolean;
   visible?: boolean;
@@ -37,15 +37,40 @@ export function FloatingSaveButton({
 }: FloatingSaveButtonProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const [internalLoading, setInternalLoading] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   if (!visible) return null;
 
-  const isDisabled = disabled || loading;
+  const isLoading = loading || internalLoading;
+  const isDisabled = disabled || isLoading;
 
   const handlePress = () => {
     if (isDisabled) return;
     Haptics.selectionAsync();
-    onPress();
+    setInternalLoading(true);
+    setTimeout(() => {
+      try {
+        const result = onPress();
+        if (result && typeof (result as Promise<void>).then === 'function') {
+          void (result as Promise<void>).finally(() => {
+            if (mountedRef.current) setInternalLoading(false);
+          });
+          return;
+        }
+      } finally {
+        if (mountedRef.current) {
+          setInternalLoading(false);
+        }
+      }
+    }, 260);
   };
 
   return (
@@ -66,7 +91,7 @@ export function FloatingSaveButton({
         style,
       ]}
     >
-      {loading ? (
+      {isLoading ? (
         <ActivityIndicator size="small" color={colors.primary} />
       ) : (
         <Ionicons name={icon} size={18} color={colors.primary} />

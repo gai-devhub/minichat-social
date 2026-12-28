@@ -63,6 +63,7 @@ def serialize_message_state(message: models.Message, current_user_id: UUID) -> d
         "is_edited": bool(message.is_edited),
         "is_pinned": bool(message.is_pinned),
         "is_deleted": deleted,
+        "ephemeral_views_used": int(getattr(message, "ephemeral_views_used", 0) or 0),
         "reactions": serialize_message_reactions(message, current_user_id),
         "created_at": message.created_at.isoformat() if message.created_at else None,
         "expires_at": message.expires_at.isoformat() if message.expires_at else None,
@@ -427,6 +428,7 @@ def get_user_conversations(
                 "is_edited": getattr(m, 'is_edited', False),
                 "is_pinned": getattr(m, 'is_pinned', False),
                 "is_deleted": bool(m.is_deleted),
+                "ephemeral_views_used": int(getattr(m, "ephemeral_views_used", 0) or 0),
                 "reactions": serialize_message_reactions(m, current_user.id),
                 "is_me": is_me,
                 "sender": "me" if is_me else "them",
@@ -590,6 +592,7 @@ def create_conversation(
                             "is_edited": getattr(m, 'is_edited', False),
                             "is_pinned": getattr(m, 'is_pinned', False),
                             "is_deleted": bool(m.is_deleted),
+                            "ephemeral_views_used": int(getattr(m, "ephemeral_views_used", 0) or 0),
                             "reactions": serialize_message_reactions(m, current_user.id),
                             "is_me": is_me,
                             "sender": "me" if is_me else "them",
@@ -770,6 +773,7 @@ def get_messages(
             "is_edited": getattr(m, 'is_edited', False),
             "is_pinned": getattr(m, 'is_pinned', False),
             "is_deleted": bool(m.is_deleted),
+            "ephemeral_views_used": int(getattr(m, "ephemeral_views_used", 0) or 0),
             "reactions": serialize_message_reactions(m, current_user.id) if is_team else [],
             "is_me": is_me,
             "sender": "me" if is_me else "them",
@@ -1012,6 +1016,7 @@ async def send_message(
         "is_edited": False,
         "is_pinned": False,
         "is_deleted": False,
+        "ephemeral_views_used": 0,
         "reactions": [],
         "is_me": True,
         "sender": "me",
@@ -1035,6 +1040,7 @@ async def send_message(
         "is_edited": False,
         "is_pinned": False,
         "is_deleted": False,
+        "ephemeral_views_used": 0,
         "reactions": [],
         "created_at": now_ts.isoformat(),
         "expires_at": expires_at.isoformat() if expires_at else None,
@@ -1548,6 +1554,54 @@ async def mark_conversation_read(
             asyncio.create_task(send_many_concurrent(flat_deliveries))
 
     return {"status": "ok", "updated": updated}
+
+
+@router.post("/{conversation_id}/messages/{message_id}/open-ephemeral", status_code=status.HTTP_200_OK)
+async def open_ephemeral_message(
+    conversation_id: UUID,
+    message_id: UUID,
+    current_user: models.UserAccount = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+) -> dict:
+    """
+    Record that a recipient actually opened a View Once / View Twice message.
+    Broadcasts `message_updated` so the sender's pill switches to 'Opened' only
+    when views are actually consumed, NOT merely when the chat is marked read.
+    """
+    member = (
+        db.query(models.ConversationMember)
+        .filter_by(conversation_id=conversation_id, user_id=current_user.id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=403, detail="Not a member of this conversation")
+
+    message = (
+        db.query(models.Message)
+        .filter_by(id=message_id, conversation_id=conversation_id)
+        .first()
+    )
+    if not message or message.is_deleted:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    if message.sender_id != current_user.id:
+        current_count = int(getattr(message, "ephemeral_views_used", 0) or 0)
+        message.ephemeral_views_used = current_count + 1
+        db.commit()
+        db.refresh(message)
+        await broadcast_message_state(
+            db,
+            conversation_id,
+            message,
+            current_user.id,
+            event_type="message_updated",
+        )
+
+    return {
+        "status": "ok",
+        "message_id": str(message.id),
+        "ephemeral_views_used": int(getattr(message, "ephemeral_views_used", 0) or 0),
+    }
 
 
 @router.put("/{conversation_id}/policies", status_code=status.HTTP_200_OK)

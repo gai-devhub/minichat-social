@@ -345,7 +345,7 @@ export default function ProfileSetupScreen() {
       <View
         style={[
           styles.initScreen,
-          { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom },
+          { backgroundColor: colors.background, paddingTop: insets.top },
         ]}
       >
         <Text style={[styles.initTitle, { color: colors.foreground }]}>Initializing...</Text>

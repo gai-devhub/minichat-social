@@ -884,7 +884,7 @@ export function MediaViewerModal({
         )}
 
         {hasReplyBar && emojiDrawerVisible && (
-          <View style={{ paddingHorizontal: 10, paddingBottom: Math.max(insets.bottom, 12) }}>
+          <View style={{ paddingHorizontal: 10, paddingBottom: 0 }}>
             <EmojiKeyboardDrawer
               visible={emojiDrawerVisible}
               activeAccent={replyAccent}

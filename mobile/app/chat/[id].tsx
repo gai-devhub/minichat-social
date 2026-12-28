@@ -463,6 +463,7 @@ function MediaGridBubble({
                 text: formatMessageTime(createdAt),
                 mine,
                 status,
+                tickStyle: chatTickStyle,
               }
             : undefined
         }
@@ -661,6 +662,7 @@ function Bubble({
   autoDownloadMedia,
   mediaLoadingPolicy,
   compactActionLayout,
+  conversationId,
   conversationIsTeam,
 }: {
   item: ChatFeedItem;
@@ -673,6 +675,7 @@ function Bubble({
   autoDownloadMedia: boolean;
   mediaLoadingPolicy: MediaLoadingPolicy;
   compactActionLayout?: boolean;
+  conversationId?: string;
   conversationIsTeam?: boolean;
 }) {
   const colors = useColors();
@@ -690,7 +693,6 @@ function Bubble({
           styles.bubbleRow,
           compactActionLayout && styles.compactBubbleRow,
           mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
         {conversationIsTeam && (mine || Boolean(item.messages[0]?.senderUsername)) && (
@@ -740,7 +742,6 @@ function Bubble({
         style={[
           styles.bubbleRow,
           { justifyContent: 'center', alignItems: 'center', marginVertical: 0 },
-          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
         <View
@@ -799,7 +800,6 @@ function Bubble({
             styles.bubbleRow,
             compactActionLayout && styles.compactBubbleRow,
             mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
           ]}
         >
           <StyledBubbleFrame
@@ -835,7 +835,9 @@ function Bubble({
               )}
               <ViewOnceBubble
                 messageId={message.id}
+                conversationId={conversationId}
                 maxViews={parsedMediaEph.maxViews}
+                serverViewsUsed={message.ephemeralViewsUsed}
                 cleanText={parsedMediaEph.cleanText}
                 mediaUrl={resolvedUri}
                 mediaType={isVideo ? 'video' : isDoc ? 'document' : 'image'}
@@ -866,7 +868,6 @@ function Bubble({
             styles.bubbleRow,
             compactActionLayout && styles.compactBubbleRow,
             mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
           ]}
         >
           <View
@@ -895,6 +896,7 @@ function Bubble({
                   text: mediaTimeLabel,
                   mine,
                   status: message.status,
+                  tickStyle: chatTickStyle,
                 }}
                 style={mediaCorners}
                 onOpen={() => resolvedUri && onPressMedia?.(message, resolvedUri)}
@@ -913,7 +915,6 @@ function Bubble({
           styles.bubbleRow,
           compactActionLayout && styles.compactBubbleRow,
           mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
         <StyledBubbleFrame
@@ -961,6 +962,7 @@ function Bubble({
                         text: mediaTimeLabel,
                         mine,
                         status: message.status,
+                        tickStyle: chatTickStyle,
                       }
                     : undefined
                 }
@@ -1069,6 +1071,7 @@ function Bubble({
                         text: mediaTimeLabel,
                         mine,
                         status: message.status,
+                        tickStyle: chatTickStyle,
                       }
                     : undefined
                 }
@@ -1147,7 +1150,6 @@ function Bubble({
           styles.bubbleRow,
           compactActionLayout && styles.compactBubbleRow,
           mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
         <View style={[styles.emojiContainer, mine && { alignItems: 'flex-end' }]}>
@@ -1173,6 +1175,7 @@ function Bubble({
             {mine && (
               <MessageTick
                 status={message.status}
+                tickStyle={chatTickStyle}
                 accentColor={activeColor}
                 mutedColor={colors.mutedForeground}
                 size={13}
@@ -1224,7 +1227,6 @@ function Bubble({
             styles.bubbleRow,
             compactActionLayout && styles.compactBubbleRow,
             mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-            isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
           ]}
         >
           <StyledBubbleFrame
@@ -1236,7 +1238,9 @@ function Bubble({
           >
             <ViewOnceBubble
               messageId={message.id}
+              conversationId={conversationId}
               maxViews={parsedEph.maxViews}
+              serverViewsUsed={message.ephemeralViewsUsed}
               cleanText={parsedEph.cleanText}
               mediaUrl={message.mediaUrl}
               mediaType={message.mediaType}
@@ -1262,7 +1266,6 @@ function Bubble({
           styles.bubbleRow,
           compactActionLayout && styles.compactBubbleRow,
           mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-          isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
         ]}
       >
         <StyledMessageBubble
@@ -1298,7 +1301,6 @@ function Bubble({
         styles.bubbleRow,
         compactActionLayout && styles.compactBubbleRow,
         mine ? styles.bubbleRowMine : styles.bubbleRowThem,
-        isHighlighted && [styles.bubbleRowHighlighted, { backgroundColor: activeColor + '20' }],
       ]}
     >
       <View style={[styles.textMessageContainer, compactActionLayout && { maxWidth: '100%' }, mine ? styles.textMessageContainerMine : styles.textMessageContainerThem]}>
@@ -1324,7 +1326,9 @@ function Bubble({
               return (
                 <ViewOnceBubble
                   messageId={message.id}
+                  conversationId={conversationId}
                   maxViews={parsedEph.maxViews}
+                  serverViewsUsed={message.ephemeralViewsUsed}
                   cleanText={parsedEph.cleanText}
                   mediaUrl={message.mediaUrl}
                   mediaType={message.mediaType}
@@ -1367,6 +1371,7 @@ function Bubble({
             {mine && (
               <MessageTick
                 status={message.status}
+                tickStyle={chatTickStyle}
                 accentColor={activeColor}
                 mutedColor={colors.mutedForeground}
                 size={13}
@@ -1499,6 +1504,7 @@ function SwipeableBubble({
   onReactToMessage,
   onDismissActions,
   showActions,
+  conversationId,
   conversationIsTeam,
   onSelectMessages,
   isSelecting,
@@ -1523,6 +1529,7 @@ function SwipeableBubble({
   onReactToMessage?: (message: Message, reaction: string) => void;
   onDismissActions?: () => void;
   showActions?: boolean;
+  conversationId?: string;
   conversationIsTeam?: boolean;
   onSelectMessages?: (messages: Message[]) => void;
   isSelecting?: boolean;
@@ -1686,7 +1693,7 @@ function SwipeableBubble({
         showActions && { flexDirection: 'row', alignItems: 'center', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 3 },
       ]}
     >
-      {isSelected && (
+      {(isSelected || isHighlighted) && (
         <View
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, bottom: 0, left: -8, right: -8, backgroundColor: `${selectionAccent}12` }}
@@ -1775,6 +1782,7 @@ function SwipeableBubble({
             autoDownloadMedia={autoDownloadMedia}
             mediaLoadingPolicy={mediaLoadingPolicy}
             compactActionLayout={effectiveShowActions}
+            conversationId={conversationId}
             conversationIsTeam={conversationIsTeam}
           />
           </View>
@@ -3003,12 +3011,12 @@ export default function ChatThreadScreen() {
 
   const canvasBackground = colors.canvas;
   const composerBottomPadding = emojiModalVisible
-    ? Math.max(insets.bottom, 8)
-    : Math.max(insets.bottom, 14);
+    ? 0
+    : Math.max(insets.bottom, 10);
   const composerBaseHeight = canSendTeamMessages
     ? 14 + 44 + composerBottomPadding
     : 14 + 40 + composerBottomPadding;
-  const composerAreaHeight = composerBaseHeight + (emojiModalVisible ? 296 : 0);
+  const composerAreaHeight = composerBaseHeight + (emojiModalVisible ? 296 + Math.max(insets.bottom, 10) : 0);
   const rawChatBg = colors.chatBackground || '';
   const presetTint = WALLPAPER_TINTS[rawChatBg];
   const isHexBg = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(rawChatBg.trim());
@@ -3328,6 +3336,7 @@ export default function ChatThreadScreen() {
                     onQuickReply={handleQuickReply}
                     onLongPressMessage={openMessageActions}
                     showActions={item.type === 'single' && messageActionTarget?.id === item.message.id}
+                    conversationId={conversation.id}
                     conversationIsTeam={Boolean(conversation.isTeam)}
                     onEditMessage={(message) => {
                       draftRef.current = message.text;

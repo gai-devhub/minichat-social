@@ -340,7 +340,7 @@ export default function AppearanceScreen() {
                 <Ionicons
                   name="color-palette-outline"
                   size={20}
-                  color={colors.primary}
+                  color={colors.mutedForeground}
                   style={{ marginRight: 14, width: 22, textAlign: 'center' }}
                 />
                 <View style={{ flex: 1 }}>
@@ -374,7 +374,7 @@ export default function AppearanceScreen() {
                 <Ionicons
                   name="apps-outline"
                   size={20}
-                  color={colors.primary}
+                  color={colors.mutedForeground}
                   style={{ marginRight: 14, width: 22, textAlign: 'center' }}
                 />
                 <View style={{ flex: 1 }}>
@@ -494,11 +494,15 @@ export default function AppearanceScreen() {
             {selectedSystemTab === 'display' && (
               <>
                 <Pressable
-                  style={({ pressed }) => [styles.systemActionRow, pressed && { opacity: 0.7 }]}
+                  style={({ pressed }) => [
+                    styles.systemActionRow,
+                    colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 },
+                    pressed && { opacity: 0.7 },
+                  ]}
                   onPress={handleOpenSystemFontModal}
                 >
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="text-outline" size={20} color={colors.primary} style={styles.actionIcon} />
+                    <Ionicons name="text-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
                         System UI Font
@@ -521,7 +525,11 @@ export default function AppearanceScreen() {
                 <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
 
                 <Pressable
-                  style={({ pressed }) => [styles.systemActionRow, pressed && { opacity: 0.7 }]}
+                  style={({ pressed }) => [
+                    styles.systemActionRow,
+                    colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 },
+                    pressed && { opacity: 0.7 },
+                  ]}
                   onPress={() => {
                     setLanguageSearch('');
                     setShowLanguageModal(true);
@@ -641,7 +649,7 @@ export default function AppearanceScreen() {
 
                 <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="sparkles-outline" size={20} color={colors.primary} style={styles.actionIcon} />
+                    <Ionicons name="gift-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
                         Seasonal Animations
@@ -737,7 +745,7 @@ export default function AppearanceScreen() {
 
                 <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="link-outline" size={20} color="#3B82F6" style={styles.actionIcon} />
+                    <Ionicons name="link-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
                         Rich Link Previews
@@ -759,51 +767,7 @@ export default function AppearanceScreen() {
 
                 <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="flame-outline" size={20} color="#F97316" style={styles.actionIcon} />
-                    <View style={styles.actionTextWrap}>
-                      <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Chat Streaks (🔥)
-                      </Text>
-                      <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Display Snap-style daily streak badges on active chats
-                      </Text>
-                    </View>
-                  </View>
-                  <AppSwitch
-                    value={systemPrefs.showStreaks ?? true}
-                    onValueChange={(val) => {
-                      updateSystemPrefs({ showStreaks: val });
-                      Haptics.selectionAsync();
-                    }}
-                  />
-                </View>
-                <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
-
-                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
-                  <View style={styles.systemActionLeft}>
-                    <Ionicons name="hourglass-outline" size={20} color="#EAB308" style={styles.actionIcon} />
-                    <View style={styles.actionTextWrap}>
-                      <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Streak Expiry Reminders
-                      </Text>
-                      <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Show ⏳ before a daily streak resets
-                      </Text>
-                    </View>
-                  </View>
-                  <AppSwitch
-                    value={systemPrefs.streakReminders ?? true}
-                    onValueChange={(val) => {
-                      updateSystemPrefs({ streakReminders: val });
-                      Haptics.selectionAsync();
-                    }}
-                  />
-                </View>
-                <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 52 }]} />
-
-                <View style={[styles.systemActionRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
-                  <View style={styles.systemActionLeft}>
-                    <Ionicons name="archive-outline" size={20} color="#10B981" style={styles.actionIcon} />
+                    <Ionicons name="archive-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
                         Keep Chats Archived
@@ -830,11 +794,12 @@ export default function AppearanceScreen() {
                   }}
                   style={({ pressed }) => [
                     styles.systemActionRow,
+                    colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 },
                     { backgroundColor: pressed ? colors.card : 'transparent' },
                   ]}
                 >
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="eye-outline" size={20} color="#8B5CF6" style={styles.actionIcon} />
+                    <Ionicons name="eye-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
                         Default View-Once / Twice Mode
@@ -909,7 +874,7 @@ export default function AppearanceScreen() {
                   onPress={handleRestartUIEngine}
                 >
                   <View style={styles.systemActionLeft}>
-                    <Ionicons name="refresh-circle-outline" size={20} color={colors.primary} style={styles.actionIcon} />
+                    <Ionicons name="refresh-circle-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
                         Restart Rendering Engine
@@ -1294,7 +1259,11 @@ export default function AppearanceScreen() {
               styles.modalCard,
               {
                 backgroundColor: colors.background,
-                paddingBottom: Math.max(insets.bottom + 16, 36),
+                paddingHorizontal: 0,
+                paddingTop: 0,
+                borderTopLeftRadius: 28,
+                borderTopRightRadius: 28,
+                paddingBottom: 0,
               },
             ]}
             onPress={(e) => e.stopPropagation()}

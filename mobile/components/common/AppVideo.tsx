@@ -58,7 +58,13 @@ export const AppVideo = forwardRef<any, AppVideoProps>(function AppVideo(
 ) {
   const rawUri = typeof source === 'string' ? source : source?.uri;
   const cachedUriOnMount = React.useMemo(() => getCachedVideoUri(rawUri), [rawUri]);
-  const uri = cachedUriOnMount || rawUri;
+  const [resolvedLocalUri, setResolvedLocalUri] = useState<string | undefined>(cachedUriOnMount);
+  const isRedirectMediaUrl = Boolean(
+    Platform.OS !== 'web' && rawUri && /\/api\/upload\/media\//i.test(rawUri),
+  );
+  // iOS AVPlayer frequently fails on 302-redirected /api/upload/media/ video URLs;
+  // prefer the local file:// cached copy as soon as preloadVideo resolves it.
+  const uri = resolvedLocalUri || (isRedirectMediaUrl ? undefined : rawUri);
   const isMute = muted ?? isMuted ?? false;
   const lastLoadUri = React.useRef<string | null>(null);
   const shouldPlayRef = React.useRef(shouldPlay);
@@ -76,10 +82,23 @@ export const AppVideo = forwardRef<any, AppVideoProps>(function AppVideo(
   const readyEmittedRef = React.useRef(false);
 
   useEffect(() => {
-    if (rawUri && !cachedUriOnMount) {
-      void preloadVideo(rawUri);
+    const syncCached = getCachedVideoUri(rawUri);
+    if (syncCached) {
+      setResolvedLocalUri(syncCached);
+      return;
     }
-  }, [rawUri, cachedUriOnMount]);
+    setResolvedLocalUri(undefined);
+    if (!rawUri || Platform.OS === 'web') return;
+    let cancelled = false;
+    void preloadVideo(rawUri).then((localUri) => {
+      if (!cancelled && localUri) {
+        setResolvedLocalUri(localUri);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rawUri]);
 
   const player = useVideoPlayer
     ? useVideoPlayer(uri || '', (p: any) => {
@@ -194,6 +213,16 @@ export const AppVideo = forwardRef<any, AppVideoProps>(function AppVideo(
     const statusSub = player.addListener('statusChange', (statusPayload: any) => {
       const isReady = statusPayload?.status === 'readyToPlay' || (statusPayload as any) === 'readyToPlay';
       if (statusPayload?.status === 'error') {
+        if (rawUri && !resolvedLocalUri && Platform.OS !== 'web') {
+          void preloadVideo(rawUri).then((localUri) => {
+            if (localUri) {
+              setResolvedLocalUri(localUri);
+            } else {
+              onErrorRef.current?.(statusPayload.error || new Error('This video could not be loaded.'));
+            }
+          });
+          return;
+        }
         onErrorRef.current?.(statusPayload.error || new Error('This video could not be loaded.'));
       }
       if (isReady) {

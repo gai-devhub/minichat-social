@@ -929,7 +929,7 @@ export function DataSettingsPanel() {
 
       <SettingsGroup title="Network & Upload">
         <ToggleRow
-          icon={<Leaf size={16} color="#38BDF8" />}
+          icon={<Leaf size={16} />}
           title="Low Data Mode"
           hint="Stop automatic media downloads and video or GIF autoplay; compress photo uploads more"
           checked={settings.low_data_mode}
@@ -937,7 +937,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ low_data_mode: value })}
         />
         <SelectRow
-          icon={<Gauge size={16} color="#F59E0B" />}
+          icon={<Gauge size={16} />}
           title="Photo Upload Quality"
           value={settings.media_upload_quality}
           options={['Standard', 'High', 'Best Quality']}
@@ -945,7 +945,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ media_upload_quality: value })}
         />
         <ToggleRow
-          icon={<Image size={16} color="#10B981" />}
+          icon={<Image size={16} />}
           title="Save to Camera Roll"
           hint="Automatically save downloaded photos and videos to device gallery"
           checked={settings.save_to_photos}
@@ -959,7 +959,7 @@ export function DataSettingsPanel() {
         description="Choose whether media files are automatically fetched over cellular data or only on Wi-Fi."
       >
         <SelectRow
-          icon={<Image size={16} color="var(--primary)" />}
+          icon={<Image size={16} />}
           title="Photos"
           value={settings.auto_download_photos}
           options={['Wi-Fi & Cellular', 'Wi-Fi Only', 'Never']}
@@ -967,7 +967,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ auto_download_photos: value })}
         />
         <SelectRow
-          icon={<Video size={16} color="#3B82F6" />}
+          icon={<Video size={16} />}
           title="Videos"
           value={settings.auto_download_videos}
           options={['Wi-Fi & Cellular', 'Wi-Fi Only', 'Never']}
@@ -975,7 +975,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ auto_download_videos: value })}
         />
         <SelectRow
-          icon={<FileText size={16} color="#F59E0B" />}
+          icon={<FileText size={16} />}
           title="Files & Documents"
           value={settings.auto_download_documents}
           options={['Wi-Fi & Cellular', 'Wi-Fi Only', 'Never']}
@@ -983,7 +983,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ auto_download_documents: value })}
         />
         <SelectRow
-          icon={<Mic size={16} color="#10B981" />}
+          icon={<Mic size={16} />}
           title="Voice Messages"
           value={settings.auto_download_voice}
           options={['Wi-Fi & Cellular', 'Wi-Fi Only', 'Never']}
@@ -994,7 +994,7 @@ export function DataSettingsPanel() {
 
       <SettingsGroup title="Streaming & Autoplay">
         <SelectRow
-          icon={<PlayCircle size={16} color="#8B5CF6" />}
+          icon={<PlayCircle size={16} />}
           title="Autoplay Videos"
           value={settings.auto_play_videos}
           options={['Always', 'Wi-Fi Only', 'Never']}
@@ -1002,7 +1002,7 @@ export function DataSettingsPanel() {
           onChange={(value) => void update({ auto_play_videos: value })}
         />
         <ToggleRow
-          icon={<Film size={16} color="#EC4899" />}
+          icon={<Film size={16} />}
           title="Autoplay GIFs & Animations"
           checked={settings.auto_play_gifs}
           disabled={saving}
@@ -1012,7 +1012,7 @@ export function DataSettingsPanel() {
 
       <SettingsGroup title="Data Export & Backup">
         <SettingsRow
-          icon={<CloudDownload size={16} color="#10B981" />}
+          icon={<CloudDownload size={16} />}
           title="Export Personal Data Archive"
           hint="Download a comprehensive JSON package of your profile, chats, and logs"
           control={
@@ -1027,7 +1027,7 @@ export function DataSettingsPanel() {
           }
         />
         <SelectRow
-          icon={<Clock size={16} color="#3B82F6" />}
+          icon={<Clock size={16} />}
           title="Media Retention Period"
           value={settings.keep_media_period}
           options={['3 days', '1 week', '1 month', 'Keep Forever']}
@@ -1038,7 +1038,7 @@ export function DataSettingsPanel() {
 
       <SettingsGroup title="Account Deletion & Retention">
         <SelectRow
-          icon={<TimerReset size={16} color="#F87171" />}
+          icon={<TimerReset size={16} />}
           title="Delete If Away For"
           hint="Automated background purge if inactive"
           value={deleteIfAwayFor}

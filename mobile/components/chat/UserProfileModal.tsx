@@ -499,54 +499,64 @@ export function UserProfileModal({
           <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
             <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>PERSONAL INFO</Text>
             <View style={styles.flexGrid}>
-              {Boolean(effectivePhone) && (
-                <View style={styles.flexGridItem}>
-                  <View style={styles.flexItemHeader}>
-                    <Ionicons name="call-outline" size={14} color={colors.mutedForeground} />
-                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Mobile</Text>
+              <View style={styles.flexGridRow}>
+                {Boolean(effectivePhone) && (
+                  <View style={styles.flexGridItemLeft}>
+                    <View style={styles.flexItemHeader}>
+                      <Ionicons name="call-outline" size={14} color={colors.mutedForeground} />
+                      <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Mobile</Text>
+                    </View>
+                    <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                      {effectivePhone}
+                    </Text>
                   </View>
-                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                    {effectivePhone}
+                )}
+
+                <View style={effectivePhone ? styles.flexGridItemRight : styles.flexGridItemLeft}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.flexItemValue,
+                      { color: colors.foreground },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {effectiveHandle}
                   </Text>
                 </View>
-              )}
-
-              <View style={styles.flexGridItem}>
-                <View style={styles.flexItemHeader}>
-                  <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
-                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
-                </View>
-                <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                  {effectiveHandle}
-                </Text>
               </View>
 
-              {Boolean(effectiveEmail) && (
-                <View style={styles.flexGridItem}>
-                  <View style={styles.flexItemHeader}>
-                    <Ionicons name="mail-outline" size={14} color={colors.mutedForeground} />
-                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Email</Text>
+              <View style={styles.flexGridRow}>
+                {Boolean(effectiveEmail) && (
+                  <View style={styles.flexGridItemLeft}>
+                    <View style={styles.flexItemHeader}>
+                      <Ionicons name="mail-outline" size={14} color={colors.mutedForeground} />
+                      <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Email</Text>
+                    </View>
+                    <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                      {effectiveEmail}
+                    </Text>
                   </View>
-                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                    {effectiveEmail}
+                )}
+
+                <View style={effectiveEmail ? styles.flexGridItemRight : styles.flexGridItemLeft}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="location-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Location</Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.flexItemValue,
+                      { color: effectiveLocation ? colors.foreground : colors.mutedForeground },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {effectiveLocation || 'Not set'}
                   </Text>
                 </View>
-              )}
-
-              <View style={styles.flexGridItem}>
-                <View style={styles.flexItemHeader}>
-                  <Ionicons name="location-outline" size={14} color={colors.mutedForeground} />
-                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Location</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.flexItemValue,
-                    { color: effectiveLocation ? colors.foreground : colors.mutedForeground },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {effectiveLocation || 'Not set'}
-                </Text>
               </View>
 
               {Boolean(effectiveWebsite) && (
@@ -935,13 +945,22 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   flexGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 16,
-    columnGap: 16,
+    gap: 16,
   },
-  flexGridItem: {
-    width: '47%',
+  flexGridRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    columnGap: 28,
+  },
+  flexGridItemLeft: {
+    flex: 1.35,
+    minWidth: 0,
+    gap: 3,
+  },
+  flexGridItemRight: {
+    flex: 0.95,
+    minWidth: 0,
+    alignItems: 'flex-start',
     gap: 3,
   },
   flexGridItemFull: {

@@ -854,7 +854,7 @@ export default function StatusSettingsScreen() {
               {
                 backgroundColor: colors.background,
                 maxHeight: '85%',
-                paddingBottom: Math.max(insets.bottom, 20),
+                paddingBottom: 0,
               },
             ]}
             onPress={(e) => e.stopPropagation()}

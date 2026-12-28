@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, Check, CheckCheck, Film, Loader2, Play } from 'lucide-react';
+import { ArrowDown, Film, Loader2, Play } from 'lucide-react';
+import { useTheme } from '../../lib/ThemeContext';
+import { MessageTick, type ChatTickStyle } from './MessageTick';
 import type { WebMediaLoadingPolicy } from '../../services/dataSettings';
 import {
   downloadWebMediaItem,
@@ -16,6 +18,7 @@ export interface WebMediaTimestampOverlay {
   text: string;
   mine?: boolean;
   status?: string;
+  tickStyle?: ChatTickStyle;
 }
 
 interface ChatMediaTileProps {
@@ -39,6 +42,8 @@ export function ChatMediaTile({
   timestampOverlay,
   onOpen,
 }: ChatMediaTileProps) {
+  const { systemPrefs } = useTheme();
+  const effectiveTickStyle = timestampOverlay?.tickStyle ?? systemPrefs.chatTickStyle ?? 'classic';
   const [downloadedVersion, setDownloadedVersion] = useState(0);
   const [localDownloaded, setLocalDownloaded] = useState(() => isWebMediaDownloaded(src));
   const [downloading, setDownloading] = useState(false);
@@ -153,7 +158,12 @@ export function ChatMediaTile({
           <span>{timestampOverlay.text}</span>
           {timestampOverlay.mine && (
             <span className="media-tile__time-check">
-              {timestampOverlay.status === 'read' ? <CheckCheck size={12} /> : <Check size={12} />}
+              <MessageTick
+                status={timestampOverlay.status}
+                tickStyle={effectiveTickStyle}
+                size={12}
+                colorOverride="rgba(255, 255, 255, 0.92)"
+              />
             </span>
           )}
         </span>
@@ -212,6 +222,8 @@ export function MediaGroupBubble({
   mediaPolicy,
   onOpenMedia,
 }: MediaGroupBubbleProps) {
+  const { systemPrefs } = useTheme();
+  const effectiveTickStyle = systemPrefs.chatTickStyle ?? 'classic';
   const count = messages.length;
   const rowSizes = getWebMediaMosaicRows(count);
   const visibleCount = Math.min(count, 9);
@@ -301,7 +313,7 @@ export function MediaGroupBubble({
               <span>{clockTime(lastMsg.created_at)}</span>
               {mine && (
                 <span className="bubble-clean__status" aria-label={lastMsg.status === 'read' ? 'Read' : 'Sent'}>
-                  {lastMsg.status === 'read' ? <CheckCheck size={13} /> : <Check size={13} />}
+                  <MessageTick status={lastMsg.status} tickStyle={effectiveTickStyle} size={13} />
                 </span>
               )}
             </span>

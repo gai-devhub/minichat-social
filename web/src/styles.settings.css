@@ -261,7 +261,6 @@
   cursor: pointer;
 }
 
-.settings-row--action.is-primary .settings-row__icon,
 .settings-row--action.is-primary .settings-row__title,
 .settings-row--action.is-primary .settings-row__chevron {
   color: var(--primary);

@@ -249,6 +249,7 @@ class MessageOut(BaseModel):
     is_edited: bool = False
     is_pinned: bool = False
     is_deleted: bool = False
+    ephemeral_views_used: int = 0
     reactions: List[dict] = []
     is_me: Optional[bool] = False
     sender: Optional[str] = "them"

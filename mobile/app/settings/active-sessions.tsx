@@ -244,8 +244,8 @@ export default function ActiveSessionsScreen() {
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>THIS DEVICE</Text>
               <View style={[styles.listContainer, { borderColor: colors.border }]}>
                 <View style={styles.sessionRow}>
-                  <View style={[styles.deviceIconWrap, { backgroundColor: colors.primary + '18' }]}>
-                    <Ionicons name={platformIcon(currentSession.platform)} size={22} color={colors.primary} />
+                  <View style={[styles.deviceIconWrap, { backgroundColor: colors.border + '40' }]}>
+                    <Ionicons name={platformIcon(currentSession.platform)} size={22} color={colors.mutedForeground} />
                   </View>
                   <View style={styles.sessionInfo}>
                     <Text style={[styles.deviceName, { color: colors.foreground }]}>{currentSession.device}</Text>

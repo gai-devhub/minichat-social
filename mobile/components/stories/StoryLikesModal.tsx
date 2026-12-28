@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -75,6 +76,7 @@ export function StoryLikesModal({
             },
           ]}
         >
+          <ModalSheetHandle style={{ paddingTop: 0, paddingBottom: compact ? 6 : 8 }} />
           {/* Header */}
           <View style={[styles.header, { marginBottom: compact ? 3 : 4 }]}>
             <View style={[styles.titleRow, { gap: compact ? 6 : 8 }]}>

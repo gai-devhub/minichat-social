@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict
 from uuid import UUID
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -145,6 +146,7 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_edited BOOLEAN NOT NULL DEFAULT FALSE;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;"))
+            conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS ephemeral_views_used INTEGER NOT NULL DEFAULT 0;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS audio_waveform JSONB;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS audio_duration INTEGER;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS poll_data JSONB;"))
@@ -342,11 +344,16 @@ async def broadcast_presence(user_id: UUID, username: str, online: bool) -> None
         "username": username,
         "online": online,
     }
-    for recipient_socket in recipient_sockets:
+    for recipient_socket in list(recipient_sockets):
+        if recipient_socket.client_state != WebSocketState.CONNECTED:
+            continue
         try:
             await recipient_socket.send_json(payload)
+        except (WebSocketDisconnect, RuntimeError):
+            # Peer disconnected concurrently (e.g. during server shutdown)
+            continue
         except Exception as send_err:
-            print(f"Error broadcasting presence for {username}: {send_err}")
+            print(f"Error broadcasting presence for {username}: {send_err!r}")
 
 
 async def send_peer_presence_snapshot(websocket: WebSocket, user_id: UUID) -> None:

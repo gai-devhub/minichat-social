@@ -186,7 +186,7 @@ export default function ConnectedAccountsScreen() {
                 <React.Fragment key={acc.provider}>
                   <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
                     <View style={styles.rowLeft}>
-                      <Ionicons name={meta.icon} size={22} color={colors.foreground} style={{ marginRight: 12 }} />
+                      <Ionicons name={meta.icon} size={20} color={colors.mutedForeground} style={{ marginRight: 12, width: 22, textAlign: 'center' }} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.rowLabel, { color: colors.foreground }]}>{meta.name}</Text>
                         <Text style={[styles.rowDesc, { color: colors.mutedForeground }]} numberOfLines={1}>

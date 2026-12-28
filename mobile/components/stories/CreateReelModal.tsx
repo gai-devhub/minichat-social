@@ -18,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
+import { FloatingSaveButton } from '@/components/FloatingSaveButton';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { Text, TextInput } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
@@ -47,6 +48,7 @@ export function CreateReelModal({
   const [pickedFilename, setPickedFilename] = useState<string | undefined>(undefined);
   const [caption, setCaption] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [customTopic, setCustomTopic] = useState('');
   const [allowComments, setAllowComments] = useState(true);
   const [publishing, setPublishing] = useState(false);
 
@@ -61,6 +63,7 @@ export function CreateReelModal({
     setPickedFilename(undefined);
     setCaption('');
     setSelectedTags([]);
+    setCustomTopic('');
     setAllowComments(true);
   };
 
@@ -169,7 +172,7 @@ export function CreateReelModal({
 
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}
+          contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 24) + 76 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -225,52 +228,114 @@ export function CreateReelModal({
             </View>
           )}
 
-          {/* Caption */}
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>CAPTION</Text>
-          <TextInput
-            value={caption}
-            onChangeText={setCaption}
-            placeholder="Write a caption... (e.g. #food #music)"
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-            maxLength={500}
-            style={[
-              styles.captionInput,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                color: colors.foreground,
-              },
-            ]}
-          />
-
-          {/* Topic Tags */}
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>TOPICS</Text>
-          <View style={styles.tagsWrap}>
-            {STORY_TOPICS.map((topic) => {
-              const active = selectedTags.includes(topic.id);
-              return (
-                <Pressable
-                  key={topic.id}
-                  onPress={() => toggleTag(topic.id)}
-                  style={[
-                    styles.tagChip,
-                    {
-                      backgroundColor: active ? colors.primary : colors.card,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.tagChipText, { color: active ? '#FFFFFF' : colors.foreground }]}>
-                    {topic.emoji} {topic.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          {/* Caption (clean line-style input) */}
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>CAPTION</Text>
+            <TextInput
+              value={caption}
+              onChangeText={setCaption}
+              placeholder="Write a caption... (e.g. #food #music)"
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              maxLength={500}
+              style={[
+                styles.captionInput,
+                {
+                  borderBottomColor: colors.border,
+                  color: colors.foreground,
+                },
+              ]}
+            />
           </View>
 
-          {/* Allow Comments Toggle */}
-          <View style={[styles.toggleRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {/* Topic Tags */}
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>TOPICS</Text>
+            <View style={styles.tagsWrap}>
+              {STORY_TOPICS.map((topic) => {
+                const active = selectedTags.includes(topic.id);
+                return (
+                  <Pressable
+                    key={topic.id}
+                    onPress={() => toggleTag(topic.id)}
+                    style={[
+                      styles.tagChip,
+                      {
+                        backgroundColor: active ? colors.primary : 'transparent',
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.tagChipText, { color: active ? '#FFFFFF' : colors.foreground }]}>
+                      {topic.emoji} {topic.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {selectedTags
+                .filter((tag) => !STORY_TOPICS.some((t) => t.id === tag))
+                .map((tag) => (
+                  <Pressable
+                    key={`custom-${tag}`}
+                    onPress={() => toggleTag(tag)}
+                    style={[
+                      styles.tagChip,
+                      {
+                        backgroundColor: colors.primary,
+                        borderColor: colors.primary,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.tagChipText, { color: '#FFFFFF' }]}>#{tag}</Text>
+                    <Ionicons name="close" size={12} color="#FFFFFF" />
+                  </Pressable>
+                ))}
+            </View>
+
+            {/* Add custom topic (line-style input) */}
+            <View style={[styles.customTopicRow, { borderBottomColor: colors.border }]}>
+              <TextInput
+                value={customTopic}
+                onChangeText={setCustomTopic}
+                placeholder="Add a custom topic... (e.g. afrobeats)"
+                placeholderTextColor={colors.mutedForeground}
+                maxLength={32}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  const clean = customTopic.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase();
+                  if (!clean) return;
+                  Haptics.selectionAsync();
+                  setSelectedTags((prev) => (prev.includes(clean) ? prev : [...prev, clean].slice(0, 6)));
+                  setCustomTopic('');
+                }}
+                style={[styles.customTopicInput, { color: colors.foreground }]}
+              />
+              <Pressable
+                onPress={() => {
+                  const clean = customTopic.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase();
+                  if (!clean) return;
+                  Haptics.selectionAsync();
+                  setSelectedTags((prev) => (prev.includes(clean) ? prev : [...prev, clean].slice(0, 6)));
+                  setCustomTopic('');
+                }}
+                disabled={!customTopic.trim()}
+                hitSlop={8}
+                accessibilityLabel="Add topic"
+                style={({ pressed }) => ({
+                  padding: 4,
+                  opacity: !customTopic.trim() ? 0.35 : pressed ? 0.65 : 1,
+                })}
+              >
+                <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Allow Comments Toggle (flat hairline row) */}
+          <View style={[styles.toggleRow, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.toggleTitle, { color: colors.foreground }]}>Allow Comments</Text>
               <Text style={[styles.toggleSub, { color: colors.mutedForeground }]}>
@@ -282,32 +347,15 @@ export function CreateReelModal({
               onValueChange={setAllowComments}
             />
           </View>
-
-          {/* Publish Button */}
-          <Pressable
-            onPress={() => void handlePublish()}
-            disabled={publishing || (!pickedUri && !caption.trim())}
-            style={({ pressed }) => [
-              styles.publishBtn,
-              {
-                backgroundColor: colors.primary,
-                opacity: publishing || (!pickedUri && !caption.trim()) ? 0.5 : pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            {publishing ? (
-              <>
-                <ActivityIndicator size="small" color="#FFFFFF" />
-                <Text style={styles.publishBtnText}>Uploading Reel...</Text>
-              </>
-            ) : (
-              <>
-                <Ionicons name="cloud-upload-outline" size={19} color="#FFFFFF" />
-                <Text style={styles.publishBtnText}>Post Reel</Text>
-              </>
-            )}
-          </Pressable>
         </ScrollView>
+
+        <FloatingSaveButton
+          onPress={() => handlePublish()}
+          loading={publishing}
+          disabled={!pickedUri && !caption.trim()}
+          icon="cloud-upload-outline"
+          accessibilityLabel="Post Reel"
+        />
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -330,36 +378,39 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   body: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    gap: 14,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    gap: 20,
+  },
+  fieldGroup: {
+    gap: 8,
   },
   pickerRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   pickerCard: {
     flex: 1,
-    height: 150,
-    borderRadius: 18,
-    borderWidth: 1,
+    height: 112,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
   },
   pickerLabel: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
   pickerSub: {
-    fontSize: 12,
+    fontSize: 11.5,
   },
   previewBox: {
     width: '100%',
     aspectRatio: 9 / 12,
-    borderRadius: 18,
+    borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     backgroundColor: '#000000',
     position: 'relative',
   },
@@ -371,54 +422,68 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
   },
   removeMediaText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   sectionLabel: {
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.1,
-    marginTop: 4,
   },
   captionInput: {
-    minHeight: 88,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    minHeight: 44,
+    maxHeight: 110,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    paddingHorizontal: 0,
+    paddingVertical: 10,
     fontSize: 14.5,
+    lineHeight: 20,
     textAlignVertical: 'top',
   },
   tagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 7,
   },
   tagChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   tagChipText: {
     fontSize: 12.5,
     fontWeight: '600',
   },
+  customTopicRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    marginTop: 4,
+    gap: 8,
+  },
+  customTopicInput: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 9,
+    fontSize: 13.5,
+  },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 13,
   },
   toggleTitle: {
     fontSize: 14.5,
@@ -429,17 +494,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   publishBtn: {
-    height: 50,
-    borderRadius: 25,
+    height: 46,
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 8,
+    marginTop: 4,
   },
   publishBtnText: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '700',
   },
 });

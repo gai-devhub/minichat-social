@@ -79,6 +79,13 @@ export function markConversationRead(conversationId: string): Promise<{ status: 
   return apiFetch<{ status: string }>(`/chats/${conversationId}/read`, { method: 'POST' });
 }
 
+export function openEphemeralMessage(
+  conversationId: string,
+  messageId: string,
+): Promise<{ status: string; message_id: string; ephemeral_views_used: number }> {
+  return apiFetch(`/chats/${conversationId}/messages/${messageId}/open-ephemeral`, { method: 'POST' });
+}
+
 export function updateConversationSettings(
   conversationId: string,
   settings: { is_muted: boolean; disappearing_seconds: 0 | 86400 | 604800 },

@@ -26,7 +26,6 @@ import { StoryLikesModal, StoryLiker } from './StoryLikesModal';
 import { StoryViewersModal, StoryViewer } from './StoryViewersModal';
 import {
   DoubleTapHeartBurst,
-  SaveToHighlightModal,
 } from './StoryInteractiveOverlay';
 import { trackStoryEngagement } from '@/services/storyService';
 import { usePreventScreenCapture } from '@/utils/screenProtection';
@@ -324,7 +323,6 @@ export function StoryViewerModal({
   const currentStory = stories[activeStoryIndex] || stories[0];
   usePreventScreenCapture(visible, { warnOnScreenshot: true, tag: 'story-streak-viewer' });
   const [heartBurstKey, setHeartBurstKey] = useState(0);
-  const [highlightModalVisible, setHighlightModalVisible] = useState(false);
   const lastDoubleTapRef = useRef<number>(0);
   const storyViewStartedAtRef = useRef<number>(Date.now());
   const trackedStoryIdRef = useRef<string | null>(null);
@@ -1338,18 +1336,19 @@ export function StoryViewerModal({
                       Haptics.selectionAsync();
                       setIsMuted((m) => !m);
                     }}
-                    style={[
-                      styles.storyHeaderActionBtn,
+                    style={({ pressed }) => [
                       {
-                        width: compact ? 28 : 32,
-                        height: compact ? 28 : 32,
-                        borderRadius: compact ? 9 : 11,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: compact ? 4 : 6,
+                        paddingVertical: 4,
                       },
+                      pressed && { opacity: 0.7 },
                     ]}
                     hitSlop={8}
                     accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
                   >
-                    <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={compact ? 14 : 16} color="#FFF" />
+                    <Ionicons name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'} size={compact ? 17 : 19} color="#FFF" />
                   </Pressable>
                 )}
 
@@ -1368,24 +1367,24 @@ export function StoryViewerModal({
                       setViewersSheetVisible(true);
                     }}
                     style={({ pressed }) => [
-                      styles.viewsBadgeBtn,
                       {
-                        height: compact ? 24 : 28,
-                        borderRadius: compact ? 12 : 14,
-                        paddingHorizontal: compact ? 8 : 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingHorizontal: compact ? 4 : 6,
+                        paddingVertical: 4,
                         gap: compact ? 4 : 5,
                       },
-                      pressed && { opacity: 0.75 },
+                      pressed && { opacity: 0.7 },
                     ]}
                     hitSlop={8}
                     accessibilityLabel="View story viewers list"
                   >
                     <Ionicons
                       name={userSettings.readReceipts === false ? 'eye-off-outline' : 'eye-outline'}
-                      size={compact ? 12 : 14}
+                      size={compact ? 16 : 18}
                       color="#FFF"
                     />
-                    <Text style={[styles.viewsBadgeText, { fontSize: compact ? 11 : 12 }]}>
+                    <Text style={[styles.viewsBadgeText, { fontSize: compact ? 12 : 13 }]}>
                       {userSettings.readReceipts === false ? 'Off' : (currentStory.viewers?.length ?? currentStory.viewsCount ?? 0)}
                     </Text>
                   </Pressable>
@@ -1395,23 +1394,22 @@ export function StoryViewerModal({
                   <Pressable
                     onPress={() => {
                       Haptics.selectionAsync();
-                      setHighlightModalVisible(true);
+                      onClose();
+                      router.push('/manage-stories' as any);
                     }}
                     style={({ pressed }) => [
-                      styles.viewsBadgeBtn,
                       {
-                        height: compact ? 24 : 28,
-                        borderRadius: compact ? 12 : 14,
-                        paddingHorizontal: compact ? 8 : 10,
-                        gap: 4,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: compact ? 4 : 6,
+                        paddingVertical: 4,
                       },
-                      pressed && { opacity: 0.75 },
+                      pressed && { opacity: 0.7 },
                     ]}
                     hitSlop={8}
-                    accessibilityLabel="Add to Highlight"
+                    accessibilityLabel="Manage my statuses"
                   >
-                    <Ionicons name="bookmark-outline" size={compact ? 12 : 14} color="#FFF" />
-                    <Text style={[styles.viewsBadgeText, { fontSize: compact ? 11 : 12 }]}>Highlight</Text>
+                    <Ionicons name="create-outline" size={compact ? 16 : 18} color="#FFF" />
                   </Pressable>
                 )}
 
@@ -1593,14 +1591,17 @@ export function StoryViewerModal({
                 hitSlop={8}
               >
                 <Ionicons
-                  name="heart"
+                  name={(currentStory.likesCount || 0) > 0 ? 'heart' : 'heart-outline'}
                   size={compact ? 22 : 26}
-                  color="#FF6B55"
+                  color={(currentStory.likesCount || 0) > 0 ? '#FF6B55' : colors.foreground}
                 />
                 <Text
                   style={[
                     styles.socialCountText,
-                    { color: '#FF6B55', fontSize: compact ? 12 : 13 },
+                    {
+                      color: (currentStory.likesCount || 0) > 0 ? '#FF6B55' : colors.foreground,
+                      fontSize: compact ? 12 : 13,
+                    },
                   ]}
                 >
                   {currentStory.likesCount || 0}
@@ -1763,7 +1764,7 @@ export function StoryViewerModal({
 
         {/* Modular Emoji Drawer for Story Reply with safe area bottom clearance */}
         {!isMyStory && replyEmojiVisible && (
-          <View style={{ paddingBottom: Math.max(insets.bottom, 14) }}>
+          <View style={{ paddingBottom: 0 }}>
             <EmojiKeyboardDrawer
               visible={replyEmojiVisible}
               activeAccent={colors.primary}
@@ -1831,11 +1832,6 @@ export function StoryViewerModal({
           <Text style={[styles.toastText, { fontSize: compact ? 12 : 13 }]}>{toastMessage}</Text>
         </View>
       )}
-      <SaveToHighlightModal
-        visible={highlightModalVisible}
-        story={currentStory}
-        onClose={() => setHighlightModalVisible(false)}
-      />
     </Modal>
   );
 }

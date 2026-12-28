@@ -892,72 +892,82 @@ export default function HubProfilePage() {
         <View style={[styles.flatSection, { borderBottomColor: colors.border }]}>
           <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>PERSONAL INFO</Text>
           <View style={styles.flexGrid}>
-            {Boolean(profile.phone) && (
-              <View style={styles.flexGridItem}>
-                <View style={styles.flexItemHeader}>
-                  <Ionicons name="call-outline" size={14} color={colors.mutedForeground} />
-                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Mobile</Text>
+            <View style={styles.flexGridRow}>
+              {Boolean(profile.phone) && (
+                <View style={styles.flexGridItemLeft}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="call-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Mobile</Text>
+                  </View>
+                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                    {profile.phone}
+                  </Text>
                 </View>
-                <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                  {profile.phone}
-                </Text>
-              </View>
-            )}
+              )}
 
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/account/qr-code' as any);
-              }}
-              style={styles.flexGridItem}
-            >
-              <View style={styles.flexItemHeader}>
-                <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
-                <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
-                <Ionicons name="qr-code-outline" size={13} color={colors.primary} style={{ marginLeft: 4 }} />
-              </View>
-              <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                {profile.handle || '@username'}
-              </Text>
-            </Pressable>
-
-            {Boolean(profile.email) && (
-              <View style={styles.flexGridItem}>
-                <View style={styles.flexItemHeader}>
-                  <Ionicons name="mail-outline" size={14} color={colors.mutedForeground} />
-                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Email</Text>
-                </View>
-                <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
-                  {profile.email}
-                </Text>
-              </View>
-            )}
-
-            <Pressable
-              onPress={() => void handleDetectLocation('profile')}
-              disabled={detectingLocation}
-              style={styles.flexGridItem}
-              accessibilityLabel="Detect current location"
-            >
-              <View style={styles.flexItemHeader}>
-                <Ionicons name="location-outline" size={14} color={colors.mutedForeground} />
-                <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Location</Text>
-                {detectingLocation ? (
-                  <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 4, transform: [{ scale: 0.7 }] }} />
-                ) : (
-                  <Ionicons name="locate-outline" size={13} color={colors.primary} style={{ marginLeft: 4 }} />
-                )}
-              </View>
-              <Text
-                style={[
-                  styles.flexItemValue,
-                  { color: profile.location ? colors.foreground : colors.primary },
-                ]}
-                numberOfLines={1}
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  router.push('/account/qr-code' as any);
+                }}
+                style={profile.phone ? styles.flexGridItemRight : styles.flexGridItemLeft}
               >
-                {detectingLocation ? 'Detecting…' : profile.location || 'Use current location'}
-              </Text>
-            </Pressable>
+                <View style={styles.flexItemHeader}>
+                  <Ionicons name="at-outline" size={14} color={colors.mutedForeground} />
+                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Username</Text>
+                  <Ionicons name="qr-code-outline" size={13} color={colors.mutedForeground} style={{ marginLeft: 4 }} />
+                </View>
+                <Text
+                  style={[
+                    styles.flexItemValue,
+                    { color: colors.foreground },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {profile.handle || '@username'}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.flexGridRow}>
+              {Boolean(profile.email) && (
+                <View style={styles.flexGridItemLeft}>
+                  <View style={styles.flexItemHeader}>
+                    <Ionicons name="mail-outline" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Email</Text>
+                  </View>
+                  <Text style={[styles.flexItemValue, { color: colors.foreground }]} numberOfLines={1}>
+                    {profile.email}
+                  </Text>
+                </View>
+              )}
+
+              <Pressable
+                onPress={() => void handleDetectLocation('profile')}
+                disabled={detectingLocation}
+                style={profile.email ? styles.flexGridItemRight : styles.flexGridItemLeft}
+                accessibilityLabel="Detect current location"
+              >
+                <View style={styles.flexItemHeader}>
+                  <Ionicons name="location-outline" size={14} color={colors.mutedForeground} />
+                  <Text style={[styles.flexItemLabel, { color: colors.mutedForeground }]}>Location</Text>
+                  {detectingLocation ? (
+                    <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 4, transform: [{ scale: 0.7 }] }} />
+                  ) : (
+                    <Ionicons name="locate-outline" size={13} color={colors.mutedForeground} style={{ marginLeft: 4 }} />
+                  )}
+                </View>
+                <Text
+                  style={[
+                    styles.flexItemValue,
+                    { color: profile.location ? colors.foreground : colors.primary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {detectingLocation ? 'Detecting…' : profile.location || 'Use current location'}
+                </Text>
+              </Pressable>
+            </View>
 
             {Boolean(profile.website) && (
               <Pressable
@@ -1589,7 +1599,7 @@ export default function HubProfilePage() {
                     {detectingLocation ? (
                       <ActivityIndicator size="small" color={colors.primary} style={{ transform: [{ scale: 0.75 }] }} />
                     ) : (
-                      <Ionicons name="locate-outline" size={14} color={colors.primary} />
+                      <Ionicons name="locate-outline" size={14} color={colors.mutedForeground} />
                     )}
                     <Text style={[styles.detectLocationBtnText, { color: colors.primary }]}>
                       {detectingLocation ? 'Detecting…' : 'Use current'}
@@ -2289,13 +2299,22 @@ const styles = StyleSheet.create({
   },
   // Two-column Flex Grid for Personal Info
   flexGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 16,
-    columnGap: 16,
+    gap: 16,
   },
-  flexGridItem: {
-    width: '47%',
+  flexGridRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    columnGap: 28,
+  },
+  flexGridItemLeft: {
+    flex: 1.35,
+    minWidth: 0,
+    gap: 3,
+  },
+  flexGridItemRight: {
+    flex: 0.95,
+    minWidth: 0,
+    alignItems: 'flex-start',
     gap: 3,
   },
   flexGridItemFull: {

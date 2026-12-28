@@ -10,7 +10,6 @@ import { Text, TextInput } from '@/context/theme-context';
 import { useAuth } from '@/context/auth-context';
 import { useColors } from '@/hooks/useColors';
 import { fetchReels } from '@/services/reelService';
-import { fetchPersonalizedFeed } from '@/services/storyService';
 import { preloadStoryMedia } from '@/services/mediaPreload';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -45,26 +44,15 @@ export default function ReelsPage() {
 
   const loadReels = useCallback(async () => {
     try {
-      const [dbReels, storyFeed] = await Promise.all([
-        fetchReels(currentUserAvatar, user?.id),
-        startId ? fetchPersonalizedFeed('for_you', currentUserAvatar, user?.id) : Promise.resolve([]),
-      ]);
-      const seen = new Set<string>();
-      const merged: StatusStory[] = [];
-      for (const item of [...dbReels, ...storyFeed]) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      setReels(merged);
-      preloadStoryMedia(merged);
+      const dbReels = await fetchReels(currentUserAvatar, user?.id);
+      setReels(dbReels);
+      preloadStoryMedia(dbReels);
     } catch {
       setReels([]);
     } finally {
       setLoading(false);
     }
-  }, [currentUserAvatar, user?.id, startId]);
+  }, [currentUserAvatar, user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -225,12 +213,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     marginHorizontal: 10,
-    height: 38,
-    borderRadius: 19,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: 'rgba(15, 23, 42, 0.68)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.22)',
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
   },
   reelSearchInput: {
     flex: 1,

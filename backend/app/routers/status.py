@@ -546,22 +546,37 @@ def get_personalized_feed(
     if media_type and media_type in ("video", "image", "audio", "text"):
         query = query.filter(models.StatusStory.media_type == media_type)
 
+    blocked_ids = {
+        row[0]
+        for row in db.query(models.BlockedUser.blocked_user_id)
+        .filter(models.BlockedUser.user_id == current_user.id)
+        .all()
+    } | {
+        row[0]
+        for row in db.query(models.BlockedUser.user_id)
+        .filter(models.BlockedUser.blocked_user_id == current_user.id)
+        .all()
+    }
+
+    if blocked_ids:
+        query = query.filter(~models.StatusStory.user_id.in_(blocked_ids))
+
     stories = query.order_by(models.StatusStory.created_at.desc()).limit(120).all()
 
     if mode == "followers":
         follower_rows = (
             db.query(models.Contact.user_id)
-            .filter(models.Contact.contact_user_id == current_user.id, models.Contact.is_blocked.is_(False))
+            .filter(models.Contact.contact_user_id == current_user.id)
             .all()
         )
-        contact_ids = {str(r[0]) for r in follower_rows if r[0]}
+        contact_ids = {str(r[0]) for r in follower_rows if r[0] and r[0] not in blocked_ids}
     else:
         contact_rows = (
             db.query(models.Contact.contact_user_id)
-            .filter(models.Contact.user_id == current_user.id, models.Contact.is_blocked.is_(False))
+            .filter(models.Contact.user_id == current_user.id)
             .all()
         )
-        contact_ids = {str(r[0]) for r in contact_rows if r[0]}
+        contact_ids = {str(r[0]) for r in contact_rows if r[0] and r[0] not in blocked_ids}
 
     ranked = recommendation.rank_stories_for_user(
         db=db,

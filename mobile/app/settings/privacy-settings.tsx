@@ -416,7 +416,7 @@ function Row({ label, value, colors, icon, isDestructive, onPress, isOpen, hideC
       onPress={onPress || (() => Haptics.selectionAsync())}
     >
       <View style={styles.rowLeft}>
-        {icon && <Ionicons name={icon} size={20} color={isDestructive ? '#EF4444' : colors.foreground} style={{ marginRight: 12 }} />}
+        {icon && <Ionicons name={icon} size={20} color={isDestructive ? '#EF4444' : colors.mutedForeground} style={{ marginRight: 12, width: 22, textAlign: 'center' }} />}
         <Text style={[styles.rowLabel, { color: isDestructive ? '#EF4444' : colors.foreground }]}>{label}</Text>
       </View>
       <View style={styles.rowRight}>
@@ -435,7 +435,7 @@ function RowToggle({ label, desc, value, onValueChange, colors, icon }: { label:
   return (
     <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
       <View style={[styles.rowLeft, { flex: 1, paddingRight: 16 }]}>
-        {icon && <Ionicons name={icon} size={20} color={colors.foreground} style={{ marginRight: 12 }} />}
+        {icon && <Ionicons name={icon} size={20} color={colors.mutedForeground} style={{ marginRight: 12, width: 22, textAlign: 'center' }} />}
         <View>
           <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
           {desc && <Text style={[styles.rowDesc, { color: colors.mutedForeground, marginTop: 4, fontSize: 13 }]}>{desc}</Text>}

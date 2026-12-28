@@ -118,8 +118,6 @@ export interface MobileSystemPrefs {
   seasonalOverride: SeasonalOverride;
   appIcon: AppIconId;
   linkPreviews: boolean;
-  showStreaks: boolean;
-  streakReminders: boolean;
   keepChatsArchived: boolean;
   defaultViewLimit: 0 | 1 | 2;
   chatTickStyle: ChatTickStyle;
@@ -140,8 +138,6 @@ export const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   seasonalOverride: 'auto',
   appIcon: 'auto',
   linkPreviews: true,
-  showStreaks: true,
-  streakReminders: true,
   keepChatsArchived: false,
   defaultViewLimit: 0,
   chatTickStyle: 'classic',
@@ -155,8 +151,7 @@ export const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
 type FontOverride = { preserveFont?: boolean };
 export type TextInput = React.ElementRef<typeof NativeTextInput>;
 
-function resolveSystemFont(systemFont: string, style: unknown) {
-  const flat = StyleSheet.flatten(style as any);
+function resolveSystemFontFromFlat(systemFont: string, flat: any) {
   const currentFamily = typeof flat?.fontFamily === 'string' ? flat.fontFamily : '';
   const weight = flat?.fontWeight;
   const isBold = weight === 'bold' || weight === '600' || weight === '700' || weight === '800' || weight === '900' ||
@@ -164,10 +159,8 @@ function resolveSystemFont(systemFont: string, style: unknown) {
   return isBold ? getFontBoldFamilyById(systemFont) : getFontFamilyById(systemFont);
 }
 
-function resolveCompactTextStyle(compactUi: boolean, style: unknown, isInput = false) {
-  if (!compactUi) return undefined;
-  const flat = StyleSheet.flatten(style as any);
-  if (!flat) return undefined;
+function resolveCompactTextStyleFromFlat(compactUi: boolean, flat: any, isInput = false) {
+  if (!compactUi || !flat) return undefined;
   const next: {
     fontSize?: number;
     lineHeight?: number;
@@ -432,31 +425,45 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     });
   };
 
+  const contextValue = React.useMemo(
+    () => ({
+      theme,
+      setTheme,
+      accentColor,
+      setAccentColor,
+      chatFont,
+      setChatFont,
+      systemFont,
+      setSystemFont,
+      chatBackground,
+      setChatBackground,
+      trueBlackOled,
+      setTrueBlackOled,
+      compactBubbles,
+      setCompactBubbles,
+      compactUi,
+      setCompactUi,
+      appLanguage,
+      setAppLanguage,
+      systemPrefs,
+      updateSystemPrefs,
+    }),
+    [
+      theme,
+      accentColor,
+      chatFont,
+      systemFont,
+      chatBackground,
+      trueBlackOled,
+      compactBubbles,
+      compactUi,
+      appLanguage,
+      systemPrefs,
+    ],
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        setTheme,
-        accentColor,
-        setAccentColor,
-        chatFont,
-        setChatFont,
-        systemFont,
-        setSystemFont,
-        chatBackground,
-        setChatBackground,
-        trueBlackOled,
-        setTrueBlackOled,
-        compactBubbles,
-        setCompactBubbles,
-        compactUi,
-        setCompactUi,
-        appLanguage,
-        setAppLanguage,
-        systemPrefs,
-        updateSystemPrefs,
-      }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

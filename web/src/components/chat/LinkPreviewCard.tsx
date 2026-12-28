@@ -137,10 +137,12 @@ export function LinkPreviewCard({
 }) {
   const [data, setData] = useState<LinkPreviewData | null>(() => previewCache.get(url) ?? null);
   const [imgError, setImgError] = useState(false);
+  const [siteIconStage, setSiteIconStage] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
     let active = true;
     setImgError(false);
+    setSiteIconStage(0);
     void fetchLinkPreview(url).then((result) => {
       if (active && result) setData(result);
     });
@@ -152,11 +154,20 @@ export function LinkPreviewCard({
   if (!data) return null;
 
   const hasBanner = Boolean(data.image) && !imgError;
+  const googleFaviconUrl = data.domain
+    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.domain)}&sz=128`
+    : null;
+  const siteIconUrl =
+    siteIconStage === 0
+      ? (data.favicon || googleFaviconUrl)
+      : siteIconStage === 1 && data.favicon && googleFaviconUrl && data.favicon !== googleFaviconUrl
+        ? googleFaviconUrl
+        : null;
   const smallThumbUrl =
     !hasBanner && data.favicon
       ? data.favicon
-      : !hasBanner && data.domain
-        ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.domain)}&sz=128`
+      : !hasBanner && googleFaviconUrl
+        ? googleFaviconUrl
         : null;
 
   return (
@@ -170,7 +181,19 @@ export function LinkPreviewCard({
       <div className={smallThumbUrl ? 'link-preview-card__compact' : 'link-preview-card__body'}>
         <div className="link-preview-card__text">
           <div className="link-preview-card__site">
-            <Globe size={12} />
+            {siteIconUrl ? (
+              <img
+                src={siteIconUrl}
+                alt=""
+                width={14}
+                height={14}
+                style={{ width: 14, height: 14, borderRadius: 3, objectFit: 'contain', flexShrink: 0 }}
+                loading="lazy"
+                onError={() => setSiteIconStage((prev) => (prev === 0 ? 1 : 2))}
+              />
+            ) : (
+              <Globe size={12} />
+            )}
             <span>{data.site_name || data.domain}</span>
           </div>
           <div className="link-preview-card__title">{data.title}</div>

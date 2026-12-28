@@ -120,6 +120,7 @@ export interface Message {
   is_edited?: boolean;
   is_pinned?: boolean;
   is_deleted?: boolean;
+  ephemeral_views_used?: number;
   reactions?: MessageReaction[];
   is_me?: boolean;
   sender?: 'me' | 'them';

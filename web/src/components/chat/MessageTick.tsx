@@ -1,4 +1,5 @@
 import {
+  Ban,
   Bookmark,
   Check,
   CheckCheck,
@@ -54,13 +55,18 @@ export function MessageTick({
   status = 'sent',
   tickStyle = 'classic',
   size = 13,
+  colorOverride,
 }: {
   status?: 'sent' | 'read' | 'blocked' | string;
   tickStyle?: ChatTickStyle;
   size?: number;
+  colorOverride?: string;
 }) {
+  if (status === 'blocked') {
+    return <Ban size={size} color="#EF4444" />;
+  }
   const isRead = status === 'read';
-  const color = isRead ? 'var(--accent, #f05a47)' : 'currentColor';
+  const color = colorOverride ?? (isRead ? 'var(--accent, #f05a47)' : 'currentColor');
 
   switch (tickStyle) {
     case 'seen_text':

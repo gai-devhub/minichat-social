@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -85,6 +86,7 @@ export function StoryViewersModal({
             },
           ]}
         >
+          <ModalSheetHandle style={{ paddingTop: 0, paddingBottom: compact ? 6 : 8 }} />
           {/* Header */}
           <View style={[styles.headerRow, { marginBottom: compact ? 10 : 14 }]}>
             <View style={[styles.titleWithIcon, { gap: compact ? 8 : 10 }]}>

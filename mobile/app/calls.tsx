@@ -116,7 +116,7 @@ export default function CallsHistoryScreen() {
           {
             backgroundColor: colors.background,
             paddingTop: Math.max(insets.top, 16) + 6,
-            paddingBottom: insets.bottom,
+            paddingBottom: 0,
           },
         ]}
       >
