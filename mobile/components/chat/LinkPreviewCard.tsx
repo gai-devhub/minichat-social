@@ -193,8 +193,8 @@ export function LinkPreviewCard({
   const cardBg = onColoredBubble
     ? 'rgba(0,0,0,0.2)'
     : isDark
-      ? '#2B333F'
-      : '#F1F3F5';
+      ? 'rgba(255,255,255,0.08)'
+      : 'rgba(0,0,0,0.05)';
   const siteColor = onColoredBubble ? 'rgba(255,255,255,0.78)' : colors.mutedForeground;
   const titleColor = onColoredBubble ? '#FFFFFF' : colors.foreground;
   const descColor = onColoredBubble ? 'rgba(255,255,255,0.76)' : colors.mutedForeground;

@@ -124,6 +124,57 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, [call?.status, call?.id]);
 
+  // Auto-end outgoing call if unanswered after 45 seconds
+  useEffect(() => {
+    if (!call || call.status !== 'ringing') return;
+
+    const ringingCallId = call.id;
+    const timer = window.setTimeout(() => {
+      const current = callRef.current;
+      if (!current || current.id !== ringingCallId || current.status !== 'ringing') return;
+
+      realtime.send({
+        type: 'call_end',
+        call_id: current.id,
+        conversation_id: current.conversationId,
+        target_id: current.callerHandle || current.callerName,
+        duration_seconds: 0,
+        reason: 'no_answer',
+      });
+
+      if (
+        current.conversationId &&
+        !current.isIncoming &&
+        !loggedCallIdsRef.current.has(current.id)
+      ) {
+        loggedCallIdsRef.current.add(current.id);
+        void logCall(current.conversationId, current.type, 0);
+      }
+
+      callRef.current = null;
+      setCall(null);
+      setIncomingCall(null);
+      setVideoSwitchRequest(null);
+      setIsVideoSwitchPending(false);
+      setIsMinimized(false);
+      setCallNotice('No answer.');
+    }, 45_000);
+
+    return () => window.clearTimeout(timer);
+  }, [call?.id, call?.status, logCall]);
+
+  // Safety-net: auto-dismiss incoming call if unanswered after 45 seconds
+  useEffect(() => {
+    if (!incomingCall) return;
+
+    const ringingIncomingId = incomingCall.id;
+    const timer = window.setTimeout(() => {
+      setIncomingCall((prev) => (prev?.id === ringingIncomingId ? null : prev));
+    }, 47_000);
+
+    return () => window.clearTimeout(timer);
+  }, [incomingCall?.id]);
+
   useEffect(() => {
     if (!callNotice) return;
     const timer = window.setTimeout(() => setCallNotice(null), 3200);

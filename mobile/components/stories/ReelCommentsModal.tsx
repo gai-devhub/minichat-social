@@ -92,7 +92,7 @@ export function ReelCommentsModal({
               borderColor: colors.border,
               paddingHorizontal: compact ? 14 : 18,
               paddingTop: compact ? 8 : 10,
-              paddingBottom: compact ? 18 : 24,
+              paddingBottom: emojiVisible ? 0 : compact ? 18 : 24,
               borderTopLeftRadius: compact ? 22 : 28,
               borderTopRightRadius: compact ? 22 : 28,
             },

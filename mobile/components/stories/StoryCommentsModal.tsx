@@ -109,7 +109,7 @@ export function StoryCommentsModal({
               borderTopRightRadius: compact ? 22 : 28,
               paddingHorizontal: compact ? 14 : 20,
               paddingTop: compact ? 10 : 12,
-              paddingBottom: compact ? 16 : 24,
+              paddingBottom: commentEmojiVisible ? 0 : compact ? 16 : 24,
             },
           ]}
         >
