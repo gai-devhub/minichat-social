@@ -1,10 +1,15 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { ClipPath, Defs, Image as SvgImage, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text, type ChatBubbleStyle, type ChatTickStyle } from '@/context/theme-context';
 import { LinkifiedMessageText } from '@/components/chat/LinkPreviewCard';
 import { MessageTick } from '@/components/chat/MessageTick';
 import { useColors } from '@/hooks/useColors';
+import {
+  getCachedImageFileUriSync,
+  resolveLocalCachedImageUri,
+  subscribeImageLoaded,
+} from '@/services/mediaPreload';
 
 export interface BubbleStyleOption {
   id: ChatBubbleStyle;
@@ -118,8 +123,45 @@ export function PointyMediaTail({
   radius?: number;
 }) {
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const [resolvedTailUri, setResolvedTailUri] = useState<string | undefined>(() =>
+    getCachedImageFileUriSync(imageUri),
+  );
+
+  useEffect(() => {
+    if (!imageUri) {
+      setResolvedTailUri(undefined);
+      return;
+    }
+    let cancelled = false;
+    const syncCached = getCachedImageFileUriSync(imageUri);
+    if (syncCached) {
+      setResolvedTailUri(syncCached);
+    } else {
+      setResolvedTailUri(undefined);
+    }
+
+    const loadCachedFile = () => {
+      void resolveLocalCachedImageUri(imageUri).then((localUri) => {
+        if (!cancelled && localUri) {
+          setResolvedTailUri(localUri);
+        }
+      });
+    };
+
+    loadCachedFile();
+    const unsub = subscribeImageLoaded(() => {
+      if (!cancelled) loadCachedFile();
+    });
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [imageUri]);
+
   if (!corner || tileWidth <= 0 || tileHeight <= 0) return null;
 
+  const displayUri = resolvedTailUri || imageUri;
   const isRight = corner === 'bottom-right' || corner === 'top-right';
   const isBottom = corner === 'bottom-right' || corner === 'bottom-left';
   const overlapX = 14;
@@ -152,18 +194,20 @@ export function PointyMediaTail({
             <Path d={pathD} transform={pathTransform || undefined} />
           </ClipPath>
         </Defs>
-        <Rect
-          x={vbX}
-          y={vbY}
-          width={sliceW}
-          height={sliceH}
-          fill={fallbackColor}
-          clipPath={`url(#${clipId})`}
-        />
-        {Boolean(imageUri) && (
+        {!imageUri && (
+          <Rect
+            x={vbX}
+            y={vbY}
+            width={sliceW}
+            height={sliceH}
+            fill={fallbackColor}
+            clipPath={`url(#${clipId})`}
+          />
+        )}
+        {Boolean(displayUri) && (
           <SvgImage
-            key={imageUri}
-            href={{ uri: imageUri }}
+            key={displayUri}
+            href={{ uri: displayUri }}
             x={isRight ? 0 : -TAIL_PROTRUSION}
             y={0}
             width={tileWidth + TAIL_PROTRUSION}
@@ -174,6 +218,72 @@ export function PointyMediaTail({
         )}
       </Svg>
     </View>
+  );
+}
+
+/**
+ * Zero-layout-delay fallback backdrop + pointy corner tail shown on frame 0 before
+ * `onLayout` reports the exact bubble dimensions for the unified SVG path.
+ */
+function InstantBubbleBackdrop({
+  mine,
+  topTail,
+  fill,
+  strokeWidth,
+  strokeColor,
+  cornerRadius,
+}: {
+  mine: boolean;
+  topTail: boolean;
+  fill: string;
+  strokeWidth: number;
+  strokeColor: string;
+  cornerRadius: number;
+}) {
+  const refW = 48;
+  const refH = 36;
+  const overlapX = 14;
+  const sliceW = TAIL_PROTRUSION + overlapX;
+  const sliceH = 18;
+  const tailPathD = buildPointyBubblePath(refW, refH, cornerRadius, 0, TAIL_PROTRUSION);
+  const tailTransforms: Array<{ scaleX: number } | { scaleY: number }> = [];
+  if (!mine) tailTransforms.push({ scaleX: -1 });
+  if (topTail) tailTransforms.push({ scaleY: -1 });
+
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: fill,
+            borderRadius: cornerRadius,
+            borderWidth: strokeWidth > 0 ? strokeWidth : 0,
+            borderColor: strokeWidth > 0 ? strokeColor : 'transparent',
+          },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          width: sliceW,
+          height: sliceH,
+          ...(mine ? { right: -TAIL_PROTRUSION } : { left: -TAIL_PROTRUSION }),
+          ...(topTail ? { top: 0 } : { bottom: 0 }),
+          ...(tailTransforms.length > 0 ? { transform: tailTransforms } : {}),
+        }}
+      >
+        <Svg
+          width={sliceW}
+          height={sliceH}
+          viewBox={`${refW - overlapX} ${refH - sliceH} ${sliceW} ${sliceH}`}
+        >
+          <Path d={tailPathD} fill={fill} />
+        </Svg>
+      </View>
+    </>
   );
 }
 
@@ -314,7 +424,7 @@ export function StyledBubbleFrame({
       ]}
     >
       <View onLayout={handleLayout} style={{ position: 'relative', padding }}>
-        {Boolean(pathD) && (
+        {Boolean(pathD) ? (
           <View
             pointerEvents="none"
             style={[
@@ -347,6 +457,15 @@ export function StyledBubbleFrame({
               />
             </Svg>
           </View>
+        ) : (
+          <InstantBubbleBackdrop
+            mine={mine}
+            topTail={topTail}
+            fill={useGradient ? accentColor : fill}
+            strokeWidth={strokeWidth}
+            strokeColor={strokeColor}
+            cornerRadius={cornerRadius}
+          />
         )}
         {sideStripeColor ? (
           <View style={styles.elevatedInner}>
@@ -577,7 +696,7 @@ export function StyledMessageBubble({
       ]}
     >
       <View onLayout={handleLayout} style={styles.bubbleContentWrap}>
-        {Boolean(pathD) && (
+        {Boolean(pathD) ? (
           <View
             pointerEvents="none"
             style={[
@@ -610,6 +729,15 @@ export function StyledMessageBubble({
               />
             </Svg>
           </View>
+        ) : (
+          <InstantBubbleBackdrop
+            mine={mine}
+            topTail={topTail}
+            fill={useGradient ? accentColor : fill}
+            strokeWidth={strokeWidth}
+            strokeColor={strokeColor}
+            cornerRadius={cornerRadius}
+          />
         )}
 
         <View style={sideStripeColor ? styles.elevatedInner : undefined}>

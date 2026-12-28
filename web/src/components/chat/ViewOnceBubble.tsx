@@ -1,22 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Flame, X } from 'lucide-react';
 import {
   getEphemeralViewCount,
   incrementEphemeralViewCount,
   type EphemeralViewLimit,
 } from '../../lib/chatEnhancements';
+import { openEphemeralMessage } from '../../services/chats';
 
 export function ViewOnceBubble({
   messageId,
+  conversationId,
   maxViews,
+  serverViewsUsed = 0,
   cleanText,
   mediaUrl,
   mediaType,
   mine,
-  status,
 }: {
   messageId: string;
+  conversationId?: string;
   maxViews: EphemeralViewLimit;
+  serverViewsUsed?: number;
   cleanText: string;
   mediaUrl?: string | null;
   mediaType?: string | null;
@@ -27,10 +31,22 @@ export function ViewOnceBubble({
   const [viewerOpen, setViewerOpen] = useState(false);
 
   const safeMax = Math.min(2, Math.max(1, Number.isFinite(Number(maxViews)) ? Number(maxViews) : 1));
-  const remaining = Math.max(0, safeMax - viewsUsed);
-  // Sender cannot open their own View Once/Twice media; only sees feedback once opened/read.
-  const isOpenedByRecipient = mine && status === 'read';
-  const isExhausted = mine ? isOpenedByRecipient : remaining <= 0;
+  const normalizedServerViews = Math.max(0, Number(serverViewsUsed) || 0);
+  const syncedViewsRef = useRef(0);
+
+  // If the recipient already viewed this locally (e.g. offline or before server tracking),
+  // backfill the open count once so the sender's bubble flips to 'Opened'.
+  useEffect(() => {
+    if (mine || !conversationId) return;
+    if (viewsUsed > normalizedServerViews && viewsUsed > syncedViewsRef.current) {
+      syncedViewsRef.current = viewsUsed;
+      void openEphemeralMessage(conversationId, messageId).catch(() => {});
+    }
+  }, [mine, conversationId, messageId, viewsUsed, normalizedServerViews]);
+  // Only count actual opens of the ephemeral media (never chat read/seen status).
+  const effectiveViewsUsed = mine ? normalizedServerViews : Math.max(viewsUsed, normalizedServerViews);
+  const remaining = Math.max(0, safeMax - effectiveViewsUsed);
+  const isExhausted = remaining <= 0;
   const canOpen = !mine && !isExhausted;
 
   const kindLabel =
@@ -44,14 +60,18 @@ export function ViewOnceBubble({
 
   const handleOpen = () => {
     if (!canOpen) return;
-    const currentUsed = Math.max(viewsUsed, getEphemeralViewCount(messageId));
+    const currentUsed = Math.max(viewsUsed, getEphemeralViewCount(messageId), normalizedServerViews);
     if (currentUsed >= safeMax) {
       setViewsUsed(currentUsed);
       return;
     }
     const next = incrementEphemeralViewCount(messageId);
+    syncedViewsRef.current = next;
     setViewsUsed(next);
     setViewerOpen(true);
+    if (conversationId) {
+      void openEphemeralMessage(conversationId, messageId).catch(() => {});
+    }
   };
 
   return (
@@ -63,10 +83,10 @@ export function ViewOnceBubble({
         disabled={!canOpen}
       >
         <span className="view-once-pill__ring">
-          {isExhausted ? <EyeOff size={13} /> : <span>{mine ? safeMax : remaining}</span>}
+          {isExhausted ? <EyeOff size={13} /> : <span>{remaining}</span>}
         </span>
         <span className="view-once-pill__text">
-          <strong>{isExhausted ? 'Opened' : kindLabel}</strong>
+          <strong>{isExhausted ? (mine ? 'Opened' : 'Viewed') : kindLabel}</strong>
         </span>
         {canOpen && <Eye size={14} className="view-once-pill__eye" />}
       </button>
@@ -82,9 +102,7 @@ export function ViewOnceBubble({
             <header className="view-once-modal__head">
               <span className="view-once-modal__badge">
                 <Flame size={14} />
-                {remaining === 0
-                  ? 'Final view · Protected'
-                  : `${remaining} view${remaining === 1 ? '' : 's'} left · Protected`}
+                Protected
               </span>
               <button
                 type="button"
@@ -101,7 +119,7 @@ export function ViewOnceBubble({
                 <img src={mediaUrl} alt="View once media" className="view-once-modal__img" />
               )}
               {mediaUrl && mediaType === 'video' && (
-                <video src={mediaUrl} controls autoPlay className="view-once-modal__img" />
+                <video src={mediaUrl} controls autoPlay playsInline preload="auto" className="view-once-modal__img" />
               )}
               {cleanText && <p className="view-once-modal__text">{cleanText}</p>}
             </div>

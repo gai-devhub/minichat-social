@@ -157,11 +157,13 @@ export function LinkPreviewCard({
   const [data, setData] = useState<LinkPreviewData | null>(() => previewCache.get(url) ?? null);
   const [imgFailed, setImgFailed] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
+  const [siteIconStage, setSiteIconStage] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
     let mounted = true;
     setImgFailed(false);
     setIconFailed(false);
+    setSiteIconStage(0);
     if (previewCache.has(url)) {
       setData(previewCache.get(url) ?? null);
       return;
@@ -199,11 +201,16 @@ export function LinkPreviewCard({
   const iconColor = onColoredBubble ? 'rgba(255,255,255,0.72)' : colors.mutedForeground;
 
   const hasBannerImage = Boolean(data.image) && !imgFailed;
-  const fallbackIconUrl =
-    data.favicon ||
-    (data.domain
-      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.domain)}&sz=128`
-      : null);
+  const googleFaviconUrl = data.domain
+    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.domain)}&sz=128`
+    : null;
+  const fallbackIconUrl = data.favicon || googleFaviconUrl;
+  const siteIconUrl =
+    siteIconStage === 0
+      ? (data.favicon || googleFaviconUrl)
+      : siteIconStage === 1 && data.favicon && googleFaviconUrl && data.favicon !== googleFaviconUrl
+        ? googleFaviconUrl
+        : null;
   const hasSmallThumb = !hasBannerImage && Boolean(fallbackIconUrl) && !iconFailed;
 
   return (
@@ -222,7 +229,17 @@ export function LinkPreviewCard({
       <View style={hasSmallThumb ? styles.compactRow : styles.body}>
         <View style={hasSmallThumb ? styles.compactTextCol : styles.fullTextCol}>
           <View style={styles.siteRow}>
-            <Ionicons name="globe-outline" size={12} color={iconColor} />
+            {siteIconUrl ? (
+              <Image
+                source={{ uri: siteIconUrl }}
+                style={{ width: 14, height: 14, borderRadius: 3 }}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                onError={() => setSiteIconStage((prev) => (prev === 0 ? 1 : 2))}
+              />
+            ) : (
+              <Ionicons name="globe-outline" size={12} color={iconColor} />
+            )}
             <Text style={[styles.siteName, { color: siteColor }]} numberOfLines={1}>
               {data.site_name || data.domain}
             </Text>

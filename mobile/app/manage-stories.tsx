@@ -23,6 +23,7 @@ import { FONTS_LIST } from '@/hooks/useFonts';
 import { uploadMediaFile } from '@/services/uploadService';
 import { isImagePreloaded, markImageLoaded, preloadStoryMedia } from '@/services/mediaPreload';
 import { StoryViewerModal, StatusStory } from '@/components/stories/StoryViewerModal';
+import { BackButton } from '@/components/common/BackButton';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 
 const PRIMARY_STATUS_COLORS = [
@@ -493,25 +494,35 @@ export default function StatusManagementScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      <View style={[styles.header, colors.compactUi && { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 12, gap: 10 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={[
-            styles.backButton,
-            colors.compactUi && { width: 34, height: 34, borderRadius: 11 },
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Ionicons name="chevron-back" size={colors.compactUi ? 18 : 21} color={colors.foreground} />
-        </Pressable>
+      <View style={[styles.header, colors.compactUi && { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, gap: 10 }]}>
+        <BackButton onPress={() => router.back()} />
         <View style={styles.headerCopy}>
-          <Text style={[styles.title, colors.compactUi && { fontSize: 19 }, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-            My Status
+          <Text
+            style={[
+              {
+                fontSize: colors.compactUi ? 9.5 : 10.5,
+                fontWeight: '700',
+                letterSpacing: 1.2,
+                textTransform: 'uppercase',
+                color: colors.primary,
+                marginBottom: 1,
+              },
+            ]}
+          >
+            STATUS MANAGEMENT
           </Text>
-          <Text style={[styles.subtitle, colors.compactUi && { fontSize: 11.5, marginTop: 1 }, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-            Edit or remove your current status posts
+          <Text
+            style={[
+              styles.title,
+              {
+                fontSize: colors.compactUi ? 22 : 25,
+                color: colors.foreground,
+                fontFamily: colors.systemFontFamilyBold,
+                letterSpacing: -0.4,
+              },
+            ]}
+          >
+            My Status
           </Text>
         </View>
       </View>

@@ -1123,7 +1123,7 @@ export function CreateStatusModal({
           }}
         />
         <View style={[styles.newStatusSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-          <View style={{ marginHorizontal: -20, marginTop: -20 }}>
+          <View style={{ marginHorizontal: -20, marginTop: -12 }}>
             <ModalSheetHeader
               eyebrow="STORIES"
               title="Create Status"

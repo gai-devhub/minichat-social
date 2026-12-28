@@ -9,7 +9,7 @@ import {
   Contrast,
   CornerDownLeft,
   Eye,
-  Flame,
+  Gift,
   HardDrive,
   ImagePlus,
   Link2,
@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Search,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -718,7 +717,7 @@ export function AppearancePanel() {
               onChange={(checked) => updateSystemPrefs({ compactUi: checked })}
             />
             <ToggleRow
-              icon={<Sparkles size={16} />}
+              icon={<Gift size={16} />}
               title="Seasonal Animations"
               hint="Festive app icon hats & subtle ambient animations for holidays"
               checked={systemPrefs.seasonalAnimations ?? true}
@@ -842,20 +841,6 @@ export function AppearancePanel() {
               hint="Generate rich preview cards for website links in chat"
               checked={systemPrefs.linkPreviews ?? true}
               onChange={(checked) => updateSystemPrefs({ linkPreviews: checked })}
-            />
-            <ToggleRow
-              icon={<Flame size={16} />}
-              title="Chat Streaks (🔥)"
-              hint="Show consecutive-day flame badges on active chats"
-              checked={systemPrefs.showStreaks ?? true}
-              onChange={(checked) => updateSystemPrefs({ showStreaks: checked })}
-            />
-            <ToggleRow
-              icon={<Clock size={16} />}
-              title="Streak Expiry Reminders (⏳)"
-              hint="Show an hourglass indicator before a daily streak expires"
-              checked={systemPrefs.streakReminders ?? true}
-              onChange={(checked) => updateSystemPrefs({ streakReminders: checked })}
             />
             <ToggleRow
               icon={<CornerDownLeft size={16} />}

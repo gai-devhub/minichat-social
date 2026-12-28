@@ -1,5 +1,4 @@
 import { AppSwitch } from '@/components/common/AppSwitch';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text, TextInput } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -13,7 +12,7 @@ import { ChatContextValue, TeamPolicies, useChat } from '@/context/chat-context'
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { UserAvatar } from '@/components/common/UserAvatar';
-import { createGroup } from '@/services/socialService';
+import { createGroup, fetchContacts } from '@/services/socialService';
 import { uploadMediaFile } from '@/services/uploadService';
 
 const GROUP_TONES = [
@@ -163,27 +162,21 @@ export function CreateGroupModal({ visible, onClose, conversations, createTeam }
     if (visible) {
       (async () => {
         try {
-          const baseUrl = Platform.OS === 'android' ? 'http://10.0.2.2:8000/api' : 'http://127.0.0.1:8000/api';
-          const token = await AsyncStorage.getItem('@minichat_access_token');
-          const headers: Record<string, string> = {};
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-
-          const res = await fetch(`${baseUrl}/org/directory`, { headers });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data)) {
-              const formatted: ContactPickerItem[] = data.map((u: any) => ({
-                id: String(u.id),
-                name: u.full_name,
-                username: u.username.startsWith('@') ? u.username : `@${u.username}`,
-                role: u.role || 'Member',
-                avatarUrl: u.avatar_url,
+          const contacts = await fetchContacts();
+          if (Array.isArray(contacts)) {
+            const formatted: ContactPickerItem[] = contacts
+              .filter((c) => c.user && !c.user.is_blocked)
+              .map((c) => ({
+                id: String(c.user.id),
+                name: c.nickname || c.user.full_name,
+                username: c.user.username.startsWith('@') ? c.user.username : `@${c.user.username}`,
+                role: 'Contact',
+                avatarUrl: c.user.avatar_url || undefined,
               }));
-              setDbContacts(formatted);
-            }
+            setDbContacts(formatted);
           }
         } catch (err) {
-          console.warn('Could not fetch directory for team modal from db:', err);
+          console.warn('Could not fetch contacts for group modal from db:', err);
         }
       })();
     }

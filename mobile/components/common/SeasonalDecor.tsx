@@ -278,15 +278,18 @@ export function SeasonalAmbientOverlay() {
   }, [occasion, isLight, width, height]);
 
   if (!occasion || systemPrefs.reduceMotion) return null;
-  if (
+  const isHiddenOnRoute =
     segments[0] === 'reels' ||
-    (segments[0] === 'settings' && (segments[1] === 'chat-style' || segments[1] === 'app-icon'))
-  ) {
-    return null;
-  }
+    (segments[0] === 'settings' && (segments[1] === 'chat-style' || segments[1] === 'app-icon'));
 
   return (
-    <View pointerEvents="none" style={clipStyle ?? StyleSheet.absoluteFill}>
+    <View
+      pointerEvents="none"
+      style={[
+        clipStyle ?? StyleSheet.absoluteFill,
+        isHiddenOnRoute ? { display: 'none' } : undefined,
+      ]}
+    >
       {particles.map((spec) => (
         <AnimatedParticle
           key={`${occasion.id}-${spec.id}`}

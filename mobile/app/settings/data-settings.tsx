@@ -504,8 +504,8 @@ export default function DataSettingsScreen() {
           <View style={styles.listContainer}>
             <View style={styles.listRowToggle}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                  <Ionicons name="leaf-outline" size={20} color="#3B82F6" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="leaf-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>Low Data Mode</Text>
@@ -524,8 +524,8 @@ export default function DataSettingsScreen() {
 
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('uploadQuality')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-                  <Ionicons name="speedometer-outline" size={20} color="#F59E0B" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="speedometer-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Photo Upload Quality</Text>
               </View>
@@ -541,8 +541,8 @@ export default function DataSettingsScreen() {
 
             <View style={styles.listRowToggle}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                  <Ionicons name="images-outline" size={20} color="#10B981" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="images-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>Save to Camera Roll</Text>
@@ -565,8 +565,8 @@ export default function DataSettingsScreen() {
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('photos')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(255, 107, 85, 0.15)' }]}>
-                  <Ionicons name="image-outline" size={20} color="#FF6B55" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="image-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Photos</Text>
               </View>
@@ -582,8 +582,8 @@ export default function DataSettingsScreen() {
 
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('videos')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                  <Ionicons name="videocam-outline" size={20} color="#3B82F6" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="videocam-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Videos</Text>
               </View>
@@ -599,8 +599,8 @@ export default function DataSettingsScreen() {
 
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('documents')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-                  <Ionicons name="document-text-outline" size={20} color="#F59E0B" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="document-text-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Files & Documents</Text>
               </View>
@@ -616,8 +616,8 @@ export default function DataSettingsScreen() {
 
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('voice')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                  <Ionicons name="mic-outline" size={20} color="#10B981" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="mic-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Voice Messages</Text>
               </View>
@@ -640,8 +640,8 @@ export default function DataSettingsScreen() {
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('autoplayVideos')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(139, 92, 246, 0.15)' }]}>
-                  <Ionicons name="play-circle-outline" size={20} color="#8B5CF6" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="play-circle-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Autoplay Videos</Text>
               </View>
@@ -657,8 +657,8 @@ export default function DataSettingsScreen() {
 
             <View style={styles.listRowToggle}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(236, 72, 153, 0.15)' }]}>
-                  <Ionicons name="film-outline" size={20} color="#EC4899" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="film-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Autoplay GIFs & Animations</Text>
               </View>
@@ -676,8 +676,8 @@ export default function DataSettingsScreen() {
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={handleExportData} disabled={exporting}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                  <Ionicons name="cloud-download-outline" size={20} color="#10B981" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="cloud-download-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>Export Personal Data Archive</Text>
@@ -689,7 +689,7 @@ export default function DataSettingsScreen() {
               {exporting ? (
                 <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Ionicons name="arrow-forward-circle-outline" size={22} color={colors.primary} />
+                <Ionicons name="arrow-forward-circle-outline" size={22} color={colors.mutedForeground} />
               )}
             </Pressable>
 
@@ -697,8 +697,8 @@ export default function DataSettingsScreen() {
 
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('retention')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                  <Ionicons name="time-outline" size={20} color="#3B82F6" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="time-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>Media Retention Period</Text>
               </View>
@@ -718,8 +718,8 @@ export default function DataSettingsScreen() {
           <View style={styles.listContainer}>
             <Pressable style={styles.listRowPressable} onPress={() => setActiveModal('awayDelete')}>
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
-                  <Ionicons name="timer-outline" size={20} color="#EF4444" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="timer-outline" size={20} color={colors.mutedForeground} />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>Delete If Away For</Text>
@@ -749,8 +749,8 @@ export default function DataSettingsScreen() {
               }}
             >
               <View style={styles.rowLeft}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.18)' }]}>
-                  <Ionicons name="trash" size={20} color="#EF4444" />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="trash-outline" size={20} color="#EF4444" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.rowLabel, { color: '#EF4444', fontFamily: 'Inter_700Bold' }]}>
@@ -1064,7 +1064,7 @@ const styles = StyleSheet.create({
   listContainer: {},
   listDivider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 52,
+    marginLeft: 40,
   },
   listRowPressable: {
     flexDirection: 'row',
@@ -1109,9 +1109,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },

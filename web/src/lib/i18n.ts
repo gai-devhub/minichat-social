@@ -261,14 +261,34 @@ export function installWebDomTranslator(language: string): () => void {
     return () => {};
   }
 
+  let rafId: number | null = null;
+  const pendingNodes = new Set<Node>();
+
+  const flush = () => {
+    rafId = null;
+    if (pendingNodes.size === 0) return;
+    const batch = Array.from(pendingNodes);
+    pendingNodes.clear();
+    for (const n of batch) {
+      if (n.isConnected) run(n);
+    }
+  };
+
   const observer = new MutationObserver((mutations) => {
     if (applying) return;
     for (const m of mutations) {
       if (m.type === 'childList') {
-        m.addedNodes.forEach((n) => run(n));
+        m.addedNodes.forEach((n) => pendingNodes.add(n));
       }
+    }
+    if (pendingNodes.size > 0 && rafId === null) {
+      rafId = window.requestAnimationFrame(flush);
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
+    pendingNodes.clear();
+  };
 }

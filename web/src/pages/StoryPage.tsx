@@ -49,6 +49,8 @@ export default function StoryPage() {
   const [reelModalOpen, setReelModalOpen] = useState(false);
   const [reelFile, setReelFile] = useState<File | null>(null);
   const [reelCaption, setReelCaption] = useState('');
+  const [reelTags, setReelTags] = useState<string[]>([]);
+  const [reelCustomTopic, setReelCustomTopic] = useState('');
   const [reelPublishing, setReelPublishing] = useState(false);
   const [reelCommentDrafts, setReelCommentDrafts] = useState<Record<string, string>>({});
   const reelFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -69,10 +71,16 @@ export default function StoryPage() {
     }
     setReelPublishing(true);
     try {
-      const created = await createReel({ file: reelFile, caption: reelCaption });
+      const created = await createReel({
+        file: reelFile,
+        caption: reelCaption,
+        tags: reelTags.length > 0 ? reelTags : undefined,
+      });
       setReels((prev) => [created, ...prev]);
       setReelFile(null);
       setReelCaption('');
+      setReelTags([]);
+      setReelCustomTopic('');
       setReelModalOpen(false);
       notify('Reel published to S3 & database');
     } catch (err) {
@@ -222,10 +230,7 @@ export default function StoryPage() {
             <LoadingBlock />
           ) : reels.length === 0 ? (
             <div style={{ minHeight: '42vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-              <EmptyState title="No Reels yet" body="Post a video or photo Reel — stored in S3 & PostgreSQL." />
-              <button type="button" className="btn btn--primary" onClick={() => setReelModalOpen(true)}>
-                <Film size={15} /> Create Reel
-              </button>
+              <EmptyState title="No Reels yet" body="Post a Reel with a topic tag like #food or #music to start your For You feed." />
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
@@ -358,11 +363,118 @@ export default function StoryPage() {
                   </button>
                   <textarea
                     className="input"
-                    rows={3}
+                    rows={2}
                     placeholder="Write a caption... (e.g. #food #music)"
                     value={reelCaption}
                     onChange={(e) => setReelCaption(e.target.value)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      borderBottom: '1px solid var(--border)',
+                      borderRadius: 0,
+                      padding: '10px 0',
+                      resize: 'none',
+                    }}
                   />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-muted)' }}>
+                      TOPICS
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {['food', 'music', 'travel', 'comedy', 'sports', 'fitness', 'tech', 'fashion', 'gaming', 'art', 'movies', 'vibes'].map((topic) => {
+                        const active = reelTags.includes(topic);
+                        return (
+                          <button
+                            key={topic}
+                            type="button"
+                            onClick={() =>
+                              setReelTags((prev) =>
+                                prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic].slice(0, 6),
+                              )
+                            }
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 8,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              border: `1px solid ${active ? 'var(--accent, #FF6B55)' : 'var(--border)'}`,
+                              background: active ? 'var(--accent, #FF6B55)' : 'transparent',
+                              color: active ? '#fff' : 'inherit',
+                              cursor: 'pointer',
+                              textTransform: 'capitalize',
+                            }}
+                          >
+                            {topic}
+                          </button>
+                        );
+                      })}
+                      {reelTags
+                        .filter(
+                          (tag) =>
+                            !['food', 'music', 'travel', 'comedy', 'sports', 'fitness', 'tech', 'fashion', 'gaming', 'art', 'movies', 'vibes'].includes(tag),
+                        )
+                        .map((tag) => (
+                          <button
+                            key={`custom-${tag}`}
+                            type="button"
+                            onClick={() => setReelTags((prev) => prev.filter((t) => t !== tag))}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 8,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              border: '1px solid var(--accent, #FF6B55)',
+                              background: 'var(--accent, #FF6B55)',
+                              color: '#fff',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            #{tag} ×
+                          </button>
+                        ))}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid var(--border)' }}>
+                      <input
+                        type="text"
+                        placeholder="Add a custom topic... (e.g. afrobeats)"
+                        value={reelCustomTopic}
+                        maxLength={32}
+                        onChange={(e) => setReelCustomTopic(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const clean = reelCustomTopic.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase();
+                            if (!clean) return;
+                            setReelTags((prev) => (prev.includes(clean) ? prev : [...prev, clean].slice(0, 6)));
+                            setReelCustomTopic('');
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          background: 'transparent',
+                          border: 'none',
+                          outline: 'none',
+                          padding: '8px 0',
+                          fontSize: 13,
+                          color: 'inherit',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={!reelCustomTopic.trim()}
+                        aria-label="Add topic"
+                        onClick={() => {
+                          const clean = reelCustomTopic.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase();
+                          if (!clean) return;
+                          setReelTags((prev) => (prev.includes(clean) ? prev : [...prev, clean].slice(0, 6)));
+                          setReelCustomTopic('');
+                        }}
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     className="btn btn--primary"

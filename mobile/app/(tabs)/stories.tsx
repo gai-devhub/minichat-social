@@ -3,7 +3,10 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/context/theme-context';
 import { CreateStatusModal, StatusStory, StoryViewerModal } from '@/components/stories';
 import { MinimizedCallPill } from '@/components/call';
+import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { useAuth } from '@/context/auth-context';
@@ -26,6 +31,7 @@ import { normalizeServerMediaUrl, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
 import { useTranslation } from '@/i18n/translations';
 import { preloadStoryMedia } from '@/services/mediaPreload';
+import { fetchReels } from '@/services/reelService';
 import {
   deleteMyNote,
   fetchActiveNotes,
@@ -36,7 +42,6 @@ import {
 } from '@/services/storyService';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const NOTE_EMOJIS = ['✨', '🍔', '🎵', '☕', '🔥', '😎', '💪', '✈️'];
 
 type FeedTab = 'for_you' | 'following' | 'followers' | 'reels';
 
@@ -74,26 +79,31 @@ export default function StoriesScreen() {
   // Instagram 24h Note Composer Modal
   const [noteModalVisible, setNoteModalVisible] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
-  const [noteEmoji, setNoteEmoji] = useState('✨');
+  const [noteEmoji, setNoteEmoji] = useState('');
+  const [noteEmojiOpen, setNoteEmojiOpen] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [viewingNote, setViewingNote] = useState<UserNoteItem | null>(null);
+  const [reels, setReels] = useState<StatusStory[]>([]);
 
   const loadAll = useCallback(
     async (tab: FeedTab = feedTab) => {
       try {
         const mode = tab === 'following' ? 'following' : tab === 'followers' ? 'followers' : 'for_you';
-        const [feedStories, activeNotes, interestProfile] = await Promise.all([
+        const [feedStories, dbReels, activeNotes, interestProfile] = await Promise.all([
           fetchPersonalizedFeed(mode, currentUserAvatar, user?.id),
+          fetchReels(currentUserAvatar, user?.id),
           fetchActiveNotes(),
           fetchMyInterestProfile(),
         ]);
         setStatuses(feedStories);
-        preloadStoryMedia(feedStories);
+        setReels(dbReels);
+        preloadStoryMedia([...feedStories, ...dbReels]);
         setNotes(activeNotes);
         setTopTopics(interestProfile?.topTopics || []);
       } catch (err) {
         console.warn('Failed to load stories feed:', err);
         setStatuses([]);
+        setReels([]);
         setNotes([]);
         setTopTopics([]);
       } finally {
@@ -203,16 +213,17 @@ export default function StoriesScreen() {
   const myStories = useMemo(() => statuses.filter((s) => s.userId === 'you'), [statuses]);
   const otherStories = useMemo(() => statuses.filter((s) => s.userId !== 'you'), [statuses]);
 
+  // "For you" feed shows Reels only (never 24h Status Stories)
   const filteredGridStories = useMemo(() => {
     const q = storySearch.trim().toLowerCase().replace(/^#/, '');
-    if (!q) return statuses;
-    return statuses.filter(
+    if (!q) return reels;
+    return reels.filter(
       (s) =>
         (s.userName || '').toLowerCase().includes(q) ||
         (s.text || '').toLowerCase().includes(q) ||
         (s.tags || []).some((t) => t.toLowerCase().includes(q)),
     );
-  }, [statuses, storySearch]);
+  }, [reels, storySearch]);
 
   // Group stories by creator for Instagram Story Rings
   const storyRings = useMemo(() => {
@@ -256,7 +267,7 @@ export default function StoriesScreen() {
     if (!noteDraft.trim() || savingNote) return;
     setSavingNote(true);
     try {
-      const saved = await postMyNote(noteDraft, noteEmoji);
+      const saved = await postMyNote(noteDraft, '');
       if (saved) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setNotes((prev) => [saved, ...prev.filter((n) => !n.isMine)]);
@@ -289,6 +300,20 @@ export default function StoriesScreen() {
           <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>{t('stories.title')}</Text>
         </View>
         <View style={[styles.headerRight, compact && { gap: 8 }]}>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/manage-stories' as any);
+            }}
+            style={({ pressed }) => [
+              styles.headerAddBtn,
+              compact && { width: 32, height: 32, borderRadius: 16 },
+              { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.72 : 1 },
+            ]}
+            accessibilityLabel="Manage my statuses"
+          >
+            <Ionicons name="albums-outline" size={compact ? 17 : 20} color={colors.foreground} />
+          </Pressable>
           <Pressable
             onPress={() => openCreator('media')}
             style={({ pressed }) => [
@@ -333,7 +358,7 @@ export default function StoriesScreen() {
                   onPress={() => {
                     Haptics.selectionAsync();
                     setNoteDraft(myNote?.text || '');
-                    setNoteEmoji(myNote?.emoji || '✨');
+                    setNoteEmoji('');
                     setNoteModalVisible(true);
                   }}
                   style={({ pressed }) => [
@@ -678,13 +703,13 @@ export default function StoriesScreen() {
           ) : (
             <View style={styles.emptyCardWrap}>
               <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
-                <Ionicons name="sparkles-outline" size={30} color={colors.primary} />
+                <Ionicons name="videocam-outline" size={28} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                {t('stories.emptyTitle')}
+                No Reels Yet
               </Text>
               <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-                {t('stories.emptySubtitle')}
+                Post a Reel with a topic tag like #food or #music to start your For You feed.
               </Text>
             </View>
           )}
@@ -715,76 +740,138 @@ export default function StoriesScreen() {
         }}
       />
 
-      {/* Post / Edit 24h Note Modal */}
-      <Modal visible={noteModalVisible} transparent animationType="fade" onRequestClose={() => setNoteModalVisible(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setNoteModalVisible(false)}>
+      {/* Post / Edit 24h Note Bottom Sheet */}
+      <Modal
+        visible={noteModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setNoteEmojiOpen(false);
+          setNoteModalVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <Pressable
-            style={[styles.noteModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={(e) => e.stopPropagation()}
+            style={styles.noteSheetOverlay}
+            onPress={() => {
+              setNoteEmojiOpen(false);
+              setNoteModalVisible(false);
+            }}
           >
-            <View style={styles.noteModalHeader}>
-              <Text style={[styles.noteModalTitle, { color: colors.foreground }]}>Share a 24h Note</Text>
-              <Pressable onPress={() => setNoteModalVisible(false)} hitSlop={8}>
-                <Ionicons name="close" size={20} color={colors.mutedForeground} />
-              </Pressable>
-            </View>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {NOTE_EMOJIS.map((em) => (
-                <Pressable
-                  key={em}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setNoteEmoji(em);
-                  }}
-                  style={[
-                    styles.emojiPickBtn,
-                    {
-                      backgroundColor: noteEmoji === em ? `${colors.primary}25` : colors.background,
-                      borderColor: noteEmoji === em ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 18 }}>{em}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <TextInput
+            <Pressable
               style={[
-                styles.noteInput,
-                { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background },
+                styles.noteSheetCard,
+                {
+                  backgroundColor: colors.background,
+                  borderTopColor: colors.border,
+                  paddingBottom: noteEmojiOpen ? 0 : Math.max(bottomInset, 20),
+                },
               ]}
-              value={noteDraft}
-              onChangeText={setNoteDraft}
-              placeholder="What's on your mind? (e.g. Craving jollof 🍛)"
-              placeholderTextColor={colors.mutedForeground}
-              maxLength={120}
-              multiline
-              autoFocus
-            />
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={{ marginHorizontal: -20, marginTop: -10 }}>
+                <ModalSheetHeader
+                  eyebrow="24H NOTE"
+                  title="Share a Note"
+                  onClose={() => {
+                    setNoteEmojiOpen(false);
+                    setNoteModalVisible(false);
+                  }}
+                />
+              </View>
 
-            <View style={styles.noteModalActions}>
-              {myNote && (
-                <Pressable onPress={() => void handleDeleteNote()} style={styles.deleteNoteBtn}>
-                  <Text style={{ color: '#EF4444', fontWeight: '600', fontSize: 13.5 }}>Delete</Text>
-                </Pressable>
+              <View>
+                <View style={[styles.noteInputRow, { borderBottomColor: colors.border }]}>
+                  <TextInput
+                    style={[styles.noteInput, { color: colors.foreground }]}
+                    value={noteDraft}
+                    onChangeText={setNoteDraft}
+                    onFocus={() => setNoteEmojiOpen(false)}
+                    placeholder="Drop a quick thought..."
+                    placeholderTextColor={colors.mutedForeground}
+                    maxLength={120}
+                    multiline
+                    autoFocus
+                  />
+                  <Text style={[styles.noteCharCountInline, { color: colors.mutedForeground }]}>
+                    {noteDraft.length}/120
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      if (!noteEmojiOpen) {
+                        Keyboard.dismiss();
+                      }
+                      setNoteEmojiOpen((prev) => !prev);
+                    }}
+                    hitSlop={8}
+                    accessibilityLabel={noteEmojiOpen ? 'Show keyboard' : 'Add emoji'}
+                    style={({ pressed }) => ({
+                      padding: 4,
+                      opacity: pressed ? 0.65 : 1,
+                    })}
+                  >
+                    {noteEmojiOpen ? (
+                      <KeyboardGlyphIcon size={19} color={colors.primary} />
+                    ) : (
+                      <Ionicons name="happy-outline" size={20} color={colors.mutedForeground} />
+                    )}
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setNoteEmojiOpen(false);
+                      void handleSaveNote();
+                    }}
+                    disabled={!noteDraft.trim() || savingNote}
+                    hitSlop={8}
+                    accessibilityLabel="Share note"
+                    style={({ pressed }) => ({
+                      padding: 4,
+                      opacity: !noteDraft.trim() || savingNote ? 0.35 : pressed ? 0.65 : 1,
+                    })}
+                  >
+                    {savingNote ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Ionicons name="checkmark" size={22} color={colors.primary} />
+                    )}
+                  </Pressable>
+                </View>
+
+                {myNote && (
+                  <View style={styles.noteMetaRow}>
+                    <Pressable onPress={() => void handleDeleteNote()} style={styles.deleteNoteBtn} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={14} color="#EF4444" />
+                      <Text style={{ color: '#EF4444', fontWeight: '600', fontSize: 12.5 }}>Remove</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+
+              {noteEmojiOpen && (
+                <View style={{ marginHorizontal: -16 }}>
+                  <EmojiKeyboardDrawer
+                    visible={noteEmojiOpen}
+                    activeAccent={colors.primary}
+                    onInsertEmoji={(emoji) =>
+                      setNoteDraft((prev) => (prev.length + emoji.length <= 120 ? prev + emoji : prev))
+                    }
+                    onBackspace={() =>
+                      setNoteDraft((prev) => {
+                        const chars = Array.from(prev);
+                        chars.pop();
+                        return chars.join('');
+                      })
+                    }
+                  />
+                </View>
               )}
-              <Pressable
-                onPress={() => void handleSaveNote()}
-                disabled={!noteDraft.trim() || savingNote}
-                style={[
-                  styles.postNoteBtn,
-                  { backgroundColor: noteDraft.trim() ? colors.primary : colors.border },
-                ]}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13.5 }}>
-                  {savingNote ? 'Sharing…' : 'Share Note'}
-                </Text>
-              </Pressable>
-            </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* View Contact's Note Modal */}
@@ -1112,6 +1199,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  noteSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  noteSheetCard: {
+    width: '100%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    gap: 16,
+  },
+  noteSheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.52)',
@@ -1121,51 +1229,98 @@ const styles = StyleSheet.create({
   },
   noteModalCard: {
     width: '100%',
-    maxWidth: 340,
+    maxWidth: 344,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    gap: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    gap: 16,
   },
   noteModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  noteModalTitle: {
-    fontSize: 16.5,
+  noteModalEyebrow: {
+    fontSize: 10,
     fontWeight: '700',
+    letterSpacing: 1.2,
+    marginBottom: 1,
+  },
+  noteModalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   emojiPickBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  noteComposerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  noteInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  noteMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
   noteInput: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14.5,
-    minHeight: 72,
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 8,
+    fontSize: 15,
+    lineHeight: 21,
+    minHeight: 40,
+    maxHeight: 96,
     textAlignVertical: 'top',
+  },
+  noteCharCountInline: {
+    fontSize: 11,
+  },
+  noteCharCount: {
+    fontSize: 11,
+    textAlign: 'right',
+    marginTop: 5,
   },
   noteModalActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 12,
+    justifyContent: 'space-between',
+    marginTop: 2,
   },
   deleteNoteBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   postNoteBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
+    elevation: 3,
   },
 });

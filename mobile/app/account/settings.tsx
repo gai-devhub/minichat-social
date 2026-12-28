@@ -294,7 +294,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="person-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="person-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.myProfile')}</Text>
               </View>
             </Pressable>
@@ -311,7 +311,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="qr-code-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="qr-code-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.linkedDevices')}</Text>
               </View>
             </Pressable>
@@ -328,7 +328,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="mail-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="mail-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.notifications')}</Text>
               </View>
             </Pressable>
@@ -346,7 +346,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="cloud-upload-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="cloud-upload-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.chatBackup')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{backupProviderLabel}</Text>
@@ -370,16 +370,16 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="radio-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="radio-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.storySettings')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{statusExpiryText}</Text>
             </Pressable>
             <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
 
-            <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]}>
+            <View style={[styles.listRow, colors.compactUi && { paddingVertical: 8 }]}>
               <View style={[styles.rowLeft, { flex: 1, marginRight: 12 }]}>
-                <Ionicons name="cloud-offline-outline" size={19} color={offlineSendEnabled ? colors.primary : colors.mutedForeground} />
+                <Ionicons name="cloud-offline-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.offlineTexts')}</Text>
                   <Text
@@ -417,7 +417,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="moon-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="moon-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.appearance')}</Text>
               </View>
               <Text style={[styles.valueText, { color: colors.mutedForeground }]}>{getThemeLabel()}</Text>
@@ -440,7 +440,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="shield-checkmark-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="shield-checkmark-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.privacySettings')}</Text>
               </View>
             </Pressable>
@@ -458,7 +458,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="share-social-outline" size={19} color={colors.mutedForeground} />
+                <Ionicons name="share-social-outline" size={19} color={colors.mutedForeground} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.foreground }]}>{t('settings.connectedAccounts')}</Text>
               </View>
             </Pressable>
@@ -478,7 +478,7 @@ export default function HubSettingsPage() {
               ]}
             >
               <View style={styles.rowLeft}>
-                <Ionicons name="log-out-outline" size={19} color={colors.destructive} />
+                <Ionicons name="log-out-outline" size={19} color={colors.destructive} style={styles.rowIcon} />
                 <Text style={[styles.rowLabel, { color: colors.destructive, fontFamily: 'Inter_600SemiBold' }]}>
                   {t('settings.signOut')}
                 </Text>
@@ -678,6 +678,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 13,
     flex: 1,
+  },
+  rowIcon: {
+    width: 22,
+    textAlign: 'center',
   },
   rowLabel: {
     fontFamily: 'Inter_500Medium',

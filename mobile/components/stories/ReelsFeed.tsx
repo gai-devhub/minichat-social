@@ -27,7 +27,6 @@ import {
 } from '@/services/reelService';
 import {
   DoubleTapHeartBurst,
-  SaveToHighlightModal,
 } from './StoryInteractiveOverlay';
 import { ReelCommentsModal } from './ReelCommentsModal';
 import type { StatusStory } from './StoryViewerModal';
@@ -65,7 +64,6 @@ export function ReelsFeed({
   const [savedMap, setSavedMap] = useState<Record<string, boolean>>({});
   const [followedMap, setFollowedMap] = useState<Record<string, boolean>>({});
   const [commentTarget, setCommentTarget] = useState<StatusStory | null>(null);
-  const [highlightTarget, setHighlightTarget] = useState<StatusStory | null>(null);
 
   const lastTapRef = useRef<Record<string, number>>({});
   const viewStartedAtRef = useRef<number>(Date.now());
@@ -139,14 +137,10 @@ export function ReelsFeed({
         <View style={styles.emptyIconCircle}>
           <Ionicons name="videocam-outline" size={32} color="#FF6B55" />
         </View>
-        <Text style={styles.emptyTitle}>No Reels or Stories Yet</Text>
+        <Text style={styles.emptyTitle}>No Reels Yet</Text>
         <Text style={styles.emptySub}>
-          Post a photo or video with a topic tag like #food or #music to start your For You feed.
+          Post a Reel with a topic tag like #food or #music to start your For You feed.
         </Text>
-        <Pressable onPress={onCreatePress} style={styles.emptyCta}>
-          <Ionicons name="add" size={18} color="#FFFFFF" />
-          <Text style={styles.emptyCtaText}>Create Story</Text>
-        </Pressable>
       </View>
     );
   }
@@ -294,16 +288,12 @@ export function ReelsFeed({
                   </Text>
                 </Pressable>
 
-                {/* Save / Bookmark (tap to save, long-press to pin to Highlight) */}
+                {/* Save / Bookmark */}
                 <Pressable
                   onPress={() => {
                     Haptics.selectionAsync();
                     setSavedMap((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
                     void toggleReelSaveOnBackend(item.id);
-                  }}
-                  onLongPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    setHighlightTarget(item);
                   }}
                   style={styles.railBtn}
                 >
@@ -424,12 +414,6 @@ export function ReelsFeed({
           }}
         />
       )}
-
-      <SaveToHighlightModal
-        visible={Boolean(highlightTarget)}
-        story={highlightTarget}
-        onClose={() => setHighlightTarget(null)}
-      />
     </>
   );
 }

@@ -350,7 +350,7 @@ export default function PhoneVerifyScreen() {
           <View
             style={[
               styles.countrySheet,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { backgroundColor: colors.background, paddingBottom: 0 },
             ]}
           >
             <View style={styles.countrySheetHeader}>

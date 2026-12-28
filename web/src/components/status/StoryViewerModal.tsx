@@ -406,7 +406,7 @@ export function StoryViewerModal({
 
             <button
               type="button"
-              className={`story-viewer__stat-btn${activeStory.is_liked ? ' is-liked' : ''}`}
+              className={`story-viewer__stat-btn${(isMine ? activeStory.likes_count > 0 : activeStory.is_liked) ? ' is-liked' : ''}`}
               onClick={() => {
                 if (isMine) {
                   setDrawer(drawer === 'likes' ? null : 'likes');
@@ -415,7 +415,10 @@ export function StoryViewerModal({
                 }
               }}
             >
-              <Heart size={15} fill={activeStory.is_liked || isMine ? 'currentColor' : 'none'} />
+              <Heart
+                size={15}
+                fill={(isMine ? activeStory.likes_count > 0 : activeStory.is_liked) ? 'currentColor' : 'none'}
+              />
               <span>{activeStory.likes_count}</span>
             </button>
 

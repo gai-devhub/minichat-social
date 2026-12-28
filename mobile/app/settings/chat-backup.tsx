@@ -456,8 +456,9 @@ export default function ChatBackupScreen() {
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 10 }]}>
               <Ionicons
                 name={meta?.has_e2e_secret ? 'shield-checkmark' : 'lock-closed-outline'}
-                size={21}
-                color={colors.primary}
+                size={20}
+                color={colors.mutedForeground}
+                style={{ width: 22, textAlign: 'center' }}
               />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>
@@ -489,7 +490,7 @@ export default function ChatBackupScreen() {
             style={[styles.row, { borderBottomColor: colors.border }]}
           >
             <View style={styles.rowLeft}>
-              <Ionicons name="cloud-outline" size={20} color={colors.primary} />
+              <Ionicons name="cloud-outline" size={20} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
               <View>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>Backup Provider</Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
@@ -508,7 +509,7 @@ export default function ChatBackupScreen() {
             style={[styles.row, { borderBottomColor: colors.border }]}
           >
             <View style={styles.rowLeft}>
-              <Ionicons name="person-circle-outline" size={20} color={colors.primary} />
+              <Ionicons name="person-circle-outline" size={20} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
               <View>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>Cloud Account</Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
@@ -521,7 +522,7 @@ export default function ChatBackupScreen() {
 
           <Pressable onPress={() => setFreqModalOpen(true)} style={[styles.row, { borderBottomWidth: 0 }]}>
             <View style={styles.rowLeft}>
-              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <Ionicons name="calendar-outline" size={20} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
               <View>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>Auto Backup Reminder</Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
@@ -540,7 +541,7 @@ export default function ChatBackupScreen() {
         <View style={[styles.listCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
           <View style={[styles.row, { borderBottomColor: colors.border }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
-              <Ionicons name="images-outline" size={20} color={colors.primary} />
+              <Ionicons name="images-outline" size={20} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>Include Photos & Audio</Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
@@ -556,7 +557,7 @@ export default function ChatBackupScreen() {
 
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
-              <Ionicons name="videocam-outline" size={20} color={colors.primary} />
+              <Ionicons name="videocam-outline" size={20} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: colors.foreground }]}>Include Videos</Text>
                 <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
@@ -583,7 +584,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 20) + 12 },
+              { backgroundColor: colors.background, paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
@@ -621,7 +622,7 @@ export default function ChatBackupScreen() {
                   }}
                   style={[styles.manageOptionBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
                 >
-                  <Ionicons name="key-outline" size={18} color={colors.primary} />
+                  <Ionicons name="key-outline" size={18} color={colors.mutedForeground} style={{ width: 22, textAlign: 'center' }} />
                   <Text style={[styles.rowTitle, { color: colors.foreground }]}>
                     Change Passcode or Password
                   </Text>
@@ -880,7 +881,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 16 },
+              { backgroundColor: colors.background, paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
@@ -904,7 +905,7 @@ export default function ChatBackupScreen() {
                         { backgroundColor: pressed ? colors.card : 'transparent' },
                       ]}
                     >
-                      <Ionicons name={p.icon} size={22} color={colors.primary} />
+                      <Ionicons name={p.icon} size={22} color={colors.mutedForeground} style={{ width: 24, textAlign: 'center' }} />
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 15.5, color: colors.foreground }}>{p.label}</Text>
                         <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>{p.subtitle}</Text>
@@ -928,7 +929,7 @@ export default function ChatBackupScreen() {
           <Pressable
             style={[
               styles.modalContent,
-              { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 16 },
+              { backgroundColor: colors.background, paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}
           >

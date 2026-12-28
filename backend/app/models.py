@@ -276,6 +276,7 @@ class Message(Base):
     is_edited = Column(Boolean, default=False)
     is_pinned = Column(Boolean, default=False)
     is_deleted = Column(Boolean, default=False)
+    ephemeral_views_used = Column(Integer, default=0, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=utcnow)

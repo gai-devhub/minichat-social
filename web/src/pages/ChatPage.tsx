@@ -27,7 +27,6 @@ import {
   syncOfflineQuota,
 } from '../services/offlineMessaging';
 import {
-  computeChatStreak,
   encodeEphemeralText,
   getWebChatDraft,
   parseEphemeralText,
@@ -1236,19 +1235,6 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                   <span className="list__title">
                     <span className="list__title-text">{conversation.name}</span>
                     {conversation.is_team && <Users size={13} />}
-                    {(systemPrefs.showStreaks ?? true) && (() => {
-                      const streak = computeChatStreak(conversation.messages ?? []);
-                      if (!streak) return null;
-                      return (
-                        <span
-                          className="streak-pill"
-                          title={`${streak.count}-day chat streak${streak.expiringSoon ? ' · Reply today to keep it alive!' : ''}`}
-                        >
-                          {streak.emoji} {streak.count}
-                          {streak.expiringSoon && (systemPrefs.streakReminders ?? true) ? ' ⏳' : ''}
-                        </span>
-                      );
-                    })()}
                   </span>
                   <span className="list__meta">
                     {(typingUserIds[conversation.id] ?? []).some((id) => id !== user?.id) ? (
@@ -2560,7 +2546,9 @@ function MessageBubble({
               {parsedEphemeral.maxViews ? (
                 <ViewOnceBubble
                   messageId={message.id}
+                  conversationId={conversation.id}
                   maxViews={parsedEphemeral.maxViews}
+                  serverViewsUsed={message.ephemeral_views_used}
                   cleanText={parsedEphemeral.cleanText}
                   mediaUrl={resolvedMedia || null}
                   mediaType={message.media_type}
@@ -2581,6 +2569,7 @@ function MessageBubble({
                               text: `${clockTime(message.created_at)}${message.is_edited && !message.is_deleted ? ' · edited' : ''}`,
                               mine,
                               status: message.status,
+                              tickStyle: systemPrefs.chatTickStyle ?? 'classic',
                             }
                           : undefined
                       }

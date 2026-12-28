@@ -18,7 +18,6 @@ import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { TypingIndicator } from '@/components/chat/chat-helpers';
 import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import {
-  computeChatStreak,
   getChatDraftSync,
   hydrateChatDrafts,
   parseEphemeralText,
@@ -236,18 +235,6 @@ export default function MessagesScreen() {
               <Text style={[styles.chatName, { color: colors.foreground }]} numberOfLines={1}>
                 {item.name}
               </Text>
-              {(systemPrefs.showStreaks ?? true) && (() => {
-                const streak = computeChatStreak(item.messages ?? []);
-                if (!streak) return null;
-                return (
-                  <View style={styles.streakBadge}>
-                    <Text style={styles.streakBadgeText}>
-                      {streak.emoji} {streak.count}
-                      {streak.expiringSoon && (systemPrefs.streakReminders ?? true) ? ' ⏳' : ''}
-                    </Text>
-                  </View>
-                );
-              })()}
             </View>
             {Boolean(lastMessageTime) && (
               <Text

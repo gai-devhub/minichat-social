@@ -160,7 +160,7 @@ export function EmojiKeyboardDrawer({
   if (!visible) return null;
 
   return (
-    <View style={styles.inlineEmojiDrawer}>
+    <View style={[styles.inlineEmojiDrawer, { height: 290 + bottomInset }]}>
       {/* Top Category / Filter Bar with integrated expandable search */}
       <View style={[styles.emojiDrawerTopBar, { borderBottomColor: colors.border }]}>
         {/* Expandable Search Button / Input */}
@@ -410,7 +410,13 @@ export function EmojiKeyboardDrawer({
       </ScrollView>
 
       {/* Floating Hover Bottom Tags Switcher Bar: Emoji  Stickers  GIFs   (⌫) */}
-      <View style={styles.emojiDrawerBottomTagsBar} pointerEvents="box-none">
+      <View
+        style={[
+          styles.emojiDrawerBottomTagsBar,
+          { bottom: Math.max(bottomInset, 12) },
+        ]}
+        pointerEvents="box-none"
+      >
         <View style={styles.emojiDrawerTagsPillGroup}>
           <Pressable
             onPress={() => {
@@ -514,7 +520,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingHorizontal: 6,
     paddingTop: 8,
-    paddingBottom: 4,
+    paddingBottom: 0,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -599,7 +605,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emojiDrawerContentContainer: {
-    paddingBottom: 56,
+    paddingBottom: 64,
   },
   emojiGroupSection: {
     marginBottom: 12,
@@ -698,7 +704,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     right: 10,
-    bottom: 10,
+    bottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

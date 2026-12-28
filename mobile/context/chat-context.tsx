@@ -52,6 +52,7 @@ export type Message = {
   isEdited?: boolean;
   isPinned?: boolean;
   isDeleted?: boolean;
+  ephemeralViewsUsed?: number;
   senderUsername?: string;
   reactions?: { reaction: string; count: number; reactedByMe: boolean }[];
   callDuration?: number;
@@ -438,6 +439,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
       isEdited: Boolean(m.is_edited),
       isPinned: Boolean(m.is_pinned),
       isDeleted: Boolean(m.is_deleted),
+      ephemeralViewsUsed: Number(m.ephemeral_views_used) || 0,
       senderUsername: m.sender_username
         ? `@${String(m.sender_username).replace(/^@/, '')}`
         : usernameByMemberId.get(String(m.sender_id)) || (
@@ -560,6 +562,10 @@ export function ChatProvider({ children }: PropsWithChildren) {
                   isEdited: Boolean(record.is_edited),
                   isPinned: Boolean(record.is_pinned),
                   isDeleted: false,
+                  ephemeralViewsUsed:
+                    record.ephemeral_views_used !== undefined
+                      ? Number(record.ephemeral_views_used) || 0
+                      : message.ephemeralViewsUsed,
                   senderUsername: record.sender_username
                     ? `@${String(record.sender_username).replace(/^@/, '')}`
                     : message.senderUsername,
@@ -784,6 +790,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
                 isEdited: Boolean(message.is_edited),
                 isPinned: Boolean(message.is_pinned),
                 isDeleted: Boolean(message.is_deleted),
+                ephemeralViewsUsed: Number(message.ephemeral_views_used) || 0,
                 senderUsername: message.sender_username
                   ? `@${String(message.sender_username).replace(/^@/, '')}`
                   : messageSender?.username || (

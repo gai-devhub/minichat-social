@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { ExpandingMessageInput } from '@/components/common/ExpandingMessageInput';
 import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
 import { UserAvatar } from '@/components/common/UserAvatar';
@@ -113,9 +114,7 @@ export function StoryCommentsModal({
           ]}
         >
           {/* Drag Handle Pill */}
-          <View style={{ alignItems: 'center', paddingBottom: compact ? 6 : 10 }}>
-            <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
-          </View>
+          <ModalSheetHandle style={{ paddingTop: 0, paddingBottom: compact ? 6 : 10 }} />
 
           <View
             style={[

@@ -49,63 +49,6 @@ export function incrementEphemeralViewCount(messageId: string): number {
   return next;
 }
 
-export interface StreakInfo {
-  count: number;
-  expiringSoon: boolean;
-  emoji: string;
-}
-
-function localDayKey(iso?: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/**
- * Computes a Snap-style consecutive-day chat streak from message timestamps.
- * Returns null if fewer than 2 consecutive days of activity.
- */
-export function computeChatStreak(
-  messages: Array<{ created_at?: string | null; is_deleted?: boolean }>,
-  now: Date = new Date(),
-): StreakInfo | null {
-  const days = new Set<string>();
-  for (const m of messages) {
-    if (m.is_deleted) continue;
-    const key = localDayKey(m.created_at);
-    if (key) days.add(key);
-  }
-  if (days.size === 0) return null;
-
-  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const todayKey = localDayKey(cursor.toISOString())!;
-  const hasToday = days.has(todayKey);
-
-  if (!hasToday) {
-    cursor.setDate(cursor.getDate() - 1);
-    const yesterdayKey = localDayKey(cursor.toISOString())!;
-    if (!days.has(yesterdayKey)) return null;
-  }
-
-  let streak = 0;
-  while (true) {
-    const k = localDayKey(cursor.toISOString())!;
-    if (!days.has(k)) break;
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  if (streak < 2) return null;
-
-  const emoji = streak >= 100 ? '💯' : streak >= 14 ? '⚡' : '🔥';
-  return {
-    count: streak,
-    expiringSoon: !hasToday,
-    emoji,
-  };
-}
-
 // ─── Local Per-Chat Drafts (never sent to backend) ──────────────────────────
 
 const WEB_CHAT_DRAFTS_KEY = '@minichat_web_chat_drafts_v1';

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { MediaViewerModal } from '@/components/chat/MediaViewerModal';
@@ -7,6 +8,8 @@ import { MessageTick } from '@/components/chat/MessageTick';
 import { StyledBubbleFrame } from '@/components/chat/StyledMessageBubble';
 import { Text, type ChatBubbleStyle, type ChatTickStyle } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
+import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { preloadVideo } from '@/services/mediaPreload';
 import {
   getEphemeralViewCountSync,
   hydrateEphemeralViewCounts,
@@ -23,7 +26,9 @@ export interface ViewOnceTimestampOverlay {
 
 interface ViewOnceBubbleProps {
   messageId: string;
+  conversationId?: string;
   maxViews: EphemeralViewLimit;
+  serverViewsUsed?: number;
   mine: boolean;
   cleanText: string;
   mediaUrl?: string;
@@ -41,7 +46,9 @@ interface ViewOnceBubbleProps {
  */
 export function ViewOnceBubble({
   messageId,
+  conversationId,
   maxViews,
+  serverViewsUsed = 0,
   mine,
   cleanText,
   mediaUrl,
@@ -62,11 +69,44 @@ export function ViewOnceBubble({
     });
   }, [messageId]);
 
+  // Preload recipient View Once/Twice videos into local cache so they play instantly on tap.
+  useEffect(() => {
+    if (!mine && mediaUrl && mediaType === 'video') {
+      void preloadVideo(mediaUrl);
+    }
+  }, [mine, mediaUrl, mediaType]);
+
   const safeMax = Math.min(2, Math.max(1, Number.isFinite(Number(maxViews)) ? Number(maxViews) : 1));
-  const remaining = Math.max(0, safeMax - viewsUsed);
-  // Sender cannot open their own View Once/Twice media; they only see feedback once opened/read.
-  const isOpenedByRecipient = mine && timestampOverlay?.status === 'read';
-  const isExhausted = mine ? isOpenedByRecipient : remaining <= 0;
+  const normalizedServerViews = Math.max(0, Number(serverViewsUsed) || 0);
+  const syncedViewsRef = useRef(0);
+
+  // If the recipient already viewed this locally (e.g. offline or before server tracking),
+  // backfill the open count once so the sender's bubble flips to 'Opened'.
+  useEffect(() => {
+    if (mine || !conversationId) return;
+    if (viewsUsed > normalizedServerViews && viewsUsed > syncedViewsRef.current) {
+      syncedViewsRef.current = viewsUsed;
+      void (async () => {
+        try {
+          const token =
+            (await AsyncStorage.getItem('@minichat_access_token')) ||
+            (await AsyncStorage.getItem('@minichat_jwt_token'));
+          const headers: Record<string, string> = {};
+          if (token) headers.Authorization = `Bearer ${token}`;
+          await fetch(`${getApiBaseUrl()}/chats/${conversationId}/messages/${messageId}/open-ephemeral`, {
+            method: 'POST',
+            headers,
+          });
+        } catch {
+          // Best-effort sync
+        }
+      })();
+    }
+  }, [mine, conversationId, messageId, viewsUsed, normalizedServerViews]);
+  // Only count actual opens of the ephemeral media (never chat read/seen status).
+  const effectiveViewsUsed = mine ? normalizedServerViews : Math.max(viewsUsed, normalizedServerViews);
+  const remaining = Math.max(0, safeMax - effectiveViewsUsed);
+  const isExhausted = remaining <= 0;
   const canOpen = !mine && !isExhausted;
   const activeAccent = accentColor || colors.primary;
 
@@ -83,7 +123,7 @@ export function ViewOnceBubble({
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
-    const currentUsed = Math.max(viewsUsed, getEphemeralViewCountSync(messageId));
+    const currentUsed = Math.max(viewsUsed, getEphemeralViewCountSync(messageId), normalizedServerViews);
     if (currentUsed >= safeMax) {
       setViewsUsed(currentUsed);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -91,8 +131,27 @@ export function ViewOnceBubble({
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const next = await incrementEphemeralViewCount(messageId);
+    syncedViewsRef.current = next;
     setViewsUsed(next);
     setViewerOpen(true);
+
+    if (conversationId) {
+      void (async () => {
+        try {
+          const token =
+            (await AsyncStorage.getItem('@minichat_access_token')) ||
+            (await AsyncStorage.getItem('@minichat_jwt_token'));
+          const headers: Record<string, string> = {};
+          if (token) headers.Authorization = `Bearer ${token}`;
+          await fetch(`${getApiBaseUrl()}/chats/${conversationId}/messages/${messageId}/open-ephemeral`, {
+            method: 'POST',
+            headers,
+          });
+        } catch {
+          // Best-effort sync
+        }
+      })();
+    }
   };
 
   const kindLabel =
@@ -141,12 +200,12 @@ export function ViewOnceBubble({
           />
         ) : (
           <Text style={[styles.ringNum, { color: useLightText ? '#FFFFFF' : activeAccent }]}>
-            {mine ? safeMax : remaining}
+            {remaining}
           </Text>
         )}
       </View>
       <Text style={[styles.title, { flex: 1, color: useLightText ? '#FFFFFF' : colors.foreground }]} numberOfLines={1}>
-        {isExhausted ? 'Opened' : kindLabel}
+        {isExhausted ? (mine ? 'Opened' : 'Viewed') : kindLabel}
       </Text>
       {timestampOverlay ? (
         <View style={styles.pillMeta}>
@@ -197,10 +256,7 @@ export function ViewOnceBubble({
           mediaType={mediaType}
           caption={cleanText}
           ephemeral={{
-            badgeText:
-              remaining === 0
-                ? 'Final view · Protected'
-                : `${remaining} view${remaining === 1 ? '' : 's'} left · Protected`,
+            badgeText: 'Protected',
             activeAccent,
             onReplySubmit,
           }}

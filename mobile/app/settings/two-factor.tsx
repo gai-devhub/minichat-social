@@ -202,7 +202,7 @@ export default function TwoFactorScreen() {
               <>
                 <Pressable style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]} onPress={openSetPassword}>
                   <View style={styles.rowLeft}>
-                    <Ionicons name="key-outline" size={20} color={colors.foreground} style={{ marginRight: 12 }} />
+                    <Ionicons name="key-outline" size={20} color={colors.mutedForeground} style={{ marginRight: 12, width: 22, textAlign: 'center' }} />
                     <Text style={[styles.rowLabel, { color: colors.foreground }]}>Change Password</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
@@ -210,7 +210,7 @@ export default function TwoFactorScreen() {
                 <View style={[styles.listDivider, { backgroundColor: colors.border }]} />
                 <Pressable style={[styles.listRow, colors.compactUi && { paddingVertical: 8, paddingHorizontal: 14 }]} onPress={openDisable}>
                   <View style={styles.rowLeft}>
-                    <Ionicons name="shield-outline" size={20} color="#EF4444" style={{ marginRight: 12 }} />
+                    <Ionicons name="shield-outline" size={20} color="#EF4444" style={{ marginRight: 12, width: 22, textAlign: 'center' }} />
                     <Text style={[styles.rowLabel, { color: '#EF4444' }]}>Turn Off Verification</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color="#EF4444" style={{ opacity: 0.5 }} />
@@ -241,7 +241,7 @@ export default function TwoFactorScreen() {
               <View style={styles.emailRow}>
                 <View style={styles.emailHeader}>
                   <View style={styles.rowLeft}>
-                    <Ionicons name="mail-outline" size={20} color={colors.foreground} style={{ marginRight: 12 }} />
+                    <Ionicons name="mail-outline" size={20} color={colors.mutedForeground} style={{ marginRight: 12, width: 22, textAlign: 'center' }} />
                     <Text style={[styles.rowLabel, { color: colors.foreground }]}>Recovery Email</Text>
                   </View>
                   <Pressable disabled={savingAction} onPress={handleSaveEmail}>
@@ -286,7 +286,7 @@ export default function TwoFactorScreen() {
                 <Text style={[styles.stepNum, { color: colors.primary }]}>{i + 1}</Text>
               </View>
               <View style={styles.rowLeft}>
-                <Ionicons name={item.icon as any} size={18} color={colors.foreground} style={{ marginRight: 10 }} />
+                <Ionicons name={item.icon as any} size={18} color={colors.mutedForeground} style={{ marginRight: 10, width: 22, textAlign: 'center' }} />
                 <Text style={[styles.howText, { color: colors.foreground }]}>{item.text}</Text>
               </View>
             </View>

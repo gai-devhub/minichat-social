@@ -12,6 +12,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Alert, Dimensions, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { useColors } from '@/hooks/useColors';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -450,6 +451,7 @@ export function AttachMediaModal({
           ]}
           onPress={(e) => e.stopPropagation()}
         >
+          <ModalSheetHandle />
           {/* Modal Header */}
           <View style={[styles.mediaSheetHeader, compact && styles.mediaSheetHeaderCompact]}>
             {isBrowsingAll ? (

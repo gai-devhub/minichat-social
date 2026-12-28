@@ -234,7 +234,7 @@ export function LegalDocumentScreen({
           </Pressable>
         </View>
       ) : (
-        <View style={{ height: Math.max(insets.bottom, 16) }} />
+        {/* Edge-to-edge bottom: ScrollView content handles safe inset */}
       )}
     </View>
   );

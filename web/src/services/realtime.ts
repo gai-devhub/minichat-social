@@ -24,6 +24,7 @@ export interface RawRealtimeMessage {
   is_edited?: boolean;
   is_pinned?: boolean;
   is_deleted?: boolean;
+  ephemeral_views_used?: number;
   reactions?: { reaction: string; count: number; reacted_by_me: boolean }[];
   client_message_id?: string;
 }

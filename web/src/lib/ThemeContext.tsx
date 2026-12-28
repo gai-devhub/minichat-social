@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import { ensureFontLoaded, getFontById } from './fonts';
 import { resolveActiveOccasion, type SeasonalOverride } from './occasions';
@@ -23,8 +23,6 @@ export interface SystemAppearancePrefs {
   seasonalOverride: SeasonalOverride;
   appIcon: AppIconId;
   linkPreviews: boolean;
-  showStreaks: boolean;
-  streakReminders: boolean;
   sendWithEnter: boolean;
   keepChatsArchived: boolean;
   defaultViewLimit: 0 | 1 | 2;
@@ -46,8 +44,6 @@ const DEFAULT_SYSTEM_PREFS: SystemAppearancePrefs = {
   seasonalOverride: 'auto',
   appIcon: 'auto',
   linkPreviews: true,
-  showStreaks: true,
-  streakReminders: true,
   sendWithEnter: true,
   keepChatsArchived: false,
   defaultViewLimit: 0,
@@ -267,28 +263,40 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setSystemPrefs(DEFAULT_SYSTEM_PREFS);
   };
 
+  const value = useMemo<ThemeContextValue>(
+    () => ({
+      theme: preference,
+      resolvedTheme,
+      setTheme,
+      toggleTheme,
+      accentColor,
+      setAccentColor,
+      chatFont,
+      setChatFont,
+      systemFont,
+      setSystemFont,
+      chatBackground,
+      setChatBackground,
+      appLanguage,
+      setAppLanguage,
+      systemPrefs,
+      updateSystemPrefs,
+      resetAppearanceDefaults,
+    }),
+    [
+      preference,
+      resolvedTheme,
+      accentColor,
+      chatFont,
+      systemFont,
+      chatBackground,
+      appLanguage,
+      systemPrefs,
+    ],
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{
-        theme: preference,
-        resolvedTheme,
-        setTheme,
-        toggleTheme,
-        accentColor,
-        setAccentColor,
-        chatFont,
-        setChatFont,
-        systemFont,
-        setSystemFont,
-        chatBackground,
-        setChatBackground,
-        appLanguage,
-        setAppLanguage,
-        systemPrefs,
-        updateSystemPrefs,
-        resetAppearanceDefaults,
-      }}
-    >
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

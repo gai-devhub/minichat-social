@@ -143,7 +143,7 @@ interface ChatDoodleBackgroundProps {
  * Uses the exact same flat absolute-positioned View pattern as SeasonalAmbientOverlay
  * so it renders reliably on iOS Fabric, Android, and Web.
  */
-export function ChatDoodleBackground({
+export const ChatDoodleBackground = React.memo(function ChatDoodleBackground({
   variant = 'default',
   tintColor,
   opacity,
@@ -233,42 +233,45 @@ export function ChatDoodleBackground({
         !transparent && { backgroundColor: colors.background },
       ]}
     >
-      {items.map((item) => (
-        <React.Fragment key={item.key}>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.glyph,
-              {
-                left: item.left,
-                top: item.top,
-                opacity: effectiveOpacity,
-                transform: [{ rotate: item.rotate }],
-              },
-            ]}
-          >
-            <Ionicons name={item.icon} size={item.size} color={glyphColor} />
-          </View>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.dot,
-              {
-                left: item.dotLeft,
-                top: item.dotTop,
-                width: item.dotSize,
-                height: item.dotSize,
-                borderRadius: item.dotSize / 2,
-                borderColor: glyphColor,
-                opacity: effectiveOpacity,
-              },
-            ]}
-          />
-        </React.Fragment>
-      ))}
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: effectiveOpacity }]}
+      >
+        {items.map((item) => (
+          <React.Fragment key={item.key}>
+            <Ionicons
+              name={item.icon}
+              size={item.size}
+              color={glyphColor}
+              style={[
+                styles.glyph,
+                {
+                  left: item.left,
+                  top: item.top,
+                  transform: [{ rotate: item.rotate }],
+                },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.dot,
+                {
+                  left: item.dotLeft,
+                  top: item.dotTop,
+                  width: item.dotSize,
+                  height: item.dotSize,
+                  borderRadius: item.dotSize / 2,
+                  borderColor: glyphColor,
+                },
+              ]}
+            />
+          </React.Fragment>
+        ))}
+      </View>
     </View>
   );
-}
+});
 
 /**
  * Global single-call doodle wallpaper for EVERY page in the app.
@@ -288,13 +291,10 @@ export function GlobalDoodleBackground() {
 
   const root = segments[0];
   const sub = segments[1];
-  if (
+  const isHiddenOnRoute =
     root === 'reels' ||
     root === 'chat' ||
-    (root === 'settings' && (sub === 'chat-style' || sub === 'app-icon'))
-  ) {
-    return null;
-  }
+    (root === 'settings' && (sub === 'chat-style' || sub === 'app-icon'));
 
   const isDark = colors.scheme === 'dark';
   const isAccent = bg === DOODLE_PRESET_ACCENT;
@@ -327,26 +327,23 @@ export function GlobalDoodleBackground() {
 
   const presetTintGlyph = bg ? WALLPAPER_TINTS[bg]?.glyph : undefined;
 
-  if (clipStyle) {
-    return (
-      <View pointerEvents="none" style={clipStyle}>
-        <ChatDoodleBackground
-          transparent
-          opacity={pageOpacity}
-          variant={isAccent ? 'accent' : 'default'}
-          tintColor={presetTintGlyph}
-        />
-      </View>
-    );
-  }
-
+  // Keep a single stable wrapper mounted and toggle display:'none' on hidden routes so
+  // switching tabs or opening/closing chats never destroys & recreates hundreds of native views.
   return (
-    <ChatDoodleBackground
-      transparent
-      opacity={pageOpacity}
-      variant={isAccent ? 'accent' : 'default'}
-      tintColor={presetTintGlyph}
-    />
+    <View
+      pointerEvents="none"
+      style={[
+        clipStyle ?? StyleSheet.absoluteFill,
+        isHiddenOnRoute ? { display: 'none' } : undefined,
+      ]}
+    >
+      <ChatDoodleBackground
+        transparent
+        opacity={pageOpacity}
+        variant={isAccent ? 'accent' : 'default'}
+        tintColor={presetTintGlyph}
+      />
+    </View>
   );
 }
 

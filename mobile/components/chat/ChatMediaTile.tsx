@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import { AppVideo as Video, ResizeMode } from '@/components/common/AppVideo';
-import { Text } from '@/context/theme-context';
+import { MessageTick } from '@/components/chat/MessageTick';
+import { ChatTickStyle, Text } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import {
   downloadChatMediaItem,
@@ -20,6 +21,7 @@ export interface MediaTimestampOverlay {
   text: string;
   mine?: boolean;
   status?: 'sent' | 'read' | 'blocked';
+  tickStyle?: ChatTickStyle;
 }
 
 interface ChatMediaTileProps {
@@ -252,16 +254,12 @@ export function ChatMediaTile({
         <View style={tileStyles.timestampPill} pointerEvents="none">
           <Text style={tileStyles.timestampText}>{timestampOverlay.text}</Text>
           {timestampOverlay.mine && (
-            <Ionicons
-              name={
-                timestampOverlay.status === 'blocked'
-                  ? 'ban'
-                  : timestampOverlay.status === 'read'
-                    ? 'checkmark-done'
-                    : 'checkmark'
-              }
+            <MessageTick
+              status={timestampOverlay.status}
+              tickStyle={timestampOverlay.tickStyle}
+              accentColor="#FFFFFF"
+              mutedColor="rgba(255, 255, 255, 0.85)"
               size={12}
-              color="rgba(255, 255, 255, 0.92)"
             />
           )}
         </View>
