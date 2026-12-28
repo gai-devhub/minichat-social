@@ -289,6 +289,8 @@ export function ChatProvider({ children }: PropsWithChildren) {
   const { user, isAuthenticated } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const conversationsRef = useRef<Conversation[]>([]);
+  const availabilityStatusRef = useRef<string | undefined>(user?.availabilityStatus);
+  availabilityStatusRef.current = user?.availabilityStatus;
   const [ready, setReady] = useState(false);
   const [blockedConversations, setBlockedConversations] = useState<Set<string>>(new Set());
   const [typingConversationIds, setTypingConversationIds] = useState<Set<string>>(new Set());
@@ -859,7 +861,8 @@ export function ChatProvider({ children }: PropsWithChildren) {
                 return [updatedConv, ...rest];
               });
 
-              if (!isMine) {
+              const isDnd = (availabilityStatusRef.current || '').trim().toLowerCase() === 'do not disturb';
+              if (!isMine && !isDnd) {
                 void AsyncStorage.getItem(chatSettingsStorageKey(String(conversation_id)))
                   .then((raw) => {
                     const settings = raw
