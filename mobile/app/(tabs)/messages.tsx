@@ -13,6 +13,7 @@ import { GroupProfileModal } from '@/components/chat/GroupProfileModal';
 import { CreateGroupModal } from '@/components/chat/CreateGroupModal';
 import { MinimizedCallPill } from '@/components/call';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { useColors } from '@/hooks/useColors';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { OfflineModeFloatingBadge, TypingIndicator } from '@/components/chat/chat-helpers';
@@ -522,9 +523,10 @@ export default function MessagesScreen() {
           onPress={() => setActionModalConversation(null)}
         >
           <Pressable
-            style={[styles.actionModalSheet, { backgroundColor: colors.background, borderColor: colors.border }]}
+            style={[styles.actionModalSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingTop: 0 }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <ModalSheetHandle />
             {/* Modal Header */}
             <View style={styles.actionModalHeader}>
               <Text style={[styles.actionModalEyebrow, { color: colors.primary }]}>

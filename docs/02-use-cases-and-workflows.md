@@ -1,182 +1,135 @@
 # 2. Use Cases & Core Workflows
 
-This document describes the primary user personas, business use cases, and end-to-end operational workflows supported by **Mini Chat**.
+This document describes the primary user personas and end-to-end operational workflows in **MiniChat Social**.
 
 ---
 
 ## 2.1 User Personas
 
-### Platform Use-Case Diagram
-
 ```mermaid
 flowchart LR
     subgraph Actors["Actors"]
-        Hire["New Hire"]
-        Emp["Organization Employee"]
-        Lead["Team / Channel Lead"]
-        Exec["Executive / Management"]
-        Cron["Weekly Scheduler"]
+        New["New User"]
+        Usr["MiniChat Member"]
+        Adm["Group / Channel Admin"]
+        Cre["Story & Reel Creator"]
+        Bg["Background Workers"]
     end
 
     subgraph UseCases["MiniChat System Boundary"]
-        UC1(("UC-1: Onboard & QR Link"))
-        UC2(("UC-2: Real-Time Messaging"))
-        UC3(("UC-3: Voice & Video Calls"))
-        UC4(("UC-4: 24h Status Stories"))
-        UC5(("UC-5: Weekly Coffee Match"))
-        UC6(("UC-6: Agenda & Announcements"))
-        UC7(("UC-7: Privacy & Data Export"))
+        UC1(("UC-1: OTP Signup, Profile Setup & QR Link"))
+        UC2(("UC-2: Real-Time DMs, Groups & Channels"))
+        UC3(("UC-3: View Once / Twice Media & 30m S3 Purge"))
+        UC4(("UC-4: Voice & Video Calls"))
+        UC5(("UC-5: Stories, 24h Notes & Vertical Reels"))
+        UC6(("UC-6: Offline Emergency Texts (Mobile)"))
+        UC7(("UC-7: Availability, Backups & Data Controls"))
     end
 
-    Hire --> UC1
-    Emp --> UC1
-    Emp --> UC2
-    Emp --> UC3
-    Emp --> UC4
-    Emp --> UC5
-    Emp --> UC7
-    Lead --> UC2
-    Lead --> UC6
-    Exec --> UC6
-    Cron --> UC5
-    Cron --> UC7
+    New --> UC1
+    Usr --> UC1
+    Usr --> UC2
+    Usr --> UC3
+    Usr --> UC4
+    Usr --> UC6
+    Usr --> UC7
+    Adm --> UC2
+    Cre --> UC5
+    Bg --> UC3
+    Bg --> UC5
+    Bg --> UC7
 ```
 
-1. **Organization Employee**: Uses desktop (Web/Electron) and mobile (iOS/Android) clients for daily 1:1 and team messaging, voice/video calls, status stories, and weekly coffee breaks.
-2. **Department / Team Lead**: Coordinates meetings via the shared Agenda, manages team chat membership/policies, and tracks team presence.
-3. **Executive / Management**: Publishes organization-wide or company-specific `ManagementAnnouncement` posts with file attachments and monitors view/like engagement.
-4. **New Hire / Onboarding User**: Registers with company email verification, selects an operating company (**JI Tech**, **JI Tour**, **JI Aid** under **JI Holdings**) and department, sets up an avatar, and links desktop/mobile devices via QR code.
+1. **New User**: Signs up with email or phone 6-digit OTP, completes Profile Setup (full name, `@username`, avatar, bio, location), receives the personalized Welcome email, and optionally links desktop via QR code.
+2. **MiniChat Member**: Uses mobile (iOS/Android), web, and macOS/Windows desktop (Tauri v2) for real-time 1:1/group chats, View Once/Twice protected media, voice/video calls, AI chat, and availability status management.
+3. **Group / Channel Admin**: Creates public or private groups and broadcast channels, manages member roles/policies, and shares invite links.
+4. **Story & Reel Creator**: Posts 1h–24h Status Stories, 24h Notes, and vertical Reels with topics and engagement tracking.
 
 ---
 
 ## 2.2 Core Use Cases
 
-### UC-1: Account Onboarding & Multi-Device Linking
-- **Trigger**: New user opens the web, Electron, or mobile app.
+### UC-1: OTP Onboarding, Profile Setup & Multi-Device QR Linking
 - **Flow**:
-  1. User requests a 6-digit email verification code (`POST /api/auth/register/request-code`).
-  2. Backend stores a `PendingEmailRegistration` record and dispatches an email via `backend/mails/mailer.py` (when SMTP is configured).
-  3. User submits the code, password, full name, username, company, and department (`POST /api/auth/register/verify-code`).
-  4. User receives a JWT access token and can optionally enable 2-step verification PIN (`/api/auth/two-step/setup`).
-  5. To sign in on desktop without typing a password, the user displays a QR session on desktop (`POST /api/auth/qr/session`), scans it on mobile (`mobile/app/settings/scan-qr.tsx`), and approves it (`POST /api/auth/qr/approve`), which issues a token to the polling desktop client.
+  1. User enters email or phone and requests a 6-digit OTP (`POST /api/auth/otp/request`). For new accounts, the email greets generically (`"Verify your email!"`) without exposing the raw email prefix.
+  2. User verifies the code (`POST /api/auth/otp/verify`). For a new account, the backend creates a placeholder record (`full_name="MiniChat User"`) and issues a JWT — **without** sending the Welcome email yet.
+  3. User completes **Profile Setup** (`PUT /api/auth/me`) with their real `full_name` and chosen `@username`. When `full_name` transitions from `"MiniChat User"` to a real name, the backend queues the **Welcome email** (`account_created`) greeting them by their real name and `@username`.
+  4. To link Desktop/Web without a password, desktop displays a QR session (`POST /api/auth/qr/session`), mobile scans and approves it (`POST /api/auth/qr/approve`), and desktop receives its JWT (up to 3 concurrent devices per account).
 
 ```mermaid
 sequenceDiagram
-    participant Desktop as Desktop / Web Client
+    participant User as New User (Mobile / Web)
     participant API as FastAPI Auth Service
     participant DB as PostgreSQL
-    participant Mobile as Authenticated Mobile App
+    participant Mail as SMTP Mailer
 
-    Desktop->>API: POST /api/auth/qr/session
-    API->>DB: Create QRLoginSession (status=pending, expires_at)
-    API-->>Desktop: session_id + QR token payload
-    Desktop->>Desktop: Render QR Code & begin polling
+    User->>API: POST /api/auth/otp/request (email)
+    API->>DB: Save AuthOtpChallenge (hashed 6-digit code)
+    API->>Mail: Send "Verify your email!" (generic greeting)
+    API-->>User: 200 OK
 
-    Mobile->>Mobile: Scan QR code via scan-qr.tsx
-    Mobile->>API: POST /api/auth/qr/approve (Bearer Mobile JWT)
-    API->>DB: Mark QRLoginSession approved + create ActiveSession
-    API-->>Mobile: 200 OK (Device Linked)
+    User->>API: POST /api/auth/otp/verify (code)
+    API->>DB: Create placeholder UserAccount (full_name="MiniChat User")
+    API-->>User: JWT + is_new_user=true (No Welcome email yet)
 
-    Desktop->>API: GET /api/auth/qr/session/{session_id}
-    API->>DB: Read approved session
-    API-->>Desktop: New Desktop JWT + User Profile
-    Desktop->>Desktop: Connect WebSocket & enter workspace
+    User->>API: PUT /api/auth/me (full_name="Gilbert Asare", username="g.asare")
+    API->>DB: Update UserAccount
+    API->>Mail: Queue Welcome Email ("Welcome to MiniChat, Gilbert Asare!", "@g.asare")
+    API-->>User: 200 OK (Profile complete)
 ```
 
-### UC-2: Real-Time Direct & Team Messaging
-- **Trigger**: User sends a message in a 1:1 or group conversation.
+### UC-2: Real-Time Direct, Group & Channel Messaging
 - **Flow**:
-  1. Client opens a WebSocket connection to `/ws/chat/{user_id}` (or `/ws/{user_id}`).
-  2. As the user types, `typing_start` / `typing_stop` events are relayed to conversation members.
-  3. User sends a message via `POST /api/chats/{conversation_id}/messages` or WebSocket `chat_message`.
-  4. Backend checks for `BlockedUser` relationships; if blocked, it rejects or marks the message `blocked`.
-  5. Otherwise, `Message.text` and `reply_snapshot.text` are encrypted with AES-256-GCM (`crypto.py`), persisted to PostgreSQL, and broadcast as `new_message` to all online members.
-  6. If the conversation has `disappearing_seconds > 0`, `expires_at` is set and the background loop deletes expired messages every 60 seconds.
+  1. Client connects to `/ws/chat/{user_id}?device=mobile|web|desktop` (max 3 concurrent devices; 4th receives close code `4003`).
+  2. Typing indicators (`typing_start` / `typing_stop`) relay to non-blocked members.
+  3. Messages sent via `POST /api/chats/{id}/messages` or WebSocket `chat_message` are checked against `BlockedUser`, encrypted at rest with AES-256-GCM (`crypto.py`), persisted, and broadcast as `new_message`.
+  4. Users can reply (`ReplyPreviewBar`), pin messages to the full-width top `PinnedMessageBar` (with tap-to-jump and unpin), react with emojis, edit, forward, vote in polls, or set disappearing timers (`disappearing_seconds`).
+
+### UC-3: View Once / View Twice Protected Media & 30-Minute S3 Purge
+- **Flow**:
+  1. Sender attaches a photo, video, or document with View Once (`[[view:1]]`) or View Twice (`[[view:2]]`).
+  2. The message is automatically **excluded from Shared Media** (`GET /api/chats/{id}/shared-media` and mobile local fallback).
+  3. Opening the chat does **not** mark the media as opened. Only when the recipient taps the protected pill does the client call `POST /api/chats/{id}/messages/{msg_id}/open-ephemeral`.
+  4. Backend increments `ephemeral_views_used` and broadcasts `message_updated` (sender pill flips to `Opened`; recipient pill flips to `Viewed` once exhausted).
+  5. Once `ephemeral_views_used >= max_views`, backend sets `expires_at = now + 30 minutes`. After 30 minutes, `cleanup_expired_messages_loop` deletes **only the S3 media file** (`storage.delete_file`) and clears `media_url = NULL`, keeping the `"Opened"` / `"Viewed"` bubble permanently in the chat history.
 
 ```mermaid
 sequenceDiagram
-    participant Sender as Sender Client
-    participant API as FastAPI / WS Hub
-    participant Crypto as AES-256-GCM Layer
+    participant Sender
+    participant API as FastAPI / Chats Router
     participant DB as PostgreSQL
-    participant Redis as Redis Sharded Pub/Sub
-    participant Peer as Recipient Client
+    participant Worker as 60s Cleanup Worker
+    participant S3 as AWS S3 / Storage
+    participant Recip as Recipient
 
-    Sender->>API: POST /api/chats/{id}/messages
-    API->>DB: Verify membership & BlockedUser check
-    alt Blocked by recipient
-        API-->>Sender: 403 / message_rejected
-    else Allowed
-        API->>Crypto: Encrypt text & reply_snapshot
-        Crypto-->>API: aes-gcm:v1 ciphertext
-        API->>DB: Insert Message (+ expires_at if disappearing)
-        API->>Redis: Publish to minichat:ws:u:{peer_id}
-        Redis-->>Peer: Deliver new_message event
-        API-->>Sender: 201 Created (MessageOut)
-        Peer->>API: POST /api/chats/{id}/read
-        API-->>Sender: read_receipt update
-    end
+    Sender->>API: POST /api/chats/{id}/messages ([[view:1]] + media_url)
+    API->>DB: Save Message (ephemeral_views_used=0, excluded from Shared Media)
+    API-->>Recip: Deliver View Once pill
+
+    Recip->>API: POST /api/chats/{id}/messages/{msg_id}/open-ephemeral
+    API->>DB: ephemeral_views_used=1, expires_at = now + 30m
+    API-->>Sender: message_updated -> "Opened"
+    API-->>Recip: Protected viewer -> "Viewed"
+
+    Note over Worker,S3: 30 minutes later
+    Worker->>S3: storage.delete_file(media_url)
+    Worker->>DB: Set media_url=NULL, expires_at=NULL (keep "Opened"/"Viewed" bubble)
 ```
 
-### UC-3: Voice & Video Calling
-- **Trigger**: User initiates an audio or video call from a chat.
-- **Flow**:
-  1. Caller creates a `CallSession` (`POST /api/chats/calls`) and sends `call_offer` / `incoming_call` over `/ws/signaling/{user_id}`.
-  2. Backend checks block status and tracks the active call in `active_calls` (`main.py`).
-  3. Callee receives the incoming call modal and responds with `call_answer` / `call_accepted` or `call_decline`.
-  4. ICE candidates (`ice_candidate`) are forwarded between peers to establish WebRTC media streams.
-  5. On hangup (`call_end` / `call_ended`), `CallSession` is updated (`PUT /api/chats/calls/{call_id}`), and a `call_log` message is posted into the chat timeline. In 3+ member calls, leaving emits `call_participant_left` to remaining participants.
+### UC-4: Voice & Video Calling
+- Caller creates a `CallSession` (`POST /api/chats/calls`) and exchanges `call_offer`, `call_answer`, `ice_candidate`, and `call_end` / `call_decline` over `/ws/signaling/{user_id}` or `/ws/chat/{user_id}`.
+- On hangup, `CallSession` is finalized (`PUT /api/chats/calls/{call_id}`) and a `call_log` message is posted to the chat timeline. Multi-party (3+) departures emit `call_participant_left`.
 
-### UC-4: Ephemeral Status Stories
-- **Trigger**: User shares a 24-hour status update.
-- **Flow**:
-  1. User opens the Status composer (`web/src/pages/StoryPage.tsx` or `mobile/components/status/CreateStatusModal.tsx`) and chooses text (with custom Google Font and background palette), photo, video, or voice audio.
-  2. Media files are uploaded via `POST /api/upload` (stored in S3 or `backend/uploads/`).
-  3. Story is created via `POST /api/status`.
-  4. Contacts view (`POST /api/status/{id}/view`), like (`POST /api/status/{id}/like`), or comment (`POST /api/status/{id}/comment`).
-  5. Background worker `cleanup_expired_statuses_loop` runs every 30 seconds to delete expired stories and their managed media files.
+### UC-5: Status Stories, 24h Notes & Vertical Reels
+- **Stories**: Users create text, photo, video, or voice stories (`POST /api/status`) with configurable lifetimes (1h–24h). Contacts view, like, and comment; `cleanup_expired_statuses_loop` purges expired stories and their S3 media every 30 seconds.
+- **24h Notes**: Short status notes (`POST /api/status/notes`, up to 120 chars) appear above Stories.
+- **Reels**: Dedicated vertical video feed (`POST /api/reels`, `GET /api/reels`) with topics, likes, comments, reposts, and saves.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Composing : User opens Status Composer
-    Composing --> UploadingMedia : Attach photo / video / voice
-    Composing --> Published : Text-only story submitted
-    UploadingMedia --> Published : POST /api/upload + POST /api/status
-    Published --> ActiveFeed : Visible per UserStatusSetting audience
-    ActiveFeed --> Engaged : Views, Likes & Comments recorded
-    Engaged --> ActiveFeed : Continues until expires_at (1h-24h)
-    ActiveFeed --> Expired : Current time > expires_at
-    ActiveFeed --> DeletedByUser : DELETE /api/status/{id}
-    Expired --> CleanedUp : 30s cleanup loop removes DB row + S3/local file
-    DeletedByUser --> CleanedUp : Immediate DB + media deletion
-    CleanedUp --> [*]
-```
+### UC-6: Offline Emergency Texts (Mobile)
+- Mobile users can enable **Offline Mode** (250 texts/month via `UserOfflineQuota`, `/api/chats/offline-quota`, `/api/chats/offline-send`) to send emergency texts without coming online.
+- A draggable, position-persistent icon-only `OfflineModeFloatingBadge` docks to the left or right edge on **Messages** and **Chat**; tapping it displays **Spent**, **Left**, a usage bar, and **Go Online**.
+- Web receives offline messages sent from mobile normally, while offline sending is disabled on web.
 
-### UC-5: Weekly Automated Coffee Matching
-- **Trigger**: Weekly scheduler fires every **Wednesday at 9:00 AM `Africa/Accra`**.
-- **Flow**:
-  1. Eligible users (opted in via `coffee_matching_gender` in their profile) are grouped within their organization into mixed male/female pairs or same-category trios (`backend/app/coffee_matching.py`), avoiding repeat matches where possible.
-  2. A `CoffeeMatchRun`, `CoffeeMatchGroup`, `CoffeeMatchParticipant`, and a temporary group `Conversation` are created for a 4-hour break window.
-  3. Participants receive in-app notifications and optional SMTP invitation emails.
-  4. Users accept/decline (`POST /api/coffee/matches/{match_id}/response`), chat/meet during the break, and submit ratings, comments, and meet-again preferences (`POST /api/coffee/matches/{match_id}/feedback`).
-
-```mermaid
-flowchart TD
-    Trigger["Wednesday 09:00 Africa/Accra Scheduler"] --> Fetch["Query Opted-In Users by Organization"]
-    Fetch --> History["Load Recent CoffeeMatchGroup History"]
-    History --> Pair["Group into Mixed Pairs or Same-Category Trios"]
-    Pair --> Create["Create CoffeeMatchRun, Groups & Temp Conversations"]
-    Create --> Notify["Send In-App Notifications + SMTP Invitations"]
-    Notify --> RSVP{"Participants RSVP?"}
-    RSVP -->|Accepted| Break["4-Hour Coffee Break Chat & Meet Window"]
-    RSVP -->|Declined| Skip["Mark Participant Declined"]
-    Break --> Feedback["Collect Post-Break Rating & Meet-Again Feedback"]
-```
-
-### UC-6: Calendar Agenda & Management Announcements
-- **Agenda**: Users create meetings (`POST /api/agenda`) with title, time, category color, participants, and meeting link, optionally bound to a `conversation_id`.
-- **Management Announcements**: Authorized/management users publish announcements (`POST /api/management/announcements`) with optional file attachments. Employees view and like announcements; expired announcements are cleaned up every 60 seconds.
-
-### UC-7: Privacy, Data Export & Account Lifecycle
-- **Data Export**: Users can export their account data (`POST /api/auth/data/export`).
-- **Auto-Deletion**: Users configure `delete_account_away_for` (`1 month`, `6 months`, or `1 year`). Every 6 hours, `cleanup_inactive_accounts_loop` removes accounts whose `last_seen_at` exceeds their configured threshold.
+### UC-7: Availability Status, Encrypted Backups & Data Lifecycle
+- **Availability Status**: `Show Active`, `Do Not Disturb`, `Away`, `Busy`, and `Appear Offline` broadcast live via `presence_update`. `Appear Offline` suppresses online state across REST and WebSocket reconnects; `Do Not Disturb` silences push notifications, in-app tones, and desktop alerts.
+- **Data Export & Auto-Deletion**: Users can export their archive (`POST /api/auth/data/export`), delete their account immediately (`DELETE /api/auth/account`), or configure `delete_account_away_for` (`1 month`, `6 months`, `1 year`) enforced every 6 hours by `cleanup_inactive_accounts_loop`.

@@ -5,8 +5,15 @@ export function getApiBaseUrl(): string {
   if (configured && configured.trim()) {
     return configured.trim().replace(/\/+$/, '');
   }
-  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
-    return 'http://127.0.0.1:8000/api';
+  if (typeof window !== 'undefined') {
+    const isDesktopBundle =
+      window.location.protocol === 'file:' ||
+      window.location.protocol === 'tauri:' ||
+      window.location.hostname === 'tauri.localhost' ||
+      '__TAURI_INTERNALS__' in window;
+    if (isDesktopBundle) {
+      return 'http://127.0.0.1:8000/api';
+    }
   }
   return '/api';
 }

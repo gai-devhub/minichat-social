@@ -59,6 +59,8 @@ async def cleanup_inactive_accounts_loop():
 
 
 async def cleanup_expired_messages_loop():
+    import re as _re
+    _ephemeral_re = _re.compile(r"^\s*\[\[view:([12])\]\]")
     while True:
         db = SessionLocal()
         try:
@@ -70,10 +72,60 @@ async def cleanup_expired_messages_loop():
                 )
                 .all()
             )
+            purged_events = []
             for message in expired:
-                db.delete(message)
+                member_ids = [
+                    str(row.user_id)
+                    for row in db.query(models.ConversationMember.user_id)
+                    .filter_by(conversation_id=message.conversation_id)
+                    .all()
+                ]
+                is_ephemeral = bool(message.text and _ephemeral_re.match(str(message.text)))
+                if is_ephemeral:
+                    # Keep the "Opened" / "Viewed" message bubble in the chat;
+                    # only delete the media file from S3/storage and clear media_url.
+                    if message.media_url:
+                        storage.delete_file(message.media_url)
+                        message.media_url = None
+                    message.expires_at = None
+                    db.add(message)
+                    purged_events.append((
+                        member_ids,
+                        {
+                            "type": "message_updated",
+                            "conversation_id": str(message.conversation_id),
+                            "message": {
+                                "id": str(message.id),
+                                "conversation_id": str(message.conversation_id),
+                                "sender_id": str(message.sender_id),
+                                "media_url": None,
+                                "ephemeral_views_used": int(getattr(message, "ephemeral_views_used", 0) or 0),
+                                "is_deleted": False,
+                            },
+                        },
+                    ))
+                else:
+                    purged_events.append((
+                        member_ids,
+                        {
+                            "type": "message_updated",
+                            "conversation_id": str(message.conversation_id),
+                            "message": {
+                                "id": str(message.id),
+                                "conversation_id": str(message.conversation_id),
+                                "sender_id": str(message.sender_id),
+                                "is_deleted": True,
+                            },
+                        },
+                    ))
+                    # Delete regular disappearing message from DB (storage hook also purges S3/local file)
+                    db.delete(message)
             if expired:
                 db.commit()
+                from .ws_manager import schedule_targeted_broadcast
+                for member_ids, payload in purged_events:
+                    if member_ids:
+                        schedule_targeted_broadcast(member_ids, payload)
         except asyncio.CancelledError:
             db.rollback()
             raise

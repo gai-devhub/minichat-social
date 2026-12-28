@@ -23,6 +23,15 @@ from ..ws_manager import (
 router = APIRouter(prefix="/api/chats", tags=["Chats & Messaging"])
 
 _ORPHAN_REPAIR_LAST_RUN: dict[str, float] = {}
+_EPHEMERAL_VIEW_RE = re.compile(r"^\s*\[\[view:([12])\]\]")
+EPHEMERAL_PURGE_DELAY_MINUTES = 30
+
+
+def _get_ephemeral_max_views(text: Optional[str]) -> Optional[int]:
+    if not text:
+        return None
+    match = _EPHEMERAL_VIEW_RE.match(str(text))
+    return int(match.group(1)) if match else None
 
 
 def utcnow():
@@ -1587,6 +1596,11 @@ async def open_ephemeral_message(
     if message.sender_id != current_user.id:
         current_count = int(getattr(message, "ephemeral_views_used", 0) or 0)
         message.ephemeral_views_used = current_count + 1
+        max_views = _get_ephemeral_max_views(message.text) or 1
+        if message.ephemeral_views_used >= max_views:
+            purge_at = datetime.now(timezone.utc) + timedelta(minutes=EPHEMERAL_PURGE_DELAY_MINUTES)
+            if message.expires_at is None or message.expires_at > purge_at:
+                message.expires_at = purge_at
         db.commit()
         db.refresh(message)
         await broadcast_message_state(
@@ -1601,6 +1615,7 @@ async def open_ephemeral_message(
         "status": "ok",
         "message_id": str(message.id),
         "ephemeral_views_used": int(getattr(message, "ephemeral_views_used", 0) or 0),
+        "expires_at": message.expires_at.isoformat() if message.expires_at else None,
     }
 
 
@@ -1768,6 +1783,9 @@ def get_shared_media(
     url_pattern = re.compile(r"https?://[^\s]+")
 
     for msg in messages:
+        # Never expose View Once / View Twice ephemeral media, files, or links in Shared Media
+        if _get_ephemeral_max_views(msg.text):
+            continue
         time_str = msg.created_at.strftime("%b %d, %I:%M %p") if msg.created_at else "Recently"
         msg_text = str(msg.text) if msg.text else ""
         media_url = str(msg.media_url) if msg.media_url else ""

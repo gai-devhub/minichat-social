@@ -19,6 +19,7 @@ import { MarkdownText } from '../components/chat/MarkdownText';
 import { LinkifiedMessageText, LinkPreviewCard, extractFirstUrl } from '../components/chat/LinkPreviewCard';
 import { DocumentPreviewCard } from '../components/chat/DocumentPreviewCard';
 import { ViewOnceBubble } from '../components/chat/ViewOnceBubble';
+import { PinnedMessageBar } from '../components/chat/PinnedMessageBar';
 import { MessageTick } from '../components/chat/MessageTick';
 // Offline Mode sending is disabled on web (web receives offline messages normally).
 // import {
@@ -1619,7 +1620,7 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                     );
                   }
                   const firstDate = list[0]?.created_at ?? selected.updated_at;
-                  const pinnedMessage = [...list].reverse().find((m) => m.is_pinned && !m.is_deleted);
+                  const pinnedMessages = [...list].reverse().filter((m) => m.is_pinned && !m.is_deleted);
                   const availableDateKeys = new Set(list.map((m) => dateKeyFor(m.created_at)));
                   const jumpToDate = (targetKey: string) => {
                     const match = list.find((m) => dateKeyFor(m.created_at) >= targetKey) ?? list[list.length - 1];
@@ -1627,28 +1628,14 @@ export default function ChatPage({ conversationId, newConversation = false }: { 
                   };
                   return (
                     <>
-                      {pinnedMessage && (
-                        <div className="chat__pin-banner">
-                          <Pin size={14} className="chat__pin-icon" />
-                          <button
-                            type="button"
-                            className="chat__pin-body"
-                            onClick={() => scrollToMessage(pinnedMessage.id)}
-                          >
-                            <strong>Pinned message</strong>
-                            <span>{truncate(formatReplyPreviewText(pinnedMessage.text, pinnedMessage.media_type, pinnedMessage.media_url), 72)}</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="chat__pin-close"
-                            onClick={() => void handleTogglePin(pinnedMessage)}
-                            aria-label="Unpin message"
-                            title="Unpin"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      )}
+                      <PinnedMessageBar
+                        pinnedMessages={pinnedMessages}
+                        getPreviewText={(msg) =>
+                          truncate(formatReplyPreviewText(msg.text, msg.media_type, msg.media_url), 72)
+                        }
+                        onJumpToMessage={(messageId) => scrollToMessage(messageId)}
+                        onUnpin={(msg) => void handleTogglePin(msg)}
+                      />
                       <ConversationIntroCard conversation={selected} startedAt={firstDate} />
                       {(() => {
                         type WebFeedItem =
@@ -2654,9 +2641,6 @@ function MessageBubble({
           )}
           {!overlayTimestampOnMedia && (
             <span className="bubble-clean__meta">
-              {message.is_pinned && !message.is_deleted && (
-                <Pin size={11} className="bubble-clean__pin-icon" aria-label="Pinned" />
-              )}
               <span>{clockTime(message.created_at)}{message.is_edited && !message.is_deleted ? ' · edited' : ''}</span>
               {mine && (
                 <span className="bubble-clean__status" aria-label={message.status === 'read' ? 'Read' : 'Sent'}>

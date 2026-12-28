@@ -153,29 +153,31 @@ export function QrCodeBox({ value, size = 204 }: QrCodeBoxProps) {
       }}
     >
       {svgContent ? (
-        <svg
-          viewBox={`-0.5 -0.5 ${svgContent.n + 1} ${svgContent.n + 1}`}
-          style={{ width: '100%', height: '100%', display: 'block' }}
-        >
-          {svgContent.elements}
-        </svg>
+        <>
+          <svg
+            viewBox={`-0.5 -0.5 ${svgContent.n + 1} ${svgContent.n + 1}`}
+            style={{ width: '100%', height: '100%', display: 'block' }}
+          >
+            {svgContent.elements}
+          </svg>
+          <img
+            src="./images/icon-192.png"
+            alt="MiniChat"
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              width: logoSize,
+              height: logoSize,
+              borderRadius: 11,
+              objectFit: 'cover',
+            }}
+          />
+        </>
       ) : (
         <div style={{ fontSize: 12, color: '#64748b' }}>Generating QR...</div>
       )}
-      <img
-        src="./images/icon-192.png"
-        alt="MiniChat"
-        style={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: logoSize,
-          height: logoSize,
-          borderRadius: 11,
-          objectFit: 'cover',
-        }}
-      />
     </div>
   );
 }

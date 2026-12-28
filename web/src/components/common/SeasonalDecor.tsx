@@ -127,11 +127,16 @@ function ParticleGlyph({ occasion, color, size }: { occasion: OccasionId; color:
 
 /** Subtle non-intrusive ambient seasonal particles across the viewport. */
 export function SeasonalAmbientOverlay() {
-  const { systemPrefs } = useTheme();
+  const { systemPrefs, resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const occasion = useActiveOccasion();
 
   const particles = useMemo<ParticleSpec[]>(() => {
     if (!occasion) return [];
+    const palette =
+      isLight && occasion.lightParticleColors?.length
+        ? occasion.lightParticleColors
+        : occasion.particleColors;
     const count = 16;
     return Array.from({ length: count }, (_, idx) => {
       // Deterministic pseudo-random spread so re-renders never jump
@@ -142,8 +147,8 @@ export function SeasonalAmbientOverlay() {
       const durationSec = 9 + (seed % 9);
       const delaySec = -((idx * 1.37) % durationSec);
       const driftPx = ((seed % 2 === 0 ? 1 : -1) * (14 + (seed % 24)));
-      const color = occasion.particleColors[idx % occasion.particleColors.length];
-      const opacity = 0.22 + ((seed % 25) / 100);
+      const color = palette[idx % palette.length];
+      const opacity = (isLight ? 0.36 : 0.24) + ((seed % 24) / 100);
       return {
         id: idx,
         leftPct,
@@ -156,7 +161,7 @@ export function SeasonalAmbientOverlay() {
         opacity,
       };
     });
-  }, [occasion]);
+  }, [occasion, isLight]);
 
   if (!occasion || systemPrefs.reduceMotion) return null;
 

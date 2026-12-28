@@ -2,8 +2,9 @@ import { Text } from '@/context/theme-context';
 import { useColors } from '@/hooks/useColors';
 import type { OfflineQuotaState } from '@/services/offlineMessagingService';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -23,6 +24,17 @@ export interface OfflineModeFloatingBadgeProps {
 
 const BUTTON_SIZE = 42;
 const EDGE_MARGIN = 12;
+const POS_STORAGE_KEY = '@minichat/offline-badge-pos-v1';
+
+type SavedBadgePos = { x: number; y: number; dockSide: 'left' | 'right' };
+let sharedBadgePos: SavedBadgePos | null = null;
+const posListeners = new Set<(next: SavedBadgePos) => void>();
+
+function broadcastSavedPos(next: SavedBadgePos) {
+  sharedBadgePos = next;
+  posListeners.forEach((fn) => fn(next));
+  AsyncStorage.setItem(POS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+}
 
 export function OfflineModeFloatingBadge({
   visible,
@@ -33,18 +45,60 @@ export function OfflineModeFloatingBadge({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
-  const [dockSide, setDockSide] = useState<'left' | 'right'>('right');
 
   const { width: screenW, height: screenH } = Dimensions.get('window');
   const minY = Math.max(insets.top + 68, 84);
   const maxY = Math.max(minY + 40, screenH - insets.bottom - 128);
-  const initialX = screenW - BUTTON_SIZE - EDGE_MARGIN;
-  const initialY = Math.min(maxY, Math.max(minY, screenH - insets.bottom - 168));
+  const defaultX = screenW - BUTTON_SIZE - EDGE_MARGIN;
+  const defaultY = Math.min(maxY, Math.max(minY, Math.round(screenH * 0.44)));
+
+  const initialX = sharedBadgePos ? sharedBadgePos.x : defaultX;
+  const initialY = sharedBadgePos
+    ? Math.max(minY, Math.min(maxY, sharedBadgePos.y))
+    : defaultY;
+
+  const [dockSide, setDockSide] = useState<'left' | 'right'>(
+    sharedBadgePos?.dockSide ?? 'right',
+  );
 
   const pos = useRef(new Animated.ValueXY({ x: initialX, y: initialY })).current;
   const currentPosRef = useRef({ x: initialX, y: initialY });
   const dragStartRef = useRef({ x: initialX, y: initialY });
   const movedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    const applyPos = (saved: SavedBadgePos) => {
+      if (!active) return;
+      const clampedX = saved.dockSide === 'left' ? EDGE_MARGIN : screenW - BUTTON_SIZE - EDGE_MARGIN;
+      const clampedY = Math.max(minY, Math.min(maxY, saved.y));
+      currentPosRef.current = { x: clampedX, y: clampedY };
+      setDockSide(saved.dockSide);
+      pos.setValue({ x: clampedX, y: clampedY });
+    };
+
+    posListeners.add(applyPos);
+
+    if (sharedBadgePos) {
+      applyPos(sharedBadgePos);
+    } else {
+      void AsyncStorage.getItem(POS_STORAGE_KEY)
+        .then((raw) => {
+          if (!raw || !active) return;
+          const parsed = JSON.parse(raw) as SavedBadgePos;
+          if (typeof parsed?.y === 'number' && (parsed.dockSide === 'left' || parsed.dockSide === 'right')) {
+            sharedBadgePos = parsed;
+            applyPos(parsed);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+      posListeners.delete(applyPos);
+    };
+  }, [screenW, minY, maxY, pos]);
 
   const panResponder = useMemo(
     () =>
@@ -78,10 +132,12 @@ export function OfflineModeFloatingBadge({
             return;
           }
           const snapRight = currentPosRef.current.x + BUTTON_SIZE / 2 >= screenW / 2;
+          const nextDockSide: 'left' | 'right' = snapRight ? 'right' : 'left';
           const targetX = snapRight ? screenW - BUTTON_SIZE - EDGE_MARGIN : EDGE_MARGIN;
           const targetY = Math.max(minY, Math.min(maxY, currentPosRef.current.y));
-          setDockSide(snapRight ? 'right' : 'left');
+          setDockSide(nextDockSide);
           currentPosRef.current = { x: targetX, y: targetY };
+          broadcastSavedPos({ x: targetX, y: targetY, dockSide: nextDockSide });
           Animated.spring(pos, {
             toValue: { x: targetX, y: targetY },
             useNativeDriver: false,

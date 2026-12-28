@@ -10,6 +10,28 @@ export interface OfflineModeFloatingBadgeProps {
 
 const BUTTON_SIZE = 42;
 const EDGE_MARGIN = 14;
+const POS_STORAGE_KEY = '@minichat/web-offline-badge-pos-v1';
+
+function loadSavedWebPos(): { x: number; y: number; dockSide: 'left' | 'right' } {
+  const fallbackX = typeof window !== 'undefined' ? window.innerWidth - BUTTON_SIZE - EDGE_MARGIN : 24;
+  const fallbackY = typeof window !== 'undefined' ? Math.max(96, Math.round(window.innerHeight * 0.44)) : 200;
+  try {
+    const raw = localStorage.getItem(POS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { y?: number; dockSide?: 'left' | 'right' };
+      if (typeof parsed.y === 'number' && (parsed.dockSide === 'left' || parsed.dockSide === 'right')) {
+        const x = parsed.dockSide === 'left'
+          ? EDGE_MARGIN
+          : (typeof window !== 'undefined' ? window.innerWidth - BUTTON_SIZE - EDGE_MARGIN : fallbackX);
+        const y = typeof window !== 'undefined'
+          ? Math.max(76, Math.min(window.innerHeight - 104, parsed.y))
+          : parsed.y;
+        return { x, y, dockSide: parsed.dockSide };
+      }
+    }
+  } catch {}
+  return { x: fallbackX, y: fallbackY, dockSide: 'right' };
+}
 
 export function OfflineModeFloatingBadge({
   visible,
@@ -17,11 +39,9 @@ export function OfflineModeFloatingBadge({
   onGoOnline,
 }: OfflineModeFloatingBadgeProps) {
   const [expanded, setExpanded] = useState(false);
-  const [dockSide, setDockSide] = useState<'left' | 'right'>('right');
-  const [pos, setPos] = useState(() => ({
-    x: typeof window !== 'undefined' ? window.innerWidth - BUTTON_SIZE - EDGE_MARGIN : 24,
-    y: typeof window !== 'undefined' ? Math.max(96, window.innerHeight - 156) : 200,
-  }));
+  const initial = loadSavedWebPos();
+  const [dockSide, setDockSide] = useState<'left' | 'right'>(initial.dockSide);
+  const [pos, setPos] = useState(() => ({ x: initial.x, y: initial.y }));
 
   const draggingRef = useRef(false);
   const movedRef = useRef(false);
@@ -98,11 +118,14 @@ export function OfflineModeFloatingBadge({
       return;
     }
     const snapRight = pos.x + BUTTON_SIZE / 2 >= window.innerWidth / 2;
-    setDockSide(snapRight ? 'right' : 'left');
-    setPos((prev) => ({
-      x: snapRight ? window.innerWidth - BUTTON_SIZE - EDGE_MARGIN : EDGE_MARGIN,
-      y: Math.max(76, Math.min(window.innerHeight - 104, prev.y)),
-    }));
+    const nextDock: 'left' | 'right' = snapRight ? 'right' : 'left';
+    const nextX = snapRight ? window.innerWidth - BUTTON_SIZE - EDGE_MARGIN : EDGE_MARGIN;
+    const nextY = Math.max(76, Math.min(window.innerHeight - 104, pos.y));
+    setDockSide(nextDock);
+    setPos({ x: nextX, y: nextY });
+    try {
+      localStorage.setItem(POS_STORAGE_KEY, JSON.stringify({ x: nextX, y: nextY, dockSide: nextDock }));
+    } catch {}
   };
 
   return (

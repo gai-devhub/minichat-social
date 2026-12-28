@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/common/BackButton';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHandle } from '@/components/common/ModalSheetHeader';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { useChat } from '@/context/chat-context';
@@ -509,9 +510,10 @@ export default function NotificationsScreen() {
           onPress={() => setActionModalNotif(null)}
         >
           <Pressable
-            style={[styles.actionModalSheet, { backgroundColor: colors.background, borderColor: colors.border }]}
+            style={[styles.actionModalSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingTop: 0 }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <ModalSheetHandle />
             {/* Header */}
             <View style={styles.actionModalHeader}>
               <Text style={[styles.actionModalEyebrow, { color: colors.primary }]}>
