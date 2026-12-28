@@ -9,6 +9,7 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
+import { bundledChatTones, playChatTone, stopChatTone, type ChatTone } from '@/services/chatToneService';
 
 const STORAGE_KEY = '@minichat_notification_settings_v1';
 
@@ -53,7 +54,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
 };
 
 const VIBRATION_OPTIONS = ['Default', 'Short', 'Long', 'Off'];
-const RINGTONE_OPTIONS = ['Chime', 'Pulse', 'Aurora', 'Classic', 'Silent'];
+const RINGTONE_OPTIONS: string[] = [...bundledChatTones, 'Silent'];
 const PREVIEW_OPTIONS = ['Name & Message', 'Name Only', 'No Preview'];
 
 type PickerType = 'vibration' | 'sound' | 'preview_mode' | null;
@@ -321,40 +322,47 @@ export default function NotificationsScreen() {
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            {pickerOptions.map((opt, idx) => {
-              const selected = pickerCurrent === opt;
-              return (
-                <React.Fragment key={opt}>
-                  {idx > 0 && <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />}
-                  <Pressable
-                    style={({ pressed }) => [styles.popoverRow, pressed && { backgroundColor: colors.muted }]}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      if (activePicker === 'vibration') void updatePref({ vibration: opt });
-                      else if (activePicker === 'sound') void updatePref({ sound: opt });
-                      else if (activePicker === 'preview_mode') {
-                        void updatePref({
-                          preview_mode: opt,
-                          show_message_preview: opt !== 'No Preview',
-                        });
-                      }
-                      setActivePicker(null);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.popoverRowText,
-                        { color: selected ? colors.primary : colors.foreground },
-                        selected && { fontFamily: 'Inter_600SemiBold' },
-                      ]}
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              {pickerOptions.map((opt, idx) => {
+                const selected = pickerCurrent === opt;
+                return (
+                  <React.Fragment key={opt}>
+                    {idx > 0 && <View style={[styles.popoverDivider, { backgroundColor: colors.border }]} />}
+                    <Pressable
+                      style={({ pressed }) => [styles.popoverRow, pressed && { backgroundColor: colors.muted }]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (activePicker === 'vibration') void updatePref({ vibration: opt });
+                        else if (activePicker === 'sound') {
+                          void updatePref({ sound: opt });
+                          if (opt === 'Silent') stopChatTone();
+                          else if ((bundledChatTones as readonly string[]).includes(opt)) {
+                            playChatTone(opt as ChatTone);
+                          }
+                        } else if (activePicker === 'preview_mode') {
+                          void updatePref({
+                            preview_mode: opt,
+                            show_message_preview: opt !== 'No Preview',
+                          });
+                        }
+                        setActivePicker(null);
+                      }}
                     >
-                      {opt}
-                    </Text>
-                    {selected && <Ionicons name="checkmark" size={16} color={colors.primary} />}
-                  </Pressable>
-                </React.Fragment>
-              );
-            })}
+                      <Text
+                        style={[
+                          styles.popoverRowText,
+                          { color: selected ? colors.primary : colors.foreground },
+                          selected && { fontFamily: 'Inter_600SemiBold' },
+                        ]}
+                      >
+                        {opt}
+                      </Text>
+                      {selected && <Ionicons name="checkmark" size={16} color={colors.primary} />}
+                    </Pressable>
+                  </React.Fragment>
+                );
+              })}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>

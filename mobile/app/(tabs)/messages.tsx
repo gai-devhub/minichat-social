@@ -358,27 +358,27 @@ export default function MessagesScreen() {
           </Text>
         </View>
 
+        <MinimizedCallPill />
+
         <View style={styles.headerRight}>
-          <MinimizedCallPill>
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/calls' as any);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Call history"
-              style={({ pressed }) => [
-                styles.callBtn,
-                colors.compactUi && { width: 36, height: 36, borderRadius: 18 },
-                {
-                  backgroundColor: colors.card,
-                  opacity: pressed ? 0.75 : 1,
-                },
-              ]}
-            >
-              <Ionicons name="call-outline" size={colors.compactUi ? 17 : 20} color={colors.primary} />
-            </Pressable>
-          </MinimizedCallPill>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/calls' as any);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Call history"
+            style={({ pressed }) => [
+              styles.callBtn,
+              colors.compactUi && { width: 36, height: 36, borderRadius: 18 },
+              {
+                backgroundColor: colors.card,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="call-outline" size={colors.compactUi ? 17 : 20} color={colors.primary} />
+          </Pressable>
         </View>
       </View>
 

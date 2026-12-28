@@ -10,6 +10,8 @@ import {
   Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { normalizeServerMediaUrl } from '@/context/chat-context';
+import { playCallSound, stopCallSound } from '@/services/callSoundService';
 
 import { Audio } from '@/components/common/AppAudio';
 
@@ -317,7 +319,12 @@ export function VoiceCallModal({
 
   useEffect(() => {
     if (!visible || callStatus === 'connected') {
+      if (!externalStatus) stopCallSound('ringing');
       return;
+    }
+
+    if (!externalStatus) {
+      void playCallSound('ringing');
     }
 
     const dotInterval = setInterval(() => {
@@ -326,8 +333,9 @@ export function VoiceCallModal({
 
     return () => {
       clearInterval(dotInterval);
+      if (!externalStatus) stopCallSound('ringing');
     };
-  }, [visible, callStatus]);
+  }, [visible, callStatus, externalStatus]);
 
   const formatTimer = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -342,6 +350,8 @@ export function VoiceCallModal({
 
   if (!visible) return null;
 
+  const resolvedBackdropUrl = normalizeServerMediaUrl(callerAvatarUrl) || callerAvatarUrl;
+
   return (
     <Modal
       visible={visible}
@@ -351,17 +361,20 @@ export function VoiceCallModal({
     >
       <View style={[styles.container, { backgroundColor: colors.canvasBackground || (colors.scheme === 'light' ? '#E6E1D7' : '#0D161C') }]}>
         <View style={[styles.curvedMainScreen, compact && styles.curvedMainScreenCompact]}>
-          {/* Ambient Avatar Background (Water-like effect) */}
-          <Image
-            source={{ uri: callerAvatarUrl }}
-            style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.2 }] }]}
-            contentFit="cover"
-            blurRadius={80}
-          />
-          {/* Dark overlay to keep text readable */}
+          {/* Ambient Avatar Background (Blurred profile photo) */}
+          {resolvedBackdropUrl ? (
+            <Image
+              source={{ uri: resolvedBackdropUrl }}
+              style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.18 }] }]}
+              contentFit="cover"
+              blurRadius={28}
+              cachePolicy="memory-disk"
+            />
+          ) : null}
+          {/* Soft dark scrim so blurred photo shows through while keeping text readable */}
           <View
             pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11, 15, 20, 0.75)' }]}
+            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11, 15, 20, 0.48)' }]}
           />
 
           {/* Top Video Switch Prompt Banner */}

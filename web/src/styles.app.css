@@ -8475,8 +8475,9 @@ button.is-loading:disabled {
 
 .call-pill {
   position: fixed;
-  top: 16px;
-  right: 22px;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 88;
   display: inline-flex;
   align-items: center;

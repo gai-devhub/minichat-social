@@ -1,18 +1,24 @@
-let sharedAudioContext: AudioContext | null = null;
 let activePreviewAudio: HTMLAudioElement | null = null;
 
 export const COFFEE_RINGTONES = [
-  { id: 'bell', label: 'Classic Bell' },
-  { id: 'chime', label: 'Chime' },
-  { id: 'marimba', label: 'Marimba' },
-  { id: 'sparkle', label: 'Sparkle' },
-  { id: 'glow', label: 'Glow' },
-  { id: 'breeze', label: 'Breeze' },
-  { id: 'ripple', label: 'Ripple' },
-  { id: 'echo', label: 'Echo' },
-  { id: 'pop', label: 'Pop' },
-  { id: 'digital', label: 'Digital' },
   { id: 'default', label: 'Default' },
+  { id: 'aurora', label: 'Aurora' },
+  { id: 'bell', label: 'Bell' },
+  { id: 'breeze', label: 'Breeze' },
+  { id: 'chime', label: 'Chime' },
+  { id: 'crystal', label: 'Crystal' },
+  { id: 'digital', label: 'Digital' },
+  { id: 'droplet', label: 'Droplet' },
+  { id: 'echo', label: 'Echo' },
+  { id: 'feather', label: 'Feather' },
+  { id: 'glow', label: 'Glow' },
+  { id: 'harmony', label: 'Harmony' },
+  { id: 'kalimba', label: 'Kalimba' },
+  { id: 'marimba', label: 'Marimba' },
+  { id: 'pop', label: 'Pop' },
+  { id: 'pulse', label: 'Pulse' },
+  { id: 'ripple', label: 'Ripple' },
+  { id: 'sparkle', label: 'Sparkle' },
 ] as const;
 
 export const COFFEE_ALERT_PATTERNS = [
@@ -43,8 +49,8 @@ export function playCoffeeRingtone(ringtoneId?: string): void {
       activePreviewAudio.pause();
       activePreviewAudio.currentTime = 0;
     }
-    const audio = new Audio(`./audio/${id}.wav`);
-    audio.volume = 0.6;
+    const audio = new Audio(`/audio/${id}.wav`);
+    audio.volume = 0.65;
     activePreviewAudio = audio;
     void audio.play().catch(() => {});
   } catch {
@@ -63,57 +69,27 @@ function isAudioFeedbackEnabled(): boolean {
   }
 }
 
-function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  if (sharedAudioContext) return sharedAudioContext;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return null;
-  sharedAudioContext = new AudioCtx();
-  return sharedAudioContext;
-}
+let activeCueAudio: HTMLAudioElement | null = null;
 
 /**
- * Play a subtle synthesized audio cue for sent or received messages when enabled.
+ * Play a subtle system audio cue for sent or received messages when enabled.
  */
 export function playMessageCue(kind: 'sent' | 'received'): void {
   if (!isAudioFeedbackEnabled()) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  if (ctx.state === 'suspended') {
-    void ctx.resume().catch(() => {});
-  }
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
 
   try {
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-
-    if (kind === 'sent') {
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(680, now + 0.065);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.04, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.09);
-    } else {
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.setValueAtTime(880, now + 0.045);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.045, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.125);
+    if (activeCueAudio) {
+      activeCueAudio.pause();
+      activeCueAudio.currentTime = 0;
     }
+    const audio = new Audio(kind === 'sent' ? '/audio/pop.wav' : '/audio/default.wav');
+    audio.volume = kind === 'sent' ? 0.36 : 0.52;
+    activeCueAudio = audio;
+    void audio.play().catch(() => {
+      // Ignore autoplay errors before first user gesture
+    });
   } catch {
-    // Ignore audio synthesis errors (e.g. autoplay policy before user gesture)
+    // Ignore audio playback errors
   }
 }
