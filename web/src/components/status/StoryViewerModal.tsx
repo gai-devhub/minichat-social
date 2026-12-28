@@ -1,42 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  CheckCheck,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  Heart,
-  HeartOff,
-  Loader2,
-  MessageCircle,
-  Pause,
-  Play,
-  Send,
-  Smile,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { Avatar } from '../common/Avatar';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '../common/Toast';
-import { VoiceMessagePlayer } from '../chat/VoiceMessagePlayer';
-import { CustomVideoPlayer } from '../chat/CustomVideoPlayer';
-import { relativeTime } from '../../lib/format';
-import { ensureStatusFontsLoaded, resolveStatusFontCss } from '../../hooks/useFonts';
+import { ensureStatusFontsLoaded } from '../../hooks/useFonts';
 import type { StatusStory } from '../../lib/types';
 import { replyToStory } from '../../services/status';
-import { isImagePreloaded, markImageLoaded, preloadImage, preloadVideo } from '../../services/mediaPreload';
+import { isImagePreloaded, preloadImage, preloadVideo } from '../../services/mediaPreload';
 import { resolveMediaUrl } from '../../services/upload';
+import { STORY_DURATION_MS, type StoryDrawerMode, type StoryUserGroup } from './viewer/constants';
+import { StoryViewerHeader } from './viewer/StoryViewerHeader';
+import { StoryAmbientBackground, StoryMediaCanvas } from './viewer/StoryMediaCanvas';
+import { StoryViewerFooter } from './viewer/StoryViewerFooter';
+import { StoryActivityDrawer } from './viewer/StoryActivityDrawer';
 
-export interface StoryUserGroup {
-  userId: string;
-  userName: string;
-  userAvatar?: string | null;
-  stories: StatusStory[];
-  hasUnviewed: boolean;
-}
-
-const STORY_DURATION_MS = 6000;
-const QUICK_EMOJIS = ['😀', '😂', '❤️', '🔥', '👏', '🙌', '😍', '🎉', '✨', '👍'];
+export type { StoryUserGroup };
 
 export function StoryViewerModal({
   open,
@@ -66,7 +42,7 @@ export function StoryViewerModal({
   const [storyIndex, setStoryIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [drawer, setDrawer] = useState<'viewers' | 'likes' | 'comments' | null>(null);
+  const [drawer, setDrawer] = useState<StoryDrawerMode>(null);
   const [replyText, setReplyText] = useState('');
   const [replyFocused, setReplyFocused] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
@@ -287,388 +263,71 @@ export function StoryViewerModal({
         className="story-viewer__card"
         style={{ backgroundColor: hasVisualMedia ? '#0a0f14' : (activeStory.bg_color || '#182830') }}
       >
-        {activeImageUrl && (
-          <img
-            src={activeImageUrl}
-            alt=""
-            aria-hidden="true"
-            className={`media-modal__ambient-bg${mediaReady ? ' is-loaded' : ' is-loading'}`}
-          />
-        )}
-        {!activeImageUrl && activeVideoUrl && (
-          <video
-            src={`${activeVideoUrl}#t=0.1`}
-            muted
-            preload="auto"
-            playsInline
-            aria-hidden="true"
-            className={`media-modal__ambient-bg${mediaReady ? ' is-loaded' : ' is-loading'}`}
-          />
-        )}
-        <header className="story-viewer__head">
-          <div className="story-viewer__user">
-            <Avatar name={activeGroup.userName} src={activeGroup.userAvatar} size="sm" />
-            <div>
-              <strong>{isMine ? 'Me' : activeGroup.userName}</strong>
-              <span>{activeStory.time_ago || relativeTime(activeStory.created_at)}</span>
-            </div>
-          </div>
-          <div className="story-viewer__head-actions">
-            <button
-              type="button"
-              className="story-viewer__icon-btn"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? 'Resume' : 'Pause'}
-              title={paused ? 'Resume' : 'Pause'}
-            >
-              {paused ? <Play size={15} /> : <Pause size={15} />}
-            </button>
-            {isMine && (
-              <button
-                type="button"
-                className="story-viewer__icon-btn is-danger"
-                onClick={() => void onDeleteStory(activeStory)}
-                aria-label="Delete status"
-                title="Delete status"
-              >
-                <Trash2 size={15} />
-              </button>
-            )}
-            <button type="button" className="story-viewer__icon-btn" onClick={onClose} aria-label="Close">
-              <X size={17} />
-            </button>
-          </div>
-        </header>
+        <StoryAmbientBackground
+          activeImageUrl={activeImageUrl}
+          activeVideoUrl={activeVideoUrl}
+          mediaReady={mediaReady}
+        />
 
-        <div className="story-viewer__stage">
-          <button type="button" className="story-viewer__tap story-viewer__tap--left" onClick={goPrev} aria-label="Previous" />
-          <button type="button" className="story-viewer__tap story-viewer__tap--right" onClick={goNext} aria-label="Next" />
+        <StoryViewerHeader
+          activeGroup={activeGroup}
+          activeStory={activeStory}
+          isMine={isMine}
+          paused={paused}
+          onTogglePause={() => setPaused((p) => !p)}
+          onDeleteStory={() => void onDeleteStory(activeStory)}
+          onClose={onClose}
+        />
 
-          {activeImageUrl && (
-            <img
-              key={activeImageUrl}
-              src={activeImageUrl}
-              alt="Status"
-              decoding="async"
-              className={`story-viewer__media${mediaReady ? ' is-loaded' : ' is-loading'}`}
-              onLoad={() => {
-                markImageLoaded(activeImageUrl);
-                setLoadedMediaKey(activeImageUrl);
-              }}
-              onError={() => setLoadedMediaKey(activeImageUrl)}
-            />
-          )}
-          {activeVideoUrl && (
-            <CustomVideoPlayer
-              key={activeVideoUrl}
-              src={activeVideoUrl}
-              className="story-viewer__media"
-              autoPlay
-              showProgress={false}
-              preload="auto"
-              paused={isPlaybackPaused}
-              onReady={() => setLoadedMediaKey(activeVideoUrl)}
-              onProgress={setProgress}
-              onEnded={goNext}
-            />
-          )}
-          {activeStory.audio_url && (
-            <div className="story-viewer__audio-wrap">
-              <VoiceMessagePlayer src={resolveMediaUrl(activeStory.audio_url)} />
-            </div>
-          )}
-          {activeStory.text && !activeStory.image_url && !activeStory.video_url && !activeStory.audio_url && (
-            <p
-              className="story-viewer__text"
-              style={{ fontFamily: resolveStatusFontCss(activeStory.font_family) }}
-            >
-              {activeStory.text}
-            </p>
-          )}
-        </div>
+        <StoryMediaCanvas
+          activeStory={activeStory}
+          activeImageUrl={activeImageUrl}
+          activeVideoUrl={activeVideoUrl}
+          mediaReady={mediaReady}
+          isPlaybackPaused={isPlaybackPaused}
+          onPrev={goPrev}
+          onNext={goNext}
+          onMediaLoaded={setLoadedMediaKey}
+          onProgress={setProgress}
+        />
 
-        <footer className="story-viewer__foot">
-          {activeStory.text && (activeStory.image_url || activeStory.video_url || activeStory.audio_url) && (
-            <p
-              className="story-viewer__caption"
-              style={{ fontFamily: resolveStatusFontCss(activeStory.font_family) }}
-            >
-              {activeStory.text}
-            </p>
-          )}
-          <div className="story-viewer__stats">
-            {isMine && (
-              <button type="button" className="story-viewer__stat-btn" onClick={() => setDrawer(drawer === 'viewers' ? null : 'viewers')}>
-                <Eye size={15} />
-                <span>{activeStory.views_count} views</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className={`story-viewer__stat-btn${(isMine ? activeStory.likes_count > 0 : activeStory.is_liked) ? ' is-liked' : ''}`}
-              onClick={() => {
-                if (isMine) {
-                  setDrawer(drawer === 'likes' ? null : 'likes');
-                } else {
-                  void onToggleLike(activeStory);
-                }
-              }}
-            >
-              <Heart
-                size={15}
-                fill={(isMine ? activeStory.likes_count > 0 : activeStory.is_liked) ? 'currentColor' : 'none'}
-              />
-              <span>{activeStory.likes_count}</span>
-            </button>
-
-            <button type="button" className="story-viewer__stat-btn" onClick={() => setDrawer(drawer === 'comments' ? null : 'comments')}>
-              <MessageCircle size={15} />
-              <span>{activeStory.comments.length}</span>
-            </button>
-
-            <div
-              className="story-viewer__ring"
-              aria-label={`Status ${storyIndex + 1} of ${activeGroup.stories.length}`}
-            >
-              <svg viewBox="0 0 38 38" className="story-viewer__ring-svg" aria-hidden="true">
-                {(() => {
-                  const count = activeGroup.stories.length;
-                  const radius = 16;
-                  const circumference = 2 * Math.PI * radius;
-                  const gapLength = count > 1 ? 4.5 : 0;
-                  const segmentLength = Math.max(2, (circumference - count * gapLength) / count);
-                  const gapDeg = (gapLength / circumference) * 360;
-
-                  return activeGroup.stories.map((story, idx) => {
-                    const startAngle = -90 + (idx * 360) / count + gapDeg / 2;
-                    const fillRatio =
-                      idx < storyIndex ? 1 : idx === storyIndex ? Math.min(1, Math.max(0, progress / 100)) : 0;
-                    const fillLength = segmentLength * fillRatio;
-
-                    return (
-                      <g key={story.id} transform={`rotate(${startAngle} 19 19)`}>
-                        <circle
-                          cx="19"
-                          cy="19"
-                          r={radius}
-                          fill="none"
-                          stroke="rgba(255, 255, 255, 0.28)"
-                          strokeWidth="2.6"
-                          strokeLinecap="round"
-                          strokeDasharray={`${segmentLength} ${circumference}`}
-                        />
-                        {fillLength > 0 && (
-                          <circle
-                            cx="19"
-                            cy="19"
-                            r={radius}
-                            fill="none"
-                            stroke="#ffffff"
-                            strokeWidth="2.6"
-                            strokeLinecap="round"
-                            strokeDasharray={`${fillLength} ${circumference}`}
-                          />
-                        )}
-                      </g>
-                    );
-                  });
-                })()}
-              </svg>
-              <span className="story-viewer__ring-label">
-                {activeGroup.stories.length > 1 ? `${storyIndex + 1}/${activeGroup.stories.length}` : '1'}
-              </span>
-            </div>
-          </div>
-
-          {!isMine && activeStory.allow_comments && (
-            <form className="story-viewer__reply" onSubmit={(e) => void submitReply(e)}>
-              <div className="story-viewer__reply-box">
-                <input
-                  type="text"
-                  className="story-viewer__reply-input"
-                  placeholder="Write a reply..."
-                  value={replyText}
-                  onFocus={() => setReplyFocused(true)}
-                  onBlur={() => setReplyFocused(false)}
-                  onChange={(e) => setReplyText(e.target.value)}
-                />
-                <div className="composer__emoji-wrap">
-                  {emojiOpen && (
-                    <div className="composer__emoji-popover" role="dialog" aria-label="Emoji picker">
-                      {QUICK_EMOJIS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          className="composer__emoji-option"
-                          onClick={() => {
-                            setReplyText((prev) => `${prev}${emoji}`);
-                            setEmojiOpen(false);
-                          }}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="media-modal__caption-emoji"
-                    onClick={() => setEmojiOpen((o) => !o)}
-                    aria-label="Emoji"
-                  >
-                    <Smile size={17} />
-                  </button>
-                </div>
-              </div>
-              <button type="submit" className={`story-viewer__send${sendingReply ? ' is-loading' : ''}`} disabled={!replyText.trim() || sendingReply} aria-label="Send reply">
-                {sendingReply ? <Loader2 size={16} className="btn-spin" /> : <Send size={16} />}
-              </button>
-            </form>
-          )}
-        </footer>
+        <StoryViewerFooter
+          activeStory={activeStory}
+          stories={activeGroup.stories}
+          storyIndex={storyIndex}
+          progress={progress}
+          isMine={isMine}
+          replyText={replyText}
+          sendingReply={sendingReply}
+          emojiOpen={emojiOpen}
+          onToggleDrawer={(target) => setDrawer(drawer === target ? null : target)}
+          onToggleLike={() => void onToggleLike(activeStory)}
+          onReplyTextChange={setReplyText}
+          onReplyFocusChange={setReplyFocused}
+          onToggleEmoji={() => setEmojiOpen((o) => !o)}
+          onPickEmoji={(emoji) => {
+            setReplyText((prev) => `${prev}${emoji}`);
+            setEmojiOpen(false);
+          }}
+          onSubmitReply={submitReply}
+        />
 
         {drawer && (
-          <div
-            className="profile-drawer-backdrop notifications-drawer-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={drawer}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setDrawer(null);
+          <StoryActivityDrawer
+            drawer={drawer}
+            activeStory={activeStory}
+            commentText={commentText}
+            sendingComment={sendingComment}
+            commentEmojiOpen={commentEmojiOpen}
+            onClose={() => setDrawer(null)}
+            onCommentTextChange={setCommentText}
+            onToggleCommentEmoji={() => setCommentEmojiOpen((o) => !o)}
+            onPickCommentEmoji={(emoji) => {
+              setCommentText((prev) => `${prev}${emoji}`);
+              setCommentEmojiOpen(false);
             }}
-          >
-            <aside className="profile-drawer notifications-drawer">
-              <div className="notifications-drawer__header">
-                <div className="story-viewer__drawer-title">
-                  {drawer === 'likes' && (
-                    <span className="story-viewer__drawer-badge is-likes">
-                      <Heart size={14} fill="currentColor" />
-                    </span>
-                  )}
-                  {drawer === 'viewers' && (
-                    <span className="story-viewer__drawer-badge is-views">
-                      <Eye size={14} />
-                    </span>
-                  )}
-                  <div>
-                    <h2>
-                      {drawer === 'viewers'
-                        ? `Viewed by (${activeStory.viewers.length})`
-                        : drawer === 'likes'
-                          ? `Liked by (${activeStory.likers.length})`
-                          : `Comments (${activeStory.comments.length})`}
-                    </h2>
-                    {drawer === 'likes' && (
-                      <span className="story-viewer__drawer-sub">
-                        Only you can see reactions on your status updates.
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="notifications-drawer__body story-drawer__body">
-                <div className="story-viewer__drawer-list">
-                  {drawer === 'viewers' && (
-                    activeStory.viewers.length ? activeStory.viewers.map((v) => (
-                      <div key={v.id} className="story-viewer__drawer-row">
-                        <Avatar name={v.name} src={v.avatar} size="xs" />
-                        <div className="story-viewer__drawer-info">
-                          <strong>{v.name}</strong>
-                          <span>{v.time}</span>
-                        </div>
-                        <span className="story-viewer__drawer-check" aria-hidden="true">
-                          <CheckCheck size={14} />
-                        </span>
-                      </div>
-                    )) : (
-                      <div className="story-viewer__drawer-empty-state">
-                        <EyeOff size={28} />
-                        <p>No views yet on this status.</p>
-                      </div>
-                    )
-                  )}
-                  {drawer === 'likes' && (
-                    activeStory.likers.length ? activeStory.likers.map((l) => (
-                      <div key={l.id} className="story-viewer__drawer-row">
-                        <Avatar name={l.name} src={l.avatar} size="xs" />
-                        <div className="story-viewer__drawer-info">
-                          <strong>{l.name}</strong>
-                          <span>{l.time}</span>
-                        </div>
-                      </div>
-                    )) : (
-                      <div className="story-viewer__drawer-empty-state">
-                        <HeartOff size={28} />
-                        <p>No likes yet on this status.</p>
-                      </div>
-                    )
-                  )}
-                  {drawer === 'comments' && (
-                    activeStory.comments.length ? activeStory.comments.map((c) => (
-                      <div key={c.id} className="story-viewer__drawer-row">
-                        <Avatar name={c.author} src={c.avatar} size="xs" />
-                        <div className="story-viewer__drawer-info">
-                          <strong>{c.author}</strong>
-                          <span>{c.text}</span>
-                        </div>
-                      </div>
-                    )) : (
-                      <div className="story-viewer__drawer-empty-state">
-                        <MessageCircle size={28} />
-                        <p>No comments yet. Be the first to comment!</p>
-                      </div>
-                    )
-                  )}
-                </div>
-
-                {drawer === 'comments' && activeStory.allow_comments && (
-                  <form className="story-viewer__reply" onSubmit={(e) => void submitComment(e)}>
-                    <div className="story-viewer__reply-box">
-                      <input
-                        type="text"
-                        className="story-viewer__reply-input"
-                        placeholder="Add a comment..."
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                      />
-                      <div className="composer__emoji-wrap">
-                        {commentEmojiOpen && (
-                          <div className="composer__emoji-popover" role="dialog" aria-label="Emoji picker">
-                            {QUICK_EMOJIS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                className="composer__emoji-option"
-                                onClick={() => {
-                                  setCommentText((prev) => `${prev}${emoji}`);
-                                  setCommentEmojiOpen(false);
-                                }}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          className="media-modal__caption-emoji"
-                          onClick={() => setCommentEmojiOpen((o) => !o)}
-                          aria-label="Emoji"
-                        >
-                          <Smile size={17} />
-                        </button>
-                      </div>
-                    </div>
-                    <button type="submit" className={`story-viewer__send${sendingComment ? ' is-loading' : ''}`} disabled={!commentText.trim() || sendingComment} aria-label="Send comment">
-                      {sendingComment ? <Loader2 size={16} className="btn-spin" /> : <Send size={16} />}
-                    </button>
-                  </form>
-                )}
-              </div>
-            </aside>
-          </div>
+            onSubmitComment={submitComment}
+          />
         )}
       </div>
 
