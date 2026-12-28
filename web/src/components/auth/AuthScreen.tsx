@@ -1275,27 +1275,6 @@ export function AuthScreen() {
                         >
                           Forgot password?
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (identifier.includes('@')) setOtpEmail(identifier.trim().toLowerCase());
-                            setOtpStep('email');
-                            setError(undefined);
-                            setLoginPhase('idle');
-                            setMode('otp');
-                          }}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            color: 'var(--primary)',
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Sign in with email code
-                        </button>
                       </div>
                     </form>
                   )}
@@ -1407,86 +1386,85 @@ export function AuthScreen() {
                 flexWrap: 'wrap',
               }}
             >
-              <span>{mode === 'qr' ? 'Prefer email sign-in?' : 'Have your mobile device handy?'}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode((m) => (m === 'qr' ? 'login' : 'qr'));
-                  setError(undefined);
-                  setLoginPhase('idle');
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  padding: 0,
-                  color: 'var(--primary)',
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{mode === 'qr' ? 'Log in with password' : 'Log in with QR code'}</span>
-                <ChevronRight size={15} />
-              </button>
-              {mode === 'qr' && (
-                <>
-                  <span style={{ opacity: 0.4 }}>·</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpStep('email');
-                      setError(undefined);
-                      setLoginPhase('idle');
-                      setMode('otp');
-                    }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      color: 'var(--primary)',
-                      fontSize: 13.5,
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 3,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>Email code</span>
-                    <ChevronRight size={15} />
-                  </button>
-                </>
+              <span>Prefer another way?</span>
+              {mode !== 'qr' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(undefined);
+                    setLoginPhase('idle');
+                    setMode('qr');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: 'var(--primary)',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>Log in with QR code</span>
+                  <ChevronRight size={15} />
+                </button>
               )}
-              {(mode === 'otp' || mode === 'reset') && (
-                <>
-                  <span style={{ opacity: 0.4 }}>·</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(undefined);
-                      setLoginPhase('idle');
-                      setMode('login');
-                    }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      color: 'var(--primary)',
-                      fontSize: 13.5,
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 3,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>Use password</span>
-                    <ChevronRight size={15} />
-                  </button>
-                </>
+              {mode !== 'qr' && <span style={{ opacity: 0.4 }}>·</span>}
+              {mode !== 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(undefined);
+                    setLoginPhase('idle');
+                    setMode('login');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: 'var(--primary)',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>Log in with password</span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              {mode === 'qr' && <span style={{ opacity: 0.4 }}>·</span>}
+              {mode !== 'otp' && mode !== 'reset' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (identifier.includes('@')) setOtpEmail(identifier.trim().toLowerCase());
+                    setOtpStep('email');
+                    setError(undefined);
+                    setLoginPhase('idle');
+                    setMode('otp');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: 'var(--primary)',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>Log in with email code</span>
+                  <ChevronRight size={15} />
+                </button>
               )}
             </div>
           )}
