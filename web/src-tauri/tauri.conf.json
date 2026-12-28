@@ -37,7 +37,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../public/images/icons/*.png": "icons/"
+      "icons/dock/*.png": "icons/"
     },
     "macOS": {
       "minimumSystemVersion": "10.15"

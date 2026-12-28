@@ -1517,13 +1517,12 @@ export function AuthScreen() {
         }}
       >
         <span>
-          ©
-          {CURRENT_YEAR}
-          {' '}
-          MiniChat
+          © {CURRENT_YEAR} JI Corp. All rights reserved.
         </span>
         <span>·</span>
         <span>MiniChat</span>
+        <span>·</span>
+        <span>Version 1.0.0</span>
         <span>·</span>
         <span>Terms &amp; Privacy</span>
       </footer>
