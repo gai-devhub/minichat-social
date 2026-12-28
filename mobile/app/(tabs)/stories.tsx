@@ -290,7 +290,7 @@ export default function StoriesScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Top Header with 4-Bar SegmentedFilter + Create Button */}
-      <View style={[styles.header, { paddingTop: topInset, paddingBottom: compact ? 2 : 4 }]}>
+      <View style={[styles.header, { paddingTop: topInset + (compact ? 6 : 12), paddingBottom: compact ? 2 : 4 }]}>
         <View>
           <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>DISCOVER &amp; MOMENTS</Text>
           <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>Stories</Text>

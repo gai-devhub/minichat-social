@@ -621,7 +621,7 @@ export default function StatusManagementScreen() {
       >
         <SafeAreaView
           style={[styles.modalScreen, { backgroundColor: canvasBackground }]}
-          edges={['top', 'bottom']}
+          edges={emojiVisible ? ['top'] : ['top', 'bottom']}
         >
           {isEditingTextStatus ? (
             /* ================= EDIT TEXT STATUS (LIKE CREATE STATUS) ================= */

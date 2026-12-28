@@ -431,18 +431,16 @@ export function StatusMediaPreviewModal({
             </Pressable>
           </View>
         </View>
-        <View style={{ paddingBottom: emojiPickerVisible ? bottomInset : 0 }}>
-          <EmojiKeyboardDrawer
-            visible={emojiPickerVisible}
-            activeAccent={colors.primary}
-            onInsertEmoji={(emoji) => onChangeCaption(activeIndex, `${captions[activeIndex] || ''}${emoji}`)}
-            onBackspace={() => {
-              const chars = Array.from(captions[activeIndex] || '');
-              chars.pop();
-              onChangeCaption(activeIndex, chars.join(''));
-            }}
-          />
-        </View>
+        <EmojiKeyboardDrawer
+          visible={emojiPickerVisible}
+          activeAccent={colors.primary}
+          onInsertEmoji={(emoji) => onChangeCaption(activeIndex, `${captions[activeIndex] || ''}${emoji}`)}
+          onBackspace={() => {
+            const chars = Array.from(captions[activeIndex] || '');
+            chars.pop();
+            onChangeCaption(activeIndex, chars.join(''));
+          }}
+        />
       </KeyboardAvoidingView>
     </View>
   );

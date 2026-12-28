@@ -261,6 +261,57 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [call?.status]);
 
+  // Auto-end outgoing call if unanswered after 45 seconds
+  useEffect(() => {
+    if (!call || call.status !== 'ringing') return;
+
+    const ringingCallId = call.id;
+    const timer = setTimeout(() => {
+      const current = callRef.current;
+      if (!current || current.id !== ringingCallId || current.status !== 'ringing') return;
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      sendWebSocketMessage({
+        type: 'call_end',
+        call_id: current.id,
+        conversation_id: current.conversationId,
+        target_id: current.callerHandle || current.callerName,
+        duration_seconds: 0,
+        reason: 'no_answer',
+      });
+
+      if (
+        current.conversationId &&
+        !current.isIncoming &&
+        !loggedCallIdsRef.current.has(current.id)
+      ) {
+        loggedCallIdsRef.current.add(current.id);
+        logCall(current.conversationId, current.type, 0);
+      }
+
+      callRef.current = null;
+      setCall(null);
+      setIncomingCall(null);
+      setVideoSwitchRequest(null);
+      setIsVideoSwitchPending(false);
+      setIsMinimized(false);
+    }, 45_000);
+
+    return () => clearTimeout(timer);
+  }, [call?.id, call?.status, logCall, sendWebSocketMessage]);
+
+  // Safety-net: auto-dismiss incoming call if unanswered after 45 seconds
+  useEffect(() => {
+    if (!incomingCall) return;
+
+    const ringingIncomingId = incomingCall.id;
+    const timer = setTimeout(() => {
+      setIncomingCall((prev) => (prev?.id === ringingIncomingId ? null : prev));
+    }, 47_000);
+
+    return () => clearTimeout(timer);
+  }, [incomingCall?.id]);
+
   // Start outgoing call via backend WebSocket
   const startCall = (params: StartCallParams) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
