@@ -17,7 +17,8 @@ fn resolve_icon_path(app: &tauri::AppHandle, icon_id: &str) -> Option<PathBuf> {
         candidates.push(res_dir.join("images").join("icons").join(&filename));
         candidates.push(res_dir.join(&filename));
     }
-    // Dev mode fallbacks relative to web/src-tauri
+    // Dev mode fallbacks relative to web/src-tauri (prefer macOS HIG squircle dock icons)
+    candidates.push(PathBuf::from("icons/dock").join(&filename));
     candidates.push(PathBuf::from("../public/images/icons").join(&filename));
     candidates.push(PathBuf::from("../dist/images/icons").join(&filename));
 
@@ -44,8 +45,32 @@ fn apply_macos_dock_icon(png_bytes: &[u8]) -> bool {
     true
 }
 
+#[cfg(target_os = "macos")]
+fn reset_macos_dock_icon() -> bool {
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::MainThreadMarker;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return false;
+    };
+    let ns_app = NSApplication::sharedApplication(mtm);
+    unsafe {
+        ns_app.setApplicationIconImage(None);
+    }
+    true
+}
+
 #[tauri::command]
 fn set_app_icon(app: tauri::AppHandle, icon_id: String) -> bool {
+    #[cfg(target_os = "macos")]
+    if icon_id == "classic" || icon_id == "default" {
+        let app_clone = app.clone();
+        let _ = app_clone.run_on_main_thread(move || {
+            let _ = reset_macos_dock_icon();
+        });
+        return true;
+    }
+
     let Some(path) = resolve_icon_path(&app, &icon_id) else {
         return false;
     };
