@@ -367,7 +367,7 @@ export function ChangePasswordPanel() {
   return (
     <div className="stack">
       <SettingsGroup
-        title="Update Password"
+        title="Change Password"
         description={
           step === 'email'
             ? 'Enter your email address to receive a 6-digit verification code.'

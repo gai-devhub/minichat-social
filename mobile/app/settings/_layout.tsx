@@ -44,7 +44,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="language" options={{ title: 'Language' }} />
       <Stack.Screen name="linked-devices" options={{ title: 'Linked Devices' }} />
       <Stack.Screen name="scan-qr" options={{ title: 'Link New Device' }} />
-      <Stack.Screen name="change-password" options={{ title: 'Change Password' }} />
+      <Stack.Screen name="change-password" options={{ title: 'Set / Change Password' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="privacy-settings" options={{ title: 'Privacy Settings' }} />
       <Stack.Screen name="data-settings" options={{ title: 'Data and Storage' }} />
