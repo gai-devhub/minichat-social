@@ -2288,8 +2288,12 @@ def request_auth_otp(
             channel="email",
             identifier=normalized,
             name=(
-                (existing_user.full_name or existing_user.username)
-                if (existing_user and (existing_user.full_name or "").strip() != "MiniChat User")
+                existing_user.username
+                if (
+                    existing_user
+                    and (existing_user.full_name or "").strip() != "MiniChat User"
+                    and existing_user.username
+                )
                 else None
             ),
             expire_minutes=10,
@@ -2324,7 +2328,14 @@ def request_auth_otp(
                 code=code,
                 channel="phone",
                 identifier=normalized,
-                name=existing_user.full_name or existing_user.username,
+                name=(
+                    existing_user.username
+                    if (
+                        (existing_user.full_name or "").strip() != "MiniChat User"
+                        and existing_user.username
+                    )
+                    else None
+                ),
                 expire_minutes=10,
                 purpose="login",
             )

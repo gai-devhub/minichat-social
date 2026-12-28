@@ -25,7 +25,7 @@ import {
   restoreFromBackupEnvelope,
 } from '@/services/chatBackupService';
 
-const DOT_COUNT = 6;
+const DOT_COUNT = 11;
 
 type RestorePhase = 'restoring' | 'done' | 'error';
 
@@ -39,13 +39,15 @@ export default function RestoringBackupScreen() {
   const [statusLabel, setStatusLabel] = useState('Preparing backup...');
   const [summaryText, setSummaryText] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [progressPercent, setProgressPercent] = useState(12);
 
-  // Animated values for the 6 connecting dots (cloud -> phone)
-  const dotAnims = useRef(
+  // Animated values for the connecting dots (cloud -> phone)
+  const dotAnimsRef = useRef<Animated.Value[]>(
     Array.from({ length: DOT_COUNT }, () => new Animated.Value(0))
-  ).current;
-  const progressAnim = useRef(new Animated.Value(0.12)).current;
+  );
+  if (dotAnimsRef.current.length !== DOT_COUNT) {
+    dotAnimsRef.current = Array.from({ length: DOT_COUNT }, () => new Animated.Value(0));
+  }
+  const dotAnims = dotAnimsRef.current;
   const doneScale = useRef(new Animated.Value(0.85)).current;
 
   // Animate connecting dots in a continuous left-to-right wave while restoring
@@ -75,20 +77,20 @@ export default function RestoringBackupScreen() {
     const waveAnimations = dotAnims.map((anim, index) =>
       Animated.loop(
         Animated.sequence([
-          Animated.delay(index * 130),
+          Animated.delay(index * 80),
           Animated.timing(anim, {
             toValue: 1,
-            duration: 320,
+            duration: 280,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true,
           }),
           Animated.timing(anim, {
             toValue: 0,
-            duration: 360,
+            duration: 320,
             easing: Easing.in(Easing.quad),
             useNativeDriver: true,
           }),
-          Animated.delay(Math.max(0, (DOT_COUNT - 1 - index) * 130 + 180)),
+          Animated.delay(Math.max(0, (DOT_COUNT - 1 - index) * 80 + 160)),
         ])
       )
     );
@@ -99,16 +101,6 @@ export default function RestoringBackupScreen() {
     };
   }, [phase, dotAnims, doneScale]);
 
-  // Smoothly animate progress bar width
-  useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: progressPercent / 100,
-      duration: 380,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [progressPercent, progressAnim]);
-
   const runRestore = useCallback(async () => {
     if (!job) {
       router.replace('/auth/restore-backup' as any);
@@ -117,7 +109,6 @@ export default function RestoringBackupScreen() {
 
     setPhase('restoring');
     setErrorMessage('');
-    setProgressPercent(14);
     setStatusLabel(
       job.backup.isEncrypted
         ? 'Decrypting end-to-end backup...'
@@ -128,12 +119,10 @@ export default function RestoringBackupScreen() {
 
     const step1 = setTimeout(() => {
       setStatusLabel('Transferring chats to your phone...');
-      setProgressPercent(46);
     }, 550);
 
     const step2 = setTimeout(() => {
       setStatusLabel('Restoring messages & contacts...');
-      setProgressPercent(78);
     }, 1150);
 
     const res = await restoreFromBackupEnvelope(
@@ -155,14 +144,26 @@ export default function RestoringBackupScreen() {
     const elapsed = Date.now() - startedAt;
     if (elapsed < 1600) {
       setStatusLabel('Finalizing your chats...');
-      setProgressPercent(92);
       await new Promise((resolve) => setTimeout(resolve, 1600 - elapsed));
     }
 
-    setProgressPercent(100);
+    const messagesCount = Math.max(res.restoredMessages ?? 0, job.backup.messagesCount ?? 0);
+    const conversationsCount = Math.max(
+      res.restoredConversations ?? 0,
+      job.backup.conversationsCount ?? 0
+    );
+    const payloadContacts = Array.isArray(job.backup.rawEnvelope?.payload?.contacts)
+      ? job.backup.rawEnvelope.payload.contacts.length
+      : 0;
+    const contactsCount = Math.max(res.restoredContacts ?? 0, payloadContacts);
+
+    const msgLabel = messagesCount === 1 ? 'message' : 'messages';
+    const chatLabel = conversationsCount === 1 ? 'chat' : 'chats';
+    const contactLabel = contactsCount === 1 ? 'contact' : 'contacts';
     setSummaryText(
-      res.message ||
-        `Restored ${res.restoredMessages ?? job.backup.messagesCount} messages across ${res.restoredConversations ?? job.backup.conversationsCount} chats.`
+      contactsCount > 0
+        ? `Restored ${messagesCount} ${msgLabel} across ${conversationsCount} ${chatLabel} and ${contactsCount} ${contactLabel}.`
+        : `Restored ${messagesCount} ${msgLabel} across ${conversationsCount} ${chatLabel}.`
     );
     setPhase('done');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -210,8 +211,71 @@ export default function RestoringBackupScreen() {
         },
       ]}
     >
+      {/* Header: Title & Status at the top */}
+      <View style={styles.headerSection}>
+        <Text style={[styles.title, { color: colors.foreground }]}>
+          {isDone
+            ? 'Backup restored'
+            : isError
+              ? 'Restore failed'
+              : 'Restoring backup'}
+        </Text>
+
+        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+          {isDone
+            ? summaryText
+            : isError
+              ? errorMessage
+              : statusLabel}
+        </Text>
+      </View>
+
       <View style={styles.centerContent}>
-        {/* Cloud -> Dots -> Phone Illustration */}
+        {/* Curved Dots Arc directly above Cloud -> Phone */}
+        <View style={styles.dotsArcContainer}>
+          {dotAnims.map((anim, idx) => {
+            const t = idx / Math.max(1, dotAnims.length - 1);
+            const curve = Math.sin(t * Math.PI);
+            const dotSize = 4 + curve * 5;
+            const arcY = -curve * 28 + (dotSize - 4) / 2;
+            const scale = anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.8, 1.35],
+            });
+            const opacity = isError
+              ? 0.35
+              : isDone
+                ? 1
+                : anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.22, 1],
+                  });
+
+            return (
+              <Animated.View
+                key={idx}
+                style={[
+                  styles.dot,
+                  {
+                    width: dotSize,
+                    height: dotSize,
+                    borderRadius: dotSize / 2,
+                    backgroundColor: isError
+                      ? colors.destructive
+                      : colors.primary,
+                    opacity,
+                    transform: [
+                      { translateY: arcY },
+                      { scale: isDone || isError ? 1 : scale },
+                    ],
+                  },
+                ]}
+              />
+            );
+          })}
+        </View>
+
+        {/* Cloud & Phone Icons */}
         <View style={styles.transferRow}>
           {/* Cloud Icon Badge */}
           <View
@@ -220,14 +284,10 @@ export default function RestoringBackupScreen() {
               {
                 backgroundColor: isError
                   ? colors.destructive + '14'
-                  : isDone
-                    ? '#22C55E16'
-                    : colors.primary + '16',
+                  : colors.primary + '16',
                 borderColor: isError
                   ? colors.destructive + '45'
-                  : isDone
-                    ? '#22C55E44'
-                    : colors.primary + '40',
+                  : colors.primary + '40',
               },
             ]}
           >
@@ -240,44 +300,8 @@ export default function RestoringBackupScreen() {
                     : 'cloud-outline'
               }
               size={34}
-              color={isError ? colors.destructive : isDone ? '#22C55E' : colors.primary}
+              color={isError ? colors.destructive : colors.primary}
             />
-          </View>
-
-          {/* Animated Connecting Dots */}
-          <View style={styles.dotsTrack}>
-            {dotAnims.map((anim, idx) => {
-              const scale = anim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.8, 1.35],
-              });
-              const opacity = isError
-                ? 0.35
-                : isDone
-                  ? 1
-                  : anim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.22, 1],
-                    });
-
-              return (
-                <Animated.View
-                  key={idx}
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: isError
-                        ? colors.destructive
-                        : isDone
-                          ? '#22C55E'
-                          : colors.primary,
-                      opacity,
-                      transform: [{ scale: isDone || isError ? 1 : scale }],
-                    },
-                  ]}
-                />
-              );
-            })}
           </View>
 
           {/* Phone Icon Badge */}
@@ -287,28 +311,24 @@ export default function RestoringBackupScreen() {
               {
                 backgroundColor: isError
                   ? colors.destructive + '14'
-                  : isDone
-                    ? '#22C55E16'
-                    : colors.primary + '16',
+                  : colors.primary + '16',
                 borderColor: isError
                   ? colors.destructive + '45'
-                  : isDone
-                    ? '#22C55E44'
-                    : colors.primary + '40',
+                  : colors.primary + '40',
               },
             ]}
           >
             <Ionicons
               name="phone-portrait-outline"
               size={34}
-              color={isError ? colors.destructive : isDone ? '#22C55E' : colors.primary}
+              color={isError ? colors.destructive : colors.primary}
             />
             {isDone && (
               <Animated.View
                 style={[
                   styles.checkOverlay,
                   {
-                    backgroundColor: '#22C55E',
+                    backgroundColor: colors.primary,
                     borderColor: colors.background,
                     transform: [{ scale: doneScale }],
                   },
@@ -329,69 +349,15 @@ export default function RestoringBackupScreen() {
             This Phone
           </Text>
         </View>
-
-        {/* Title & Status */}
-        <Text style={[styles.title, { color: colors.foreground }]}>
-          {isDone
-            ? 'Backup restored'
-            : isError
-              ? 'Restore failed'
-              : 'Restoring backup'}
-        </Text>
-
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          {isDone
-            ? summaryText
-            : isError
-              ? errorMessage
-              : statusLabel}
-        </Text>
-
-        {/* Progress Bar & File Metadata while Restoring */}
-        {!isError && (
-          <View style={styles.progressSection}>
-            <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
-              <Animated.View
-                style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: isDone ? '#22C55E' : colors.primary,
-                    width: progressAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ['0%', '100%'],
-                    }),
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.progressMetaRow}>
-              <Text style={[styles.progressMetaText, { color: colors.mutedForeground }]}>
-                {job
-                  ? `${job.backup.conversationsCount} chats · ${job.backup.messagesCount} messages`
-                  : ''}
-              </Text>
-              <Text
-                style={[
-                  styles.progressPercentText,
-                  { color: isDone ? '#22C55E' : colors.primary },
-                ]}
-              >
-                {progressPercent}%
-              </Text>
-            </View>
-
-            {job?.backup.sizeBytes ? (
-              <Text style={[styles.sizeText, { color: colors.mutedForeground }]}>
-                {job.backup.filename} · {formatBackupBytes(job.backup.sizeBytes)}
-              </Text>
-            ) : null}
-          </View>
-        )}
       </View>
 
       {/* Bottom Action Area */}
       <View style={styles.footer}>
+        {!isError && job?.backup.sizeBytes ? (
+          <Text style={[styles.sizeText, { color: colors.mutedForeground }]}>
+            {job.backup.filename} · {formatBackupBytes(job.backup.sizeBytes)}
+          </Text>
+        ) : null}
         {isDone ? (
           <Pressable
             onPress={handleContinue}
@@ -445,18 +411,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     justifyContent: 'space-between',
   },
-  centerContent: {
-    flex: 1,
-    justifyContent: 'center',
+  headerSection: {
     alignItems: 'center',
     width: '100%',
     maxWidth: 400,
     alignSelf: 'center',
+    paddingTop: 32,
+  },
+  centerContent: {
+    flex: 1,
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    paddingTop: 44,
+  },
+  dotsArcContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 300,
+    height: 36,
+    paddingHorizontal: 64,
+    marginBottom: 2,
   },
   transferRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     width: '100%',
     maxWidth: 300,
     marginBottom: 12,
@@ -480,13 +464,6 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dotsTrack: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 10,
   },
   dot: {
     width: 8,
@@ -519,35 +496,6 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlign: 'center',
     maxWidth: 320,
-    marginBottom: 28,
-  },
-  progressSection: {
-    width: '100%',
-    maxWidth: 320,
-    gap: 8,
-  },
-  progressTrack: {
-    width: '100%',
-    height: 6,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  progressMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  progressMetaText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 12.5,
-  },
-  progressPercentText: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 13,
   },
   sizeText: {
     fontFamily: 'Inter_400Regular',
