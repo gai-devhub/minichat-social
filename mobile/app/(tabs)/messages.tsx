@@ -482,8 +482,6 @@ export default function MessagesScreen() {
             colors.compactUi && { width: 38, height: 38, borderRadius: 19 },
             {
               backgroundColor: colors.card,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: colors.border,
               opacity: pressed ? 0.72 : 1,
             },
           ]}
@@ -499,15 +497,19 @@ export default function MessagesScreen() {
           }}
           style={({ pressed }) => [
             styles.aiBtn,
-            colors.compactUi && { width: 38, height: 38, borderRadius: 16 },
-            { backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 },
+            colors.compactUi && { width: 38, height: 38, borderRadius: 19 },
+            {
+              backgroundColor: colors.card,
+              opacity: pressed ? 0.72 : 1,
+            },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Open chat with Gil"
         >
           <Image
-            source={colors.scheme === 'dark' ? require('@/assets/ai/icon-white.png') : require('@/assets/ai/icon-black.png')}
-            style={[styles.aiIcon, colors.compactUi && { width: 28, height: 28 }]}
+            source={require('@/assets/ai/icon-white.png')}
+            tintColor={colors.primary}
+            style={[styles.aiIcon, colors.compactUi && { width: 20, height: 20 }]}
             contentFit="contain"
           />
         </Pressable>
@@ -746,7 +748,7 @@ const styles = StyleSheet.create({
     right: 12,
     bottom: 16,
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   addBtn: {
     width: 44,
@@ -757,11 +759,11 @@ const styles = StyleSheet.create({
   aiBtn: {
     width: 44,
     height: 44,
-    borderRadius: 20,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  aiIcon: { width: 34, height: 34 },
+  aiIcon: { width: 24, height: 24 },
   searchWrap: {
     paddingHorizontal: 20,
     paddingVertical: 8,
