@@ -23,6 +23,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
+import { MinimizedCallPill } from '@/components/call';
 import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
@@ -299,6 +300,7 @@ export default function ChannelsScreen() {
             {t('channels.title')}
           </Text>
         </View>
+        <MinimizedCallPill />
         <View style={[styles.headerActions, compact && { gap: 6 }]}>
           <Pressable
             style={[styles.iconBtn, compact && { width: 34, height: 34, borderRadius: 17 }, { backgroundColor: colors.card }]}

@@ -291,14 +291,13 @@ export default function StoriesScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <MinimizedCallPill />
-
       {/* Top Header with 4-Bar SegmentedFilter + Create Button */}
       <View style={[styles.header, { paddingTop: topInset, paddingBottom: compact ? 2 : 4 }]}>
         <View>
           <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>{t('stories.eyebrow')}</Text>
           <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>{t('stories.title')}</Text>
         </View>
+        <MinimizedCallPill />
         <View style={[styles.headerRight, compact && { gap: 8 }]}>
           <Pressable
             onPress={() => {

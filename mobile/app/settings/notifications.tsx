@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
 import { useTranslation } from '@/i18n/translations';
 import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { bundledChatTones, playChatTone, stopChatTone, type ChatTone } from '@/services/chatToneService';
 
 const STORAGE_KEY = '@minichat_notification_settings_v1';
 
@@ -55,7 +56,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
 };
 
 const VIBRATION_OPTIONS = ['Default', 'Short', 'Long', 'Off'];
-const RINGTONE_OPTIONS = ['Chime', 'Pulse', 'Aurora', 'Classic', 'Silent'];
+const RINGTONE_OPTIONS: string[] = [...bundledChatTones, 'Silent'];
 const PREVIEW_OPTIONS = ['Name & Message', 'Name Only', 'No Preview'];
 
 type PickerType = 'vibration' | 'sound' | 'preview_mode' | null;
@@ -331,7 +332,7 @@ export default function NotificationsScreen() {
               }
               onClose={() => setActivePicker(null)}
             />
-            <View style={{ paddingHorizontal: 20 }}>
+            <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingHorizontal: 20 }} showsVerticalScrollIndicator={false}>
               {pickerOptions.map((opt, idx) => {
                 const selected = pickerCurrent === opt;
                 return (
@@ -342,8 +343,13 @@ export default function NotificationsScreen() {
                       onPress={() => {
                         Haptics.selectionAsync();
                         if (activePicker === 'vibration') void updatePref({ vibration: opt });
-                        else if (activePicker === 'sound') void updatePref({ sound: opt });
-                        else if (activePicker === 'preview_mode') {
+                        else if (activePicker === 'sound') {
+                          void updatePref({ sound: opt });
+                          if (opt === 'Silent') stopChatTone();
+                          else if ((bundledChatTones as readonly string[]).includes(opt)) {
+                            playChatTone(opt as ChatTone);
+                          }
+                        } else if (activePicker === 'preview_mode') {
                           void updatePref({
                             preview_mode: opt,
                             show_message_preview: opt !== 'No Preview',
@@ -366,7 +372,7 @@ export default function NotificationsScreen() {
                   </React.Fragment>
                 );
               })}
-            </View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>

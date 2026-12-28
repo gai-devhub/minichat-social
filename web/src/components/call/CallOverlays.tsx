@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
 import { useCall } from '../../lib/callContext';
+import { playCallSound, stopCallSound } from '../../lib/callSound';
 import { resolveMediaUrl } from '../../services/upload';
 
 function syncStylesToWindow(targetWin: Window) {
@@ -289,6 +290,25 @@ export function CallOverlays() {
 
   const [ringingDots, setRingingDots] = useState('.');
   const isOutgoingRinging = Boolean(showActive && call && call.status !== 'connected');
+  const isAnyOutgoingRinging = Boolean(call && call.status !== 'connected');
+
+  useEffect(() => {
+    if (showIncoming) {
+      playCallSound('incoming');
+      return;
+    }
+    if (isAnyOutgoingRinging) {
+      playCallSound('ringing');
+      return;
+    }
+    stopCallSound();
+  }, [showIncoming, isAnyOutgoingRinging]);
+
+  useEffect(() => {
+    return () => {
+      stopCallSound();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOutgoingRinging) return;

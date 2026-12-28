@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useCall } from '@/context/call-context';
+import { playCallSound, stopCallSound } from '@/services/callSoundService';
 import { VoiceCallModal } from './VoiceCallModal';
 import { VideoCallModal } from './VideoCallModal';
 import { IncomingCallModal } from './IncomingCallModal';
@@ -22,6 +23,25 @@ export function GlobalCallManager() {
     acceptVideoSwitch,
     declineVideoSwitch,
   } = useCall();
+
+  // Drive incoming & outgoing ringing tones across full-screen and minimized call states
+  useEffect(() => {
+    if (incomingCall) {
+      void playCallSound('incoming');
+      return;
+    }
+    if (call && call.status !== 'connected') {
+      void playCallSound('ringing');
+      return;
+    }
+    stopCallSound();
+  }, [incomingCall, call?.id, call?.status]);
+
+  useEffect(() => {
+    return () => {
+      stopCallSound();
+    };
+  }, []);
 
   // 1. Incoming Call Ringing Screen (Answer / Decline)
   if (incomingCall) {

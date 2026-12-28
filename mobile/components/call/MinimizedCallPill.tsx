@@ -12,7 +12,7 @@ function formatTimer(totalSeconds: number) {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-export function MinimizedCallPill({ children }: { children?: React.ReactNode } = {}) {
+export function MinimizedCallPill() {
   const { call, isMinimized, expandCall, endCall } = useCall();
   const colors = useColors();
 
@@ -43,7 +43,7 @@ export function MinimizedCallPill({ children }: { children?: React.ReactNode } =
     return () => pulseLoop.stop();
   }, [call, isMinimized, pulseAnim]);
 
-  if (!call || !isMinimized) return children ? <>{children}</> : null;
+  if (!call || !isMinimized) return null;
 
   const isConnected = call.status === 'connected';
 
@@ -128,19 +128,20 @@ export function MinimizedCallPill({ children }: { children?: React.ReactNode } =
 
 const styles = StyleSheet.create({
   centerWrapper: {
-    flexShrink: 1,
-    alignItems: 'flex-end',
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
   },
   pillContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 22,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    gap: 8,
-    maxWidth: 190,
+    gap: 6,
+    maxWidth: 172,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,

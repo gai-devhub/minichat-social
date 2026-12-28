@@ -6,7 +6,9 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UserAvatar } from '@/components/common/UserAvatar';
+import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
+import { playCallSound, stopCallSound } from '@/services/callSoundService';
 
 interface IncomingCallModalProps {
   visible: boolean;
@@ -40,7 +42,12 @@ export function IncomingCallModal({
   const [dots, setDots] = useState<string>('.');
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      stopCallSound('incoming');
+      return;
+    }
+
+    void playCallSound('incoming');
 
     // Cycling 3-dots animation: . -> .. -> ... -> .
     const dotInterval = setInterval(() => {
@@ -78,6 +85,7 @@ export function IncomingCallModal({
       clearInterval(dotInterval);
       shakeSequence.stop();
       clearInterval(hapticInterval);
+      stopCallSound('incoming');
     };
   }, [visible]);
 
@@ -89,17 +97,20 @@ export function IncomingCallModal({
   if (!visible) return null;
 
   const handleAcceptPress = () => {
+    stopCallSound('incoming');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onAccept();
   };
 
   const handleDeclinePress = () => {
+    stopCallSound('incoming');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     onDecline();
   };
 
   const isDark = colors.scheme === 'dark';
   const canvasBg = colors.canvasBackground || (isDark ? '#0D161C' : '#E6E1D7');
+  const resolvedBackdropUrl = normalizeServerMediaUrl(teamAvatarUrl || callerAvatarUrl) || teamAvatarUrl || callerAvatarUrl;
 
   return (
     <Modal
@@ -110,23 +121,24 @@ export function IncomingCallModal({
     >
       <View style={[styles.container, { backgroundColor: canvasBg }]}>
         <View style={[styles.curvedMainScreen, compact && styles.curvedMainScreenCompact]}>
-          {/* Ambient Avatar Background (Water-like effect) */}
-          {callerAvatarUrl ? (
+          {/* Ambient Avatar Background (Blurred profile photo) */}
+          {resolvedBackdropUrl ? (
             <Image
-              source={{ uri: callerAvatarUrl }}
-              style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.25 }] }]}
+              source={{ uri: resolvedBackdropUrl }}
+              style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.18 }] }]}
               contentFit="cover"
-              blurRadius={80}
+              blurRadius={28}
+              cachePolicy="memory-disk"
             />
           ) : null}
 
-          {/* Clean Overlay */}
+          {/* Soft readability scrim so blurred photo shows through clearly */}
           <View
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: isDark ? 'rgba(11, 15, 20, 0.78)' : 'rgba(248, 246, 242, 0.85)',
+                backgroundColor: isDark ? 'rgba(11, 15, 20, 0.48)' : 'rgba(248, 246, 242, 0.52)',
               },
             ]}
           />
@@ -146,35 +158,18 @@ export function IncomingCallModal({
               </Text>
             </View>
 
-            <View
+            <Text
               style={[
-                styles.typeBadge,
-                compact && styles.typeBadgeCompact,
+                styles.typeBadgeText,
+                compact && styles.typeBadgeTextCompact,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+                  color: colors.foreground,
+                  fontFamily: colors.systemFontFamilyBold,
                 },
               ]}
             >
-              <Ionicons
-                name={callType === 'video' ? 'videocam' : 'call'}
-                size={compact ? 12 : 14}
-                color={colors.primary}
-                style={{ marginRight: compact ? 4 : 6 }}
-              />
-              <Text
-                style={[
-                  styles.typeBadgeText,
-                  compact && styles.typeBadgeTextCompact,
-                  {
-                    color: colors.foreground,
-                    fontFamily: colors.systemFontFamilyBold,
-                  },
-                ]}
-              >
-                Incoming {callType === 'video' ? 'Video' : 'Voice'} Call{dots}
-              </Text>
-            </View>
+              Incoming {callType === 'video' ? 'Video' : 'Voice'} Call{dots}
+            </Text>
           </View>
 
           {/* Centered Caller Profile */}

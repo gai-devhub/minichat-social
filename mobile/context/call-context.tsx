@@ -1,16 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import { useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
-import {
-  chatSettingsStorageKey,
-  getDefaultChatTone,
-  getStoredChatToneSelection,
-  playChatTone,
-  stopChatTone,
-} from '@/services/chatToneService';
 
 export interface ActiveCall {
   id: string;
@@ -106,31 +98,6 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [isVideoSwitchPending, setIsVideoSwitchPending] = useState(false);
   const [videoSwitchDeclinedNotice, setVideoSwitchDeclinedNotice] = useState<string | null>(null);
   const [isMinimized, setIsMinimized] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    if (!incomingCall?.conversationId) {
-      stopChatTone();
-      return;
-    }
-
-    AsyncStorage.getItem(chatSettingsStorageKey(incomingCall.conversationId))
-      .then((raw) => {
-        if (!active) return;
-        const settings = raw ? JSON.parse(raw) as { ringtone?: unknown } : {};
-        playChatTone(
-          getStoredChatToneSelection(settings.ringtone, 'ringtone')
-            || getDefaultChatTone('ringtone'),
-          true,
-        );
-      })
-      .catch((error) => console.warn('Could not play the incoming call ringtone:', error));
-
-    return () => {
-      active = false;
-      stopChatTone();
-    };
-  }, [incomingCall?.id, incomingCall?.conversationId]);
 
   // 1. Listen for real-time incoming Call Signaling from backend WebSocket
   useEffect(() => {

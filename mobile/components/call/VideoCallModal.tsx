@@ -8,6 +8,7 @@ import {
   Dimensions, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { playCallSound, stopCallSound } from '@/services/callSoundService';
 
 interface VideoCallModalProps {
   visible: boolean;
@@ -86,12 +87,21 @@ export function VideoCallModal({
   const [ringingDots, setRingingDots] = useState('.');
 
   useEffect(() => {
-    if (!visible || callStatus === 'connected') return;
+    if (!visible || callStatus === 'connected') {
+      if (!externalStatus) stopCallSound('ringing');
+      return;
+    }
+    if (!externalStatus) {
+      void playCallSound('ringing');
+    }
     const dotInterval = setInterval(() => {
       setRingingDots((prev) => (prev === '.' ? '..' : prev === '..' ? '...' : '.'));
     }, 450);
-    return () => clearInterval(dotInterval);
-  }, [visible, callStatus]);
+    return () => {
+      clearInterval(dotInterval);
+      if (!externalStatus) stopCallSound('ringing');
+    };
+  }, [visible, callStatus, externalStatus]);
 
   const formatTimer = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
