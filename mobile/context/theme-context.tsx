@@ -10,6 +10,7 @@ import {
 import { getFontBoldFamilyById, getFontFamilyById } from '@/hooks/useFonts';
 import { resolveActiveOccasion, type SeasonalOverride } from '@/utils/occasions';
 import { resolveAppIconId, type AppIconId, type ConcreteAppIconId } from '@/components/common/AppIcons';
+import { translateUiText } from '@/i18n/uiPhrasebook';
 import { requireOptionalNativeModule } from 'expo';
 
 type AlternateAppIconsModule = {
@@ -189,7 +190,7 @@ export const DEFAULT_MOBILE_SYSTEM_PREFS: MobileSystemPrefs = {
   autoThemeSchedule: true,
 };
 
-type FontOverride = { preserveFont?: boolean };
+type FontOverride = { preserveFont?: boolean; preserveTranslation?: boolean };
 export type TextInput = React.ElementRef<typeof NativeTextInput>;
 
 function resolveSystemFontFromFlat(systemFont: string, flat: any) {
@@ -241,33 +242,61 @@ function resolveCompactTextStyleFromFlat(compactUi: boolean, flat: any, isInput 
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
+function translateNodeChildren(language: string, children: React.ReactNode): React.ReactNode {
+  if (!language || language === 'en' || language === 'en-gb') return children;
+  if (typeof children === 'string') return translateUiText(language, children);
+  if (Array.isArray(children)) {
+    let changed = false;
+    const mapped = children.map((child) => {
+      if (typeof child === 'string') {
+        const next = translateUiText(language, child);
+        if (next !== child) changed = true;
+        return next;
+      }
+      return child;
+    });
+    return changed ? mapped : children;
+  }
+  return children;
+}
+
 export const Text = forwardRef<any, TextProps & FontOverride>(function ThemedText(
-  { preserveFont, style, ...props },
+  { preserveFont, preserveTranslation, style, children, ...props },
   ref,
 ) {
-  const { systemFont, compactUi } = useThemePreference();
+  const { systemFont, compactUi, appLanguage } = useThemePreference();
   const flat = !preserveFont && style ? StyleSheet.flatten(style as any) : undefined;
   const compactStyle = preserveFont ? undefined : resolveCompactTextStyleFromFlat(compactUi, flat, false);
+  const translatedChildren = preserveTranslation
+    ? children
+    : translateNodeChildren(appLanguage, children);
   return (
     <NativeText
       ref={ref}
       {...props}
       style={preserveFont ? style : [style, { fontFamily: resolveSystemFontFromFlat(systemFont, flat) }, compactStyle]}
-    />
+    >
+      {translatedChildren}
+    </NativeText>
   );
 });
 
 export const TextInput = forwardRef<any, TextInputProps & FontOverride>(function ThemedTextInput(
-  { preserveFont, style, ...props },
+  { preserveFont, preserveTranslation, style, placeholder, ...props },
   ref,
 ) {
-  const { systemFont, compactUi } = useThemePreference();
+  const { systemFont, compactUi, appLanguage } = useThemePreference();
   const flat = !preserveFont && style ? StyleSheet.flatten(style as any) : undefined;
   const compactStyle = preserveFont ? undefined : resolveCompactTextStyleFromFlat(compactUi, flat, true);
+  const translatedPlaceholder =
+    !preserveTranslation && typeof placeholder === 'string'
+      ? translateUiText(appLanguage, placeholder)
+      : placeholder;
   return (
     <NativeTextInput
       ref={ref}
       {...props}
+      placeholder={translatedPlaceholder}
       style={preserveFont ? style : [style, { fontFamily: resolveSystemFontFromFlat(systemFont, flat) }, compactStyle]}
     />
   );

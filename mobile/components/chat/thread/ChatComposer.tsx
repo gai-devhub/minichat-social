@@ -9,6 +9,7 @@ import { LiveRecordingField, VoicePreviewField } from '@/components/chat/ChatMed
 import { EmojiKeyboardDrawer, KeyboardGlyphIcon } from '@/components/common/EmojiKeyboardDrawer';
 import { styles } from '@/components/chat/chat-thread-styles';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 
 export interface PendingVoiceNote {
   uri: string;
@@ -86,6 +87,7 @@ export function ChatComposer({
   onEmojiBackspace,
 }: ChatComposerProps) {
   const colors = useColors();
+  const { t } = useTranslation();
 
   return (
     <View
@@ -179,7 +181,7 @@ export function ChatComposer({
                       ? 'Edit message...'
                       : selectedMedia
                         ? 'Add a caption...'
-                        : 'Write a message...'
+                        : t('messages.writePlaceholder')
               }
               overlayContent={
                 isRecordingVoice ? (

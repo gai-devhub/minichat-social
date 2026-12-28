@@ -5,6 +5,7 @@ import { ensureFontLoaded, getFontById } from './fonts';
 import { resolveActiveOccasion, type SeasonalOverride } from './occasions';
 import { resolveAppIconId, type AppIconId } from '../components/common/AppIcons';
 import type { ChatTickStyle } from '../components/chat/MessageTick';
+import { installWebDomTranslator } from './i18n';
 
 export type Theme = 'light' | 'dark';
 export type ThemePreference = Theme | 'system';
@@ -55,6 +56,7 @@ const CHAT_FONT_KEY = '@minichat_web_chat_font';
 const SYSTEM_FONT_KEY = '@minichat_web_system_font';
 const CHAT_BG_KEY = '@minichat_web_chat_bg';
 const SYSTEM_PREFS_KEY = '@minichat_web_system_prefs';
+const LANGUAGE_KEY = '@minichat_web_language';
 
 interface ThemeContextValue {
   theme: ThemePreference;
@@ -69,6 +71,8 @@ interface ThemeContextValue {
   setSystemFont: (fontId: string) => void;
   chatBackground: string;
   setChatBackground: (bg: string) => void;
+  appLanguage: string;
+  setAppLanguage: (lang: string) => void;
   systemPrefs: SystemAppearancePrefs;
   updateSystemPrefs: (patch: Partial<SystemAppearancePrefs>) => void;
   resetAppearanceDefaults: () => void;
@@ -106,7 +110,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [chatBackground, setChatBackgroundState] = useState<string>(
     () => localStorage.getItem(CHAT_BG_KEY) || '',
   );
+  const [appLanguage, setAppLanguageState] = useState<string>(
+    () => localStorage.getItem(LANGUAGE_KEY) || 'en',
+  );
   const [systemPrefs, setSystemPrefs] = useState<SystemAppearancePrefs>(readStoredSystemPrefs);
+
+  useEffect(() => {
+    return installWebDomTranslator(appLanguage);
+  }, [appLanguage]);
 
   const resolvedTheme: Theme = preference === 'system' ? systemTheme : preference;
 
@@ -228,6 +239,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setChatBackgroundState(bg);
   };
 
+  const setAppLanguage = (lang: string) => {
+    const clean = (lang || 'en').trim();
+    localStorage.setItem(LANGUAGE_KEY, clean);
+    setAppLanguageState(clean);
+  };
+
   const updateSystemPrefs = (patch: Partial<SystemAppearancePrefs>) => {
     setSystemPrefs((prev) => {
       const next = { ...prev, ...patch };
@@ -279,25 +296,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme: preference,
-        resolvedTheme,
-        setTheme,
-        toggleTheme,
-        accentColor,
-        setAccentColor,
-        chatFont,
-        setChatFont,
-        systemFont,
-        setSystemFont,
-        chatBackground,
-        setChatBackground,
-        systemPrefs,
-        updateSystemPrefs,
-        resetAppearanceDefaults,
-      }}
-    >
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

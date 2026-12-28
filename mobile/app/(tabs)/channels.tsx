@@ -12,7 +12,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,11 +24,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { SegmentedFilter } from '@/components/common/SegmentedFilter';
 import { MinimizedCallPill } from '@/components/call';
-import { Text, useThemePreference } from '@/context/theme-context';
+import { Text, TextInput, useThemePreference } from '@/context/theme-context';
 import { useChat } from '@/context/chat-context';
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
 import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 import {
   createChannel,
   discoverCommunities,
@@ -60,6 +60,7 @@ const CHANNEL_CATEGORIES = [
 
 export default function ChannelsScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { refreshChatsFromDatabase, registerStatusListener } = useChat();
   const { systemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
@@ -296,7 +297,7 @@ export default function ChannelsScreen() {
         <View>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>BROADCAST &amp; UPDATES</Text>
           <Text style={[styles.title, compact && { fontSize: 24, marginTop: 0 }, { color: colors.foreground }]}>
-            Channels
+            {t('channels.title')}
           </Text>
         </View>
         <MinimizedCallPill />
@@ -329,7 +330,7 @@ export default function ChannelsScreen() {
             style={[styles.searchInput, compact && { fontSize: 13 }, { color: colors.foreground }]}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search public channels"
+            placeholder={t('channels.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
             autoCapitalize="none"
             autoCorrect={false}
@@ -346,7 +347,7 @@ export default function ChannelsScreen() {
           align="right"
           accessibilityLabel="Filter channels"
           options={[
-            { key: 'all', label: 'All', badge: items.length },
+            { key: 'all', label: t('common.all'), badge: items.length },
             { key: 'subscribed', label: 'Subscribed', badge: items.filter((i) => i.is_member).length },
             { key: 'discover', label: 'Discover', badge: items.filter((i) => i.is_public).length },
           ]}
@@ -369,10 +370,10 @@ export default function ChannelsScreen() {
                 <Ionicons name="megaphone" size={30} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                {query.trim() ? 'No Channels Found' : 'No Channels Yet'}
+                {query.trim() ? t('channels.notFoundTitle') : t('channels.emptyTitle')}
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
-                Tap the icons above to create or join a channel
+                {t('channels.emptySubtitle')}
               </Text>
             </View>
           }
@@ -416,10 +417,10 @@ export default function ChannelsScreen() {
                     {item.conversation_type === 'channel'
                       ? item.member_count === 1
                         ? 'subscriber'
-                        : 'subscribers'
+                        : t('channels.subscribers')
                       : item.member_count === 1
                         ? 'member'
-                        : 'members'}
+                        : t('channels.members')}
                   </Text>
                 </View>
                 {!item.is_member && (

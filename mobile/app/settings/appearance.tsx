@@ -15,6 +15,7 @@ import { useFonts } from '@/hooks/useFonts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
+import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
 import { DEFAULT_MOBILE_SYSTEM_PREFS, ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
 import { SeasonalHatSvg } from '@/components/common/SeasonalDecor';
@@ -22,7 +23,7 @@ import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } f
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { APP_LANGUAGES, getLanguageLabel } from '@/app/settings/language';
+import { APP_LANGUAGES, getLanguageLabel, useTranslation } from '@/i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 
@@ -49,6 +50,7 @@ type SystemTabId = typeof SYSTEM_TABS[number]['id'];
 
 export default function AppearanceScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const {
     theme,
     setTheme,
@@ -254,7 +256,9 @@ export default function AppearanceScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
-          title: activeSystemTabMeta ? activeSystemTabMeta.label : 'Appearance',
+          title: activeSystemTabMeta
+            ? t(`appearance.${activeSystemTabMeta.id}` as any)
+            : t('appearance.title'),
           headerTitleStyle: { fontFamily: colors.systemFontFamilyBold },
         }}
       />
@@ -275,7 +279,7 @@ export default function AppearanceScreen() {
         <View style={[styles.sectionWrap, styles.previewSection]}>
           <View style={styles.previewHeader}>
             <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
-              CHAT PREVIEW
+              {t('appearance.chatPreview')}
             </Text>
           </View>
           <Pressable
@@ -447,7 +451,7 @@ export default function AppearanceScreen() {
         {/* System Preferences Vertical List (Navigates to Dedicated Sub-Pages) */}
         <View style={[styles.sectionWrap, colors.compactUi && { marginTop: 12 }]}>
           <Text style={[styles.sectionTitle, { color: colors.primary, fontFamily: colors.systemFontFamilyBold, marginBottom: 8 }]}>
-            SYSTEM PREFERENCES
+            {t('appearance.systemPreferences')}
           </Text>
           <View style={styles.listContainer}>
             {SYSTEM_TABS.map((tab, idx) => (
@@ -468,10 +472,10 @@ export default function AppearanceScreen() {
                     />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.rowLabel, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        {tab.label}
+                        {t(`appearance.${tab.id}` as any)}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
-                        {tab.subtitle}
+                        {t(`appearance.${tab.id}Sub` as any)}
                       </Text>
                     </View>
                   </View>
@@ -505,10 +509,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="text-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        System UI Font
+                        {t('appearance.systemUiFont')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Global typeface for navigation, headers, and UI
+                        {t('appearance.systemUiFontSub')}
                       </Text>
                     </View>
                   </View>
@@ -540,10 +544,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="language-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Language
+                        {t('appearance.language')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        App display language across chats &amp; menus
+                        {t('appearance.languageSub')}
                       </Text>
                     </View>
                   </View>
@@ -563,10 +567,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="time-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Follow Device Schedule
+                        {t('appearance.followSchedule')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Auto-switch theme at sunrise and sunset
+                        {t('appearance.followScheduleSub')}
                       </Text>
                     </View>
                   </View>
@@ -586,10 +590,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="contrast-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        True Black OLED Mode
+                        {t('appearance.trueBlackOled')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Deep pure black for battery saving on OLED
+                        {t('appearance.trueBlackOledSub')}
                       </Text>
                     </View>
                   </View>
@@ -608,10 +612,10 @@ export default function AppearanceScreen() {
                     <Ionicons name="phone-portrait-outline" size={20} color={colors.mutedForeground} style={styles.actionIcon} />
                     <View style={styles.actionTextWrap}>
                       <Text style={[styles.actionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                        Compact Message Bubbles
+                        {t('appearance.compactBubbles')}
                       </Text>
                       <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                        Tighter padding for high-density chats
+                        {t('appearance.compactBubblesSub')}
                       </Text>
                     </View>
                   </View>
@@ -1045,25 +1049,20 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowLanguageModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  Select Language
-                </Text>
-                <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  Choose your preferred display language
-                </Text>
-              </View>
-              <ModalCloseButton onPress={() => setShowLanguageModal(false)} />
-            </View>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
+            <ModalSheetHeader
+              eyebrow="DISPLAY"
+              title={t('appearance.selectLanguage')}
+              subtitle={t('appearance.selectLanguageSub')}
+              onClose={() => setShowLanguageModal(false)}
+            />
 
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: 20 }]}>
               <Ionicons name="search-outline" size={17} color={colors.mutedForeground} style={styles.searchIcon} />
               <TextInput
                 value={languageSearch}
                 onChangeText={setLanguageSearch}
-                placeholder="Search languages..."
+                placeholder={t('appearance.searchLanguages')}
                 placeholderTextColor={colors.mutedForeground}
                 style={[styles.searchInput, { color: colors.foreground, fontFamily: colors.systemFontFamily }]}
                 autoCapitalize="none"
@@ -1079,7 +1078,7 @@ export default function AppearanceScreen() {
 
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -1154,22 +1153,16 @@ export default function AppearanceScreen() {
             style={StyleSheet.absoluteFill}
             onPress={() => setShowFontModal(false)}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            {/* Modal Header */}
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                  Select System Font
-                </Text>
-                <Text style={[styles.sheetSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                  Applied to entire app &amp; system UI
-                </Text>
-              </View>
-              <ModalCloseButton onPress={() => setShowFontModal(false)} />
-            </View>
+          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
+            <ModalSheetHeader
+              eyebrow="DISPLAY"
+              title="Select System Font"
+              subtitle="Applied to entire app & system UI"
+              onClose={() => setShowFontModal(false)}
+            />
 
             {/* Clean Search Input */}
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: 20 }]}>
               <Ionicons name="search-outline" size={17} color={colors.mutedForeground} style={styles.searchIcon} />
               <TextInput
                 value={searchQuery}
@@ -1191,7 +1184,7 @@ export default function AppearanceScreen() {
             {/* Just List the Fonts (Clean, Direct on Modal Background, No Card) */}
             <ScrollView
               style={styles.fontsScrollList}
-              contentContainerStyle={[styles.fontsScrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
+              contentContainerStyle={[styles.fontsScrollContent, { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -1268,14 +1261,13 @@ export default function AppearanceScreen() {
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
-                Default View-Once / Twice Mode
-              </Text>
-              <ModalCloseButton onPress={() => setShowViewLimitModal(false)} />
-            </View>
+            <ModalSheetHeader
+              eyebrow="APPEARANCE"
+              title="Default View-Once / Twice Mode"
+              onClose={() => setShowViewLimitModal(false)}
+            />
 
-            <View style={styles.modalBody}>
+            <View style={[styles.modalBody, { paddingHorizontal: 20 }]}>
               <View style={styles.optionsList}>
                 {VIEW_LIMIT_OPTIONS.map((opt, idx) => (
                   <React.Fragment key={opt.value}>
@@ -1288,7 +1280,7 @@ export default function AppearanceScreen() {
                       }}
                     >
                       <View style={styles.modalOptionTextWrap}>
-                        <Text style={[styles.modalOptionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamilyBold }]}>
+                        <Text style={[styles.modalOptionTitle, { color: colors.foreground, fontFamily: colors.systemFontFamily }]}>
                           {opt.label}
                         </Text>
                         <Text style={[styles.modalOptionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>

@@ -5,11 +5,13 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
+import { useTranslation } from '@/i18n/translations';
 
 export default function SocialTabLayout() {
   const colors = useColors();
   const { isAuthenticated, isLoading } = useAuth();
   const { conversations } = useChat();
+  const { t } = useTranslation();
 
   const canvasBackground = colors.scheme === 'light' ? '#E6E1D7' : '#0D161C';
 
@@ -62,7 +64,7 @@ export default function SocialTabLayout() {
         <Tabs.Screen
           name="messages"
           options={{
-            title: 'Chats',
+            title: t('tabs.chats'),
             tabBarBadge: totalUnread > 0 ? totalUnread : undefined,
             tabBarBadgeStyle: {
               backgroundColor: colors.primary,
@@ -87,7 +89,7 @@ export default function SocialTabLayout() {
         <Tabs.Screen
           name="stories"
           options={{
-            title: 'Stories',
+            title: t('tabs.stories'),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'radio' : 'radio-outline'}
@@ -100,7 +102,7 @@ export default function SocialTabLayout() {
         <Tabs.Screen
           name="channels"
           options={{
-            title: 'Channels',
+            title: t('tabs.channels'),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'megaphone' : 'megaphone-outline'}
@@ -113,7 +115,7 @@ export default function SocialTabLayout() {
         <Tabs.Screen
           name="contacts"
           options={{
-            title: 'Contacts',
+            title: t('tabs.contacts'),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'people' : 'people-outline'}

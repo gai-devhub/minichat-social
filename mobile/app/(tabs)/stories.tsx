@@ -29,6 +29,7 @@ import { UserAvatar } from '@/components/common/UserAvatar';
 import { useAuth } from '@/context/auth-context';
 import { normalizeServerMediaUrl, useChat } from '@/context/chat-context';
 import { useColors } from '@/hooks/useColors';
+import { useTranslation } from '@/i18n/translations';
 import { preloadStoryMedia } from '@/services/mediaPreload';
 import { fetchReels } from '@/services/reelService';
 import {
@@ -46,6 +47,7 @@ type FeedTab = 'for_you' | 'following' | 'followers' | 'reels';
 
 export default function StoriesScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const compact = colors.compactUi;
   const { user } = useAuth();
   const { registerStatusListener, conversations } = useChat();
@@ -292,8 +294,8 @@ export default function StoriesScreen() {
       {/* Top Header with 4-Bar SegmentedFilter + Create Button */}
       <View style={[styles.header, { paddingTop: topInset + (compact ? 6 : 12), paddingBottom: compact ? 2 : 4 }]}>
         <View>
-          <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>DISCOVER &amp; MOMENTS</Text>
-          <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>Stories</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }, compact && { fontSize: 9.5 }]}>{t('stories.eyebrow')}</Text>
+          <Text style={[styles.headerTitle, { color: colors.foreground }, compact && { fontSize: 23 }]}>{t('stories.title')}</Text>
         </View>
         <MinimizedCallPill />
         <View style={[styles.headerRight, compact && { gap: 8 }]}>
@@ -381,7 +383,7 @@ export default function StoriesScreen() {
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
                     >
-                      {myNote ? `${myNote.emoji ? `${myNote.emoji} ` : ''}${myNote.text}` : 'Drop a note…'}
+                      {myNote ? `${myNote.emoji ? `${myNote.emoji} ` : ''}${myNote.text}` : t('stories.dropNote')}
                     </Text>
                   </View>
                   <View style={styles.thoughtDotsCol}>
@@ -444,7 +446,7 @@ export default function StoriesScreen() {
                 </Pressable>
 
                 <Text style={[styles.ringLabel, { color: colors.foreground }]} numberOfLines={1}>
-                  Your story
+                  {t('stories.yourStory')}
                 </Text>
               </View>
 
@@ -555,8 +557,8 @@ export default function StoriesScreen() {
             <View style={styles.tunedLeft}>
               <Text style={[styles.tunedText, { color: colors.mutedForeground }, compact && { fontSize: 10.5 }]} numberOfLines={1}>
                 {topTopics.length > 0
-                  ? topTopics.slice(0, 3).map((t) => `#${t}`).join(' ')
-                  : 'For you'}
+                  ? topTopics.slice(0, 3).map((topic) => `#${topic}`).join(' ')
+                  : t('stories.forYou')}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -566,7 +568,7 @@ export default function StoriesScreen() {
                   style={[styles.inlineSearchInput, { color: colors.foreground }, compact && { fontSize: 11.5 }]}
                   value={storySearch}
                   onChangeText={setStorySearch}
-                  placeholder="Search..."
+                  placeholder={t('common.search')}
                   placeholderTextColor={colors.mutedForeground}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -580,10 +582,10 @@ export default function StoriesScreen() {
               </View>
               <SegmentedFilter<FeedTab>
                 options={[
-                  { label: 'For You', key: 'for_you' },
-                  { label: 'Following', key: 'following' },
-                  { label: 'Followers', key: 'followers' },
-                  { label: 'Reels', key: 'reels' },
+                  { label: t('stories.forYou'), key: 'for_you' },
+                  { label: t('stories.following'), key: 'following' },
+                  { label: t('stories.followers'), key: 'followers' },
+                  { label: t('stories.reels'), key: 'reels' },
                 ]}
                 value={feedTab}
                 align="right"

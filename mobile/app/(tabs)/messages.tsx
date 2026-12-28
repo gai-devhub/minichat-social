@@ -32,6 +32,7 @@ import {
   subscribeChatDrafts,
 } from '@/utils/chatEnhancements';
 import { useThemePreference } from '@/context/theme-context';
+import { useTranslation } from '@/i18n/translations';
 
 import { UserAvatar, Avatar } from '@/components/common/UserAvatar';
 export { Avatar, UserAvatar };
@@ -105,6 +106,7 @@ function formatTime(date: string) {
 
 export default function MessagesScreen() {
   const colors = useColors();
+  const { t } = useTranslation();
   const { systemPrefs } = useThemePreference();
   const activeOccasion = useActiveOccasion();
   const insets = useSafeAreaInsets();
@@ -351,10 +353,10 @@ export default function MessagesScreen() {
       <View style={[styles.header, colors.compactUi && { paddingHorizontal: 12, paddingVertical: 6 }]}>
         <View>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>
-            {activeOccasion ? activeOccasion.greeting.toUpperCase() : 'YOUR SPACE'}
+            {activeOccasion ? activeOccasion.greeting.toUpperCase() : t('messages.eyebrow')}
           </Text>
           <Text style={[styles.headerTitle, colors.compactUi && { fontSize: 26, marginTop: 0 }, { color: colors.foreground }]}>
-            Messages
+            {t('messages.title')}
           </Text>
         </View>
 
@@ -401,7 +403,7 @@ export default function MessagesScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search conversations"
+            placeholder={t('messages.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
             autoCapitalize="none"
             autoCorrect={false}
@@ -415,9 +417,9 @@ export default function MessagesScreen() {
         </View>
         <SegmentedFilter
           options={[
-            { key: 'all', label: 'All' },
-            { key: 'unread', label: 'Unread' },
-            { key: 'groups', label: 'Groups' },
+            { key: 'all', label: t('common.all') },
+            { key: 'unread', label: t('common.unread') },
+            { key: 'groups', label: t('common.groups') },
           ]}
           value={filter}
           onChange={setFilter}
@@ -428,7 +430,7 @@ export default function MessagesScreen() {
       {/* Recent Conversations Header */}
       <View style={[styles.filterSection, colors.compactUi && { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 2 }]}>
         <Text style={[styles.filterSectionLabel, { color: colors.mutedForeground }]}>
-          RECENT CONVERSATIONS
+          {t('messages.recentConversations')}
         </Text>
       </View>
 
