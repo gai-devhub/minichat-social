@@ -5,7 +5,7 @@ import {
   Check,
   ChevronRight,
   Clock,
-  CloudOff,
+  // CloudOff,
   Contrast,
   CornerDownLeft,
   Eye,
@@ -31,13 +31,14 @@ import {
 
 import { useToast } from '../common/Toast';
 import { CHAT_TICK_OPTIONS, MessageTick } from '../chat/MessageTick';
-import {
-  getOfflineSendMode,
-  OFFLINE_MONTHLY_LIMIT,
-  setOfflineSendMode,
-  syncOfflineQuota,
-  type OfflineQuotaState,
-} from '../../services/offlineMessaging';
+// Offline Mode sending is disabled on web (web receives offline messages normally).
+// import {
+//   getOfflineSendMode,
+//   OFFLINE_MONTHLY_LIMIT,
+//   setOfflineSendMode,
+//   syncOfflineQuota,
+//   type OfflineQuotaState,
+// } from '../../services/offlineMessaging';
 import { ensureFontLoaded, FONTS_LIST, getFontById } from '../../hooks/useFonts';
 import {
   DEFAULT_ACCENT_COLOR,
@@ -131,23 +132,24 @@ export function AppearancePanel() {
   const [activeTab, setActiveTab] = useState<PrefTab>('display');
   const [fontPopoverAnchor, setFontPopoverAnchor] = useState<'preview-chat' | 'display-system' | null>(null);
   const [fontSearch, setFontSearch] = useState('');
-  const [offlineEnabled, setOfflineEnabled] = useState<boolean>(() => getOfflineSendMode());
+  // Offline Mode toggle disabled on web (web can still receive offline messages).
+  // const [offlineEnabled, setOfflineEnabled] = useState<boolean>(() => getOfflineSendMode());
   const savedAppIcon: AppIconId = systemPrefs.appIcon ?? 'auto';
   const [draftAppIcon, setDraftAppIcon] = useState<AppIconId>(savedAppIcon);
 
   useEffect(() => {
     setDraftAppIcon(savedAppIcon);
   }, [savedAppIcon]);
-  const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
-    month: '',
-    used: 0,
-    limit: OFFLINE_MONTHLY_LIMIT,
-    remaining: OFFLINE_MONTHLY_LIMIT,
-  });
-
-  useEffect(() => {
-    void syncOfflineQuota().then(setOfflineQuota);
-  }, []);
+  // const [offlineQuota, setOfflineQuota] = useState<OfflineQuotaState>({
+  //   month: '',
+  //   used: 0,
+  //   limit: OFFLINE_MONTHLY_LIMIT,
+  //   remaining: OFFLINE_MONTHLY_LIMIT,
+  // });
+  //
+  // useEffect(() => {
+  //   void syncOfflineQuota().then(setOfflineQuota);
+  // }, []);
 
   const svPanelRef = useRef<HTMLDivElement>(null);
   const hueSliderRef = useRef<HTMLDivElement>(null);
@@ -856,6 +858,7 @@ export function AppearancePanel() {
             })()}
 
             {/* Chat Controls */}
+            {/* Offline & Emergency Texts toggle disabled on web (web receives offline messages, mobile sends them)
             <ToggleRow
               icon={<CloudOff size={16} />}
               title="Offline & Emergency Texts"
@@ -866,6 +869,7 @@ export function AppearancePanel() {
                 setOfflineSendMode(checked);
               }}
             />
+            */}
             <ToggleRow
               icon={<Link2 size={16} />}
               title="Rich Link Previews"
