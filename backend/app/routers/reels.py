@@ -217,8 +217,8 @@ def create_reel(
     if payload.media_type == "text" and not (payload.caption and payload.caption.strip()):
         raise HTTPException(status_code=400, detail="caption is required for text reels")
 
-    inferred_tags = recommendation.extract_topics_from_text(
-        payload.caption,
+    inferred_tags = recommendation.extract_story_tags(
+        text=payload.caption,
         explicit_tags=payload.tags,
     )
 
