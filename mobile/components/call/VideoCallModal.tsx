@@ -9,6 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { playCallSound, stopCallSound } from '@/services/callSoundService';
+import { CallParticipantsSheet, GroupVideoCallStage } from './GroupCallViews';
+import type { CallParticipant } from '@/context/call-context';
 
 interface VideoCallModalProps {
   visible: boolean;
@@ -20,6 +22,20 @@ interface VideoCallModalProps {
   onSwitchToVoice?: () => void;
   durationSeconds?: number;
   callStatus?: 'ringing' | 'connecting' | 'connected';
+  isGroup?: boolean;
+  participants?: CallParticipant[];
+  pinnedParticipantId?: string | null;
+  viewMode?: 'grid' | 'speaker';
+  handRaised?: boolean;
+  maxParticipants?: number;
+  isMuted?: boolean;
+  isVideoOff?: boolean;
+  onToggleMute?: () => void;
+  onToggleVideo?: () => void;
+  onToggleHandRaise?: () => void;
+  onPinParticipant?: (id: string | null) => void;
+  onSetViewMode?: (mode: 'grid' | 'speaker') => void;
+  onMuteAll?: () => void;
 }
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -33,6 +49,20 @@ export function VideoCallModal({
   onSwitchToVoice,
   durationSeconds: externalDuration,
   callStatus: externalStatus,
+  isGroup = false,
+  participants = [],
+  pinnedParticipantId = null,
+  viewMode = 'grid',
+  handRaised = false,
+  maxParticipants = 300,
+  isMuted: externalMuted,
+  isVideoOff: externalVideoOff,
+  onToggleMute,
+  onToggleVideo,
+  onToggleHandRaise,
+  onPinParticipant,
+  onSetViewMode,
+  onMuteAll,
 }: VideoCallModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
@@ -41,12 +71,17 @@ export function VideoCallModal({
 
   const [internalStatus, setInternalStatus] = useState<'connecting' | 'connected'>('connecting');
   const [internalSeconds, setInternalSeconds] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
+  const [internalMuted, setInternalMuted] = useState(false);
+  const [internalVideoOff, setInternalVideoOff] = useState(false);
   const [isFrontCamera, setIsFrontCamera] = useState(true);
   const [isSpeaker, setIsSpeaker] = useState(true);
   const [isBluetooth, setIsBluetooth] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [participantsSheetVisible, setParticipantsSheetVisible] = useState(false);
+
+  const isMuted = externalMuted ?? internalMuted;
+  const isVideoOff = externalVideoOff ?? internalVideoOff;
+  const isGroupUi = isGroup && participants.length > 0;
 
   const callStatus = externalStatus ?? internalStatus;
   const callSeconds = externalDuration ?? internalSeconds;
@@ -125,25 +160,28 @@ export function VideoCallModal({
     >
       <View style={[styles.container, { backgroundColor: colors.canvasBackground || (colors.scheme === 'light' ? '#E6E1D7' : '#0D161C') }]}>
         <View style={[styles.curvedMainScreen, compact && styles.curvedMainScreenCompact]}>
-          {/* Remote video requires a peer video stream; don't show a profile photo as live video. */}
-          <View style={styles.remotePlaceholder}>
-            <Ionicons name="person-circle-outline" size={compact ? 82 : 104} color="rgba(255,255,255,0.72)" />
-            <Text style={[styles.remotePlaceholderName, compact && styles.remotePlaceholderNameCompact]}>{callerName}</Text>
-            <Text style={[styles.remotePlaceholderStatus, compact && styles.remotePlaceholderStatusCompact]}>
-              {callStatus === 'connected' ? 'Remote video unavailable' : 'Waiting for video'}
-            </Text>
-          </View>
+          {/* 1-on-1 remote placeholder & vignette (hidden in adaptive group video mode) */}
+          {!isGroupUi && (
+            <>
+              <View style={styles.remotePlaceholder}>
+                <Ionicons name="person-circle-outline" size={compact ? 82 : 104} color="rgba(255,255,255,0.72)" />
+                <Text style={[styles.remotePlaceholderName, compact && styles.remotePlaceholderNameCompact]}>{callerName}</Text>
+                <Text style={[styles.remotePlaceholderStatus, compact && styles.remotePlaceholderStatusCompact]}>
+                  {callStatus === 'connected' ? 'Remote video unavailable' : 'Waiting for video'}
+                </Text>
+              </View>
 
-          {/* Cinematic Vignette Overlay */}
-          <LinearGradient
-            colors={[
-              'rgba(11, 19, 27, 0.75)',
-              'rgba(11, 19, 27, 0.15)',
-              'rgba(11, 19, 27, 0.3)',
-              'rgba(11, 19, 27, 0.9)',
-            ]}
-            style={StyleSheet.absoluteFill}
-          />
+              <LinearGradient
+                colors={[
+                  'rgba(11, 19, 27, 0.75)',
+                  'rgba(11, 19, 27, 0.15)',
+                  'rgba(11, 19, 27, 0.3)',
+                  'rgba(11, 19, 27, 0.9)',
+                ]}
+                style={StyleSheet.absoluteFill}
+              />
+            </>
+          )}
 
           {/* Top Floating Header */}
           <View style={[styles.topHeader, compact && styles.topHeaderCompact, { paddingTop: Math.max(insets.top, compact ? 36 : 44) + (compact ? 6 : 12) }]}>
@@ -182,57 +220,134 @@ export function VideoCallModal({
               </View>
             </View>
 
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                setIsFrontCamera((f) => !f);
-              }}
-              style={[styles.headerGlassBtn, compact && styles.headerGlassBtnCompact]}
-              hitSlop={10}
-            >
-              <Ionicons name="camera-reverse" size={compact ? 18 : 22} color="#FFFFFF" />
-            </Pressable>
-          </View>
-
-          {/* Picture-in-Picture Local Self Preview Window */}
-          <View style={[styles.pipContainer, compact && styles.pipContainerCompact, { bottom: compact ? 14 : 20 }]}>
-            {isVideoOff ? (
-              <View style={styles.pipCameraOffWrap}>
-                <Text style={[styles.pipCameraOffText, compact && styles.pipCameraOffTextCompact, { fontFamily: colors.systemFontFamily }]}>Camera off</Text>
-              </View>
-            ) : cameraPermission?.granted ? (
-              <CameraView
-                style={styles.pipImage}
-                facing={isFrontCamera ? 'front' : 'back'}
-                mirror={isFrontCamera}
-                active={visible && !isVideoOff}
-                onMountError={(event) => setCameraError(event.message)}
-              />
-            ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {isGroupUi && onSetViewMode && (
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onSetViewMode(viewMode === 'grid' ? 'speaker' : 'grid');
+                  }}
+                  style={[styles.headerGlassBtn, compact && styles.headerGlassBtnCompact]}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name={viewMode === 'grid' ? 'person-outline' : 'grid-outline'}
+                    size={compact ? 17 : 19}
+                    color="#FFFFFF"
+                  />
+                </Pressable>
+              )}
+              {isGroupUi && onToggleHandRaise && (
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onToggleHandRaise();
+                  }}
+                  style={[
+                    styles.headerGlassBtn,
+                    compact && styles.headerGlassBtnCompact,
+                    handRaised && { backgroundColor: 'rgba(251, 191, 36, 0.28)' },
+                  ]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="hand-left" size={compact ? 16 : 18} color={handRaised ? '#FBBF24' : '#FFFFFF'} />
+                </Pressable>
+              )}
+              {isGroupUi && (
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setParticipantsSheetVisible(true);
+                  }}
+                  style={[
+                    styles.headerGlassBtn,
+                    compact && styles.headerGlassBtnCompact,
+                    { width: 'auto', paddingHorizontal: 10, flexDirection: 'row', gap: 4 },
+                  ]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="people" size={14} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{participants.length}</Text>
+                </Pressable>
+              )}
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Enable camera"
-                onPress={() => void requestCameraPermission()}
-                style={styles.pipCameraOffWrap}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setIsFrontCamera((f) => !f);
+                }}
+                style={[styles.headerGlassBtn, compact && styles.headerGlassBtnCompact]}
+                hitSlop={10}
               >
-                <Ionicons name="camera-outline" size={compact ? 22 : 28} color="#FFFFFF" />
-                <Text style={[styles.pipCameraOffText, compact && styles.pipCameraOffTextCompact, { fontFamily: colors.systemFontFamily }]}>
-                  {cameraPermission?.canAskAgain ? 'Enable camera' : 'Camera permission required'}
-                </Text>
+                <Ionicons name="camera-reverse" size={compact ? 18 : 22} color="#FFFFFF" />
               </Pressable>
-            )}
-
-            {cameraError && !isVideoOff && (
-              <View style={styles.cameraErrorOverlay}>
-                <Text style={styles.cameraErrorText}>Camera unavailable</Text>
-              </View>
-            )}
-
-            <View style={[styles.pipBadge, compact && styles.pipBadgeCompact]}>
-              <Text style={[styles.pipBadgeText, compact && styles.pipBadgeTextCompact, { fontFamily: colors.systemFontFamilyBold }]}>You</Text>
             </View>
           </View>
+
+          {/* Adaptive Group Video Stage (3, 4, 5-6, 7-300 Paginated Grid / Spotlight) */}
+          {isGroupUi ? (
+            <GroupVideoCallStage
+              participants={participants}
+              pinnedParticipantId={pinnedParticipantId}
+              viewMode={viewMode}
+              onPinParticipant={(id) => onPinParticipant?.(id)}
+              isFrontCamera={isFrontCamera}
+              cameraGranted={Boolean(cameraPermission?.granted)}
+              visible={visible}
+              compact={compact}
+            />
+          ) : (
+            /* Picture-in-Picture Local Self Preview Window (1-on-1) */
+            <View style={[styles.pipContainer, compact && styles.pipContainerCompact, { bottom: compact ? 14 : 20 }]}>
+              {isVideoOff ? (
+                <View style={styles.pipCameraOffWrap}>
+                  <Text style={[styles.pipCameraOffText, compact && styles.pipCameraOffTextCompact, { fontFamily: colors.systemFontFamily }]}>Camera off</Text>
+                </View>
+              ) : cameraPermission?.granted ? (
+                <CameraView
+                  style={styles.pipImage}
+                  facing={isFrontCamera ? 'front' : 'back'}
+                  mirror={isFrontCamera}
+                  active={visible && !isVideoOff}
+                  onMountError={(event) => setCameraError(event.message)}
+                />
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Enable camera"
+                  onPress={() => void requestCameraPermission()}
+                  style={styles.pipCameraOffWrap}
+                >
+                  <Ionicons name="camera-outline" size={compact ? 22 : 28} color="#FFFFFF" />
+                  <Text style={[styles.pipCameraOffText, compact && styles.pipCameraOffTextCompact, { fontFamily: colors.systemFontFamily }]}>
+                    {cameraPermission?.canAskAgain ? 'Enable camera' : 'Camera permission required'}
+                  </Text>
+                </Pressable>
+              )}
+
+              {cameraError && !isVideoOff && (
+                <View style={styles.cameraErrorOverlay}>
+                  <Text style={styles.cameraErrorText}>Camera unavailable</Text>
+                </View>
+              )}
+
+              <View style={[styles.pipBadge, compact && styles.pipBadgeCompact]}>
+                <Text style={[styles.pipBadgeText, compact && styles.pipBadgeTextCompact, { fontFamily: colors.systemFontFamilyBold }]}>You</Text>
+              </View>
+            </View>
+          )}
         </View>
+
+        {isGroupUi && (
+          <CallParticipantsSheet
+            visible={participantsSheetVisible}
+            onClose={() => setParticipantsSheetVisible(false)}
+            participants={participants}
+            pinnedParticipantId={pinnedParticipantId}
+            onPinParticipant={(id) => onPinParticipant?.(id)}
+            onMuteAll={onMuteAll}
+            maxParticipants={maxParticipants}
+          />
+        )}
 
         {/* Bottom Floating Control Bar */}
         <View style={[styles.bottomControlsWrap, compact && styles.bottomControlsWrapCompact, { paddingBottom: Math.max(insets.bottom, compact ? 8 : 12) + (compact ? 4 : 8), paddingTop: compact ? 10 : 16, backgroundColor: colors.canvasBackground || (colors.scheme === 'light' ? '#E6E1D7' : '#0D161C'), borderBottomLeftRadius: compact ? 28 : 36, borderBottomRightRadius: compact ? 28 : 36, overflow: 'hidden' }]}>
@@ -241,7 +356,11 @@ export function VideoCallModal({
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync();
-                setIsMuted((m) => !m);
+                if (onToggleMute) {
+                  onToggleMute();
+                } else {
+                  setInternalMuted((m) => !m);
+                }
               }}
               style={[
                 styles.actionBtn,
@@ -297,7 +416,11 @@ export function VideoCallModal({
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync();
-                setIsVideoOff((v) => !v);
+                if (onToggleVideo) {
+                  onToggleVideo();
+                } else {
+                  setInternalVideoOff((v) => !v);
+                }
               }}
               style={[
                 styles.actionBtn,

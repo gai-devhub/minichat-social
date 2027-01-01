@@ -18,6 +18,12 @@ export function GlobalCallManager() {
     declineCall,
     minimizeCall,
     endCall,
+    toggleMute,
+    toggleVideo,
+    toggleHandRaise,
+    pinParticipant,
+    setViewMode,
+    muteAllParticipants,
     switchToVoice,
     requestSwitchToVideo,
     acceptVideoSwitch,
@@ -82,6 +88,16 @@ export function GlobalCallManager() {
         onDismissDeclinedNotice={clearVideoSwitchDeclinedNotice}
         onAcceptVideoSwitch={acceptVideoSwitch}
         onDeclineVideoSwitch={declineVideoSwitch}
+        isGroup={call.isGroup}
+        participants={call.participants}
+        pinnedParticipantId={call.pinnedParticipantId}
+        handRaised={call.handRaised}
+        maxParticipants={call.maxParticipants}
+        isMuted={call.isMuted}
+        onToggleMute={toggleMute}
+        onToggleHandRaise={toggleHandRaise}
+        onPinParticipant={pinParticipant}
+        onMuteAll={muteAllParticipants}
       />
     );
   }
@@ -97,6 +113,20 @@ export function GlobalCallManager() {
       callStatus={call.status}
       durationSeconds={call.durationSeconds}
       onSwitchToVoice={switchToVoice}
+      isGroup={call.isGroup}
+      participants={call.participants}
+      pinnedParticipantId={call.pinnedParticipantId}
+      viewMode={call.viewMode}
+      handRaised={call.handRaised}
+      maxParticipants={call.maxParticipants}
+      isMuted={call.isMuted}
+      isVideoOff={call.isVideoOff}
+      onToggleMute={toggleMute}
+      onToggleVideo={toggleVideo}
+      onToggleHandRaise={toggleHandRaise}
+      onPinParticipant={pinParticipant}
+      onSetViewMode={setViewMode}
+      onMuteAll={muteAllParticipants}
     />
   );
 }

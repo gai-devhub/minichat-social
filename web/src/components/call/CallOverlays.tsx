@@ -14,6 +14,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
+import { GroupCallStage } from './GroupCallStage';
 import { useCall } from '../../lib/callContext';
 import { playCallSound, stopCallSound } from '../../lib/callSound';
 import { resolveMediaUrl } from '../../services/upload';
@@ -53,7 +54,7 @@ function syncStylesToWindow(targetWin: Window) {
   });
 }
 
-function useCallMiniWindow(isOpen: boolean, title: string, onExternalClose: () => void) {
+function useCallMiniWindow(isOpen: boolean, title: string, onExternalClose: () => void, isGroup = false) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const popupRef = useRef<Window | null>(null);
   const closingProgrammaticallyRef = useRef(false);
@@ -81,7 +82,9 @@ function useCallMiniWindow(isOpen: boolean, title: string, onExternalClose: () =
     const popup = window.open(
       '',
       'minichat-call-window',
-      'width=400,height=580,resizable=yes,menubar=no,toolbar=no,location=no,status=no',
+      isGroup
+        ? 'width=680,height=620,resizable=yes,menubar=no,toolbar=no,location=no,status=no'
+        : 'width=400,height=580,resizable=yes,menubar=no,toolbar=no,location=no,status=no',
     );
 
     if (!popup) {
@@ -257,6 +260,10 @@ export function CallOverlays() {
     toggleMute,
     toggleSpeaker,
     toggleVideo,
+    toggleHandRaise,
+    pinParticipant,
+    setViewMode,
+    muteAllParticipants,
     requestVideoSwitch,
     acceptVideoSwitch,
     declineVideoSwitch,
@@ -283,6 +290,7 @@ export function CallOverlays() {
         declineCall();
       }
     },
+    Boolean(call?.isGroup),
   );
 
   const isVoiceConnected = Boolean(call && !isMinimized && call.type === 'voice' && call.status === 'connected');
@@ -494,7 +502,22 @@ export function CallOverlays() {
           </button>
         </header>
 
-        {call.type === 'video' ? (
+        {call.isGroup && call.participants.length > 0 ? (
+          <GroupCallStage
+            callType={call.type}
+            participants={call.participants}
+            pinnedParticipantId={call.pinnedParticipantId}
+            viewMode={call.viewMode}
+            handRaised={call.handRaised}
+            maxParticipants={call.maxParticipants}
+            isVideoOff={call.isVideoOff}
+            localVideoRef={localVideoRef}
+            onPinParticipant={pinParticipant}
+            onSetViewMode={setViewMode}
+            onToggleHandRaise={toggleHandRaise}
+            onMuteAll={muteAllParticipants}
+          />
+        ) : call.type === 'video' ? (
           <div className="call-video-stage">
             <div className="call-center-stage">
               <div className={`call-squircle-avatar${call.status !== 'connected' ? ' is-ringing' : ''}`}>

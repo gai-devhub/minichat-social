@@ -993,8 +993,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                 finally:
                     db.close()
 
-            # 2. Call Signaling (WebRTC: offer, answer, decline, ice-candidate, end, video switch)
-            # 2. Authoritative Call Signaling & Session Management
+            # 2. Authoritative Call Signaling & Session Management (1-on-1 & Group up to 300 members)
             elif msg_type in [
                 "call_offer",
                 "incoming_call",
@@ -1003,6 +1002,8 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                 "call_decline",
                 "call_end",
                 "call_ended",
+                "call_participant_state",
+                "call_mute_all",
                 "ice_candidate",
                 "offer",
                 "answer",
@@ -1011,6 +1012,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                 "video_switch_accepted",
                 "video_switch_declined",
             ]:
+                MAX_GROUP_CALL_PARTICIPANTS = 300
                 call_id = data.get("call_id") or str(int(datetime.now().timestamp() * 1000))
                 target_id = data.get("target_id") or data.get("target_user_id") or data.get("target_handle") or data.get("target_name")
                 conv_id_str = data.get("conversation_id")
@@ -1057,6 +1059,21 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                 data["sender_name"] = s_name
                 data["sender_avatar"] = s_avatar
 
+                def _make_participant(role: str = "speaker") -> dict:
+                    return {
+                        "id": s_id,
+                        "name": s_name,
+                        "handle": f"@{str(s_uname).lstrip('@')}",
+                        "avatarUrl": s_avatar or "",
+                        "isMuted": bool(data.get("is_muted", False)),
+                        "isVideoOff": bool(data.get("is_video_off", data.get("call_type", "voice") != "video")),
+                        "isSpeaking": bool(data.get("is_speaking", False)),
+                        "handRaised": bool(data.get("hand_raised", False)),
+                        "role": role,
+                        "status": "joined",
+                        "joinedAt": int(datetime.now().timestamp() * 1000),
+                    }
+
                 # Update or track active call state
                 if msg_type in ["call_offer", "incoming_call"]:
                     active_calls[call_id] = {
@@ -1068,12 +1085,59 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                         "caller_name": s_name,
                         "target_id": target_id,
                         "conversation_id": conv_id_str,
+                        "participants": {
+                            s_id: _make_participant(role="host"),
+                        },
                     }
                 elif msg_type in ["call_answer", "call_accepted"]:
-                    if call_id in active_calls:
-                        active_calls[call_id]["status"] = "connected"
-                elif msg_type in ["call_end", "call_ended", "call_decline"]:
-                    active_calls.pop(call_id, None)
+                    call_entry = active_calls.get(call_id)
+                    if call_entry is not None:
+                        call_participants = call_entry.setdefault("participants", {})
+                        if s_id not in call_participants and len(call_participants) >= MAX_GROUP_CALL_PARTICIPANTS:
+                            await websocket.send_json({
+                                "type": "call_rejected",
+                                "call_id": call_id,
+                                "reason": f"This group call has reached the maximum of {MAX_GROUP_CALL_PARTICIPANTS} participants.",
+                            })
+                            continue
+                        call_entry["status"] = "connected"
+                        call_participants[s_id] = _make_participant(
+                            role="host" if call_entry.get("caller_id") == s_id else "speaker"
+                        )
+                        data["participants"] = list(call_participants.values())
+                        try:
+                            await websocket.send_json({
+                                "type": "call_participants_sync",
+                                "call_id": call_id,
+                                "conversation_id": conv_id_str,
+                                "participants": list(call_participants.values()),
+                            })
+                        except Exception:
+                            pass
+                elif msg_type == "call_participant_state":
+                    call_entry = active_calls.get(call_id)
+                    if call_entry is not None:
+                        call_participants = call_entry.setdefault("participants", {})
+                        existing = call_participants.get(s_id) or _make_participant()
+                        if "is_muted" in data:
+                            existing["isMuted"] = bool(data["is_muted"])
+                        if "is_video_off" in data:
+                            existing["isVideoOff"] = bool(data["is_video_off"])
+                        if "is_speaking" in data:
+                            existing["isSpeaking"] = bool(data["is_speaking"])
+                        if "hand_raised" in data:
+                            existing["handRaised"] = bool(data["hand_raised"])
+                        call_participants[s_id] = existing
+                        data["participant"] = existing
+                        data["participants"] = list(call_participants.values())
+                elif msg_type == "call_mute_all":
+                    call_entry = active_calls.get(call_id)
+                    if call_entry is not None:
+                        call_participants = call_entry.setdefault("participants", {})
+                        for pid, pinfo in call_participants.items():
+                            if pid != s_id:
+                                pinfo["isMuted"] = True
+                        data["participants"] = list(call_participants.values())
 
                 # 1. Direct target matching (case-insensitive + DB user lookup)
                 if target_id:
@@ -1149,9 +1213,23 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                 # In group calls, ending or declining is a participant-level
                 # action. Keep the shared call alive for everyone else.
                 outgoing_data = data
-                if conversation_member_count >= 3 and msg_type in ["call_end", "call_ended", "call_decline"]:
-                    active_calls.pop(call_id, None)
-                    outgoing_data = {**data, "type": "call_participant_left"}
+                if msg_type in ["call_end", "call_ended", "call_decline"]:
+                    if conversation_member_count >= 3:
+                        call_entry = active_calls.get(call_id)
+                        remaining: list = []
+                        if call_entry is not None:
+                            call_participants = call_entry.get("participants") or {}
+                            call_participants.pop(s_id, None)
+                            remaining = list(call_participants.values())
+                            if not remaining:
+                                active_calls.pop(call_id, None)
+                        outgoing_data = {
+                            **data,
+                            "type": "call_participant_left",
+                            "participants": remaining,
+                        }
+                    else:
+                        active_calls.pop(call_id, None)
 
                 # Send call signaling packet to all target sockets
                 for client_ws in target_sockets:

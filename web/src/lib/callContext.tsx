@@ -6,6 +6,23 @@ import { sendMessage } from '../services/chats';
 
 export type CallType = 'voice' | 'video';
 
+export const MAX_GROUP_CALL_PARTICIPANTS = 300;
+
+export interface CallParticipant {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl: string;
+  isMuted: boolean;
+  isVideoOff: boolean;
+  isSpeaking: boolean;
+  handRaised: boolean;
+  role: 'host' | 'speaker' | 'listener';
+  status: 'joined' | 'ringing';
+  isSelf?: boolean;
+  joinedAt?: number;
+}
+
 export interface ActiveCall {
   id: string;
   type: CallType;
@@ -22,6 +39,12 @@ export interface ActiveCall {
   isSpeaker: boolean;
   isVideoOff: boolean;
   isIncoming: boolean;
+  isGroup: boolean;
+  participants: CallParticipant[];
+  pinnedParticipantId: string | null;
+  viewMode: 'grid' | 'speaker';
+  handRaised: boolean;
+  maxParticipants: number;
 }
 
 export interface IncomingCall {
@@ -70,6 +93,10 @@ interface CallContextValue {
   toggleMute: () => void;
   toggleSpeaker: () => void;
   toggleVideo: () => void;
+  toggleHandRaise: () => void;
+  pinParticipant: (participantId: string | null) => void;
+  setViewMode: (mode: 'grid' | 'speaker') => void;
+  muteAllParticipants: () => void;
   requestVideoSwitch: () => void;
   acceptVideoSwitch: () => void;
   declineVideoSwitch: () => void;
@@ -219,7 +246,111 @@ export function CallProvider({ children }: { children: ReactNode }) {
           teamAvatarUrl: data.team_avatar ? String(data.team_avatar) : undefined,
         });
       } else if (eventType === 'call_answer' || eventType === 'call_accepted') {
-        setCall((prev) => (prev ? { ...prev, status: 'connected' } : null));
+        const myId = user?.id ? String(user.id) : 'self';
+        setCall((prev) => {
+          if (!prev) return null;
+          let nextParticipants = prev.participants;
+          if (prev.isGroup) {
+            if (Array.isArray(data.participants)) {
+              const byId = new Map(prev.participants.map((p) => [p.id, p]));
+              for (const raw of data.participants as Array<Record<string, unknown>>) {
+                const pid = String(raw.id || '');
+                if (!pid) continue;
+                byId.set(pid, {
+                  ...byId.get(pid),
+                  id: pid,
+                  name: String(raw.name || 'Member'),
+                  handle: String(raw.handle || '@member'),
+                  avatarUrl: String(raw.avatarUrl || raw.avatar_url || ''),
+                  isMuted: Boolean(raw.isMuted),
+                  isVideoOff: Boolean(raw.isVideoOff),
+                  isSpeaking: Boolean(raw.isSpeaking),
+                  handRaised: Boolean(raw.handRaised),
+                  role: raw.role === 'host' ? 'host' : raw.role === 'listener' ? 'listener' : 'speaker',
+                  status: 'joined',
+                  isSelf: pid === myId,
+                  joinedAt: typeof raw.joinedAt === 'number' ? raw.joinedAt : Date.now(),
+                });
+              }
+              nextParticipants = Array.from(byId.values()).slice(0, MAX_GROUP_CALL_PARTICIPANTS);
+            } else if (data.sender_id) {
+              const sid = String(data.sender_id);
+              const exists = prev.participants.some((p) => p.id === sid);
+              nextParticipants = exists
+                ? prev.participants.map((p) => (p.id === sid ? { ...p, status: 'joined' as const } : p))
+                : [
+                    ...prev.participants,
+                    {
+                      id: sid,
+                      name: String(data.sender_name || 'Member'),
+                      handle: data.sender_username ? `@${String(data.sender_username).replace(/^@/, '')}` : '@member',
+                      avatarUrl: String(data.sender_avatar || ''),
+                      isMuted: false,
+                      isVideoOff: prev.type !== 'video',
+                      isSpeaking: false,
+                      handRaised: false,
+                      role: 'speaker' as const,
+                      status: 'joined' as const,
+                      joinedAt: Date.now(),
+                    },
+                  ].slice(0, MAX_GROUP_CALL_PARTICIPANTS);
+            }
+          }
+          return { ...prev, status: 'connected', participants: nextParticipants };
+        });
+      } else if (
+        eventType === 'call_participants_sync' ||
+        eventType === 'call_participant_state' ||
+        eventType === 'call_participant_left' ||
+        eventType === 'call_mute_all'
+      ) {
+        const myId = user?.id ? String(user.id) : 'self';
+        setCall((prev) => {
+          if (!prev || !prev.isGroup) return prev;
+          if (eventType === 'call_participant_left') {
+            const leftId = String(data.sender_id || '');
+            return {
+              ...prev,
+              participants: prev.participants.filter((p) => p.id !== leftId),
+              pinnedParticipantId: prev.pinnedParticipantId === leftId ? null : prev.pinnedParticipantId,
+            };
+          }
+          if (eventType === 'call_mute_all') {
+            const senderId = String(data.sender_id || '');
+            return {
+              ...prev,
+              isMuted: senderId !== myId ? true : prev.isMuted,
+              participants: prev.participants.map((p) => (p.id === senderId ? p : { ...p, isMuted: true })),
+            };
+          }
+          if (Array.isArray(data.participants)) {
+            const byId = new Map(prev.participants.map((p) => [p.id, p]));
+            for (const raw of data.participants as Array<Record<string, unknown>>) {
+              const pid = String(raw.id || '');
+              if (!pid) continue;
+              const existing = byId.get(pid);
+              byId.set(pid, {
+                id: pid,
+                name: String(raw.name || existing?.name || 'Member'),
+                handle: String(raw.handle || existing?.handle || '@member'),
+                avatarUrl: String(raw.avatarUrl || raw.avatar_url || existing?.avatarUrl || ''),
+                isMuted: Boolean(raw.isMuted),
+                isVideoOff: Boolean(raw.isVideoOff),
+                isSpeaking: Boolean(raw.isSpeaking),
+                handRaised: Boolean(raw.handRaised),
+                role: raw.role === 'host' ? 'host' : raw.role === 'listener' ? 'listener' : 'speaker',
+                status: 'joined',
+                isSelf: pid === myId,
+                joinedAt: typeof raw.joinedAt === 'number' ? raw.joinedAt : existing?.joinedAt,
+              });
+            }
+            return {
+              ...prev,
+              participants: Array.from(byId.values()).slice(0, MAX_GROUP_CALL_PARTICIPANTS),
+            };
+          }
+          return prev;
+        });
       } else if (eventType === 'call_decline' || eventType === 'call_end' || eventType === 'call_ended') {
         const activeCall = callRef.current;
         if (
@@ -275,6 +406,41 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
     const targetConvId = targetConv?.id || params.conversationId;
     const callId = String(Date.now());
+    const isGroup = Boolean(targetConv?.is_team || params.teamName);
+    const myId = user?.id ? String(user.id) : 'self';
+    const initialParticipants: CallParticipant[] = isGroup
+      ? [
+          {
+            id: myId,
+            name: user?.full_name || user?.username || 'You',
+            handle: user?.username ? `@${user.username.replace(/^@/, '')}` : '@you',
+            avatarUrl: user?.avatar_url || '',
+            isMuted: false,
+            isVideoOff: params.type !== 'video',
+            isSpeaking: false,
+            handRaised: false,
+            role: 'host',
+            status: 'joined',
+            isSelf: true,
+            joinedAt: Date.now(),
+          },
+          ...(targetConv?.members || [])
+            .filter((m) => String(m.user_id) !== myId)
+            .slice(0, MAX_GROUP_CALL_PARTICIPANTS - 1)
+            .map((m) => ({
+              id: String(m.user_id),
+              name: m.user?.full_name || m.user?.username || 'Member',
+              handle: m.user?.username ? `@${m.user.username.replace(/^@/, '')}` : '@member',
+              avatarUrl: m.user?.avatar_url || '',
+              isMuted: true,
+              isVideoOff: true,
+              isSpeaking: false,
+              handRaised: false,
+              role: (m.role === 'owner' || m.role === 'admin' ? 'speaker' : 'listener') as 'speaker' | 'listener',
+              status: 'ringing' as const,
+            })),
+        ]
+      : [];
 
     setCall({
       id: callId,
@@ -292,6 +458,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       isSpeaker: params.type === 'video',
       isVideoOff: false,
       isIncoming: false,
+      isGroup,
+      participants: initialParticipants,
+      pinnedParticipantId: null,
+      viewMode: initialParticipants.length > 9 ? 'speaker' : 'grid',
+      handRaised: false,
+      maxParticipants: MAX_GROUP_CALL_PARTICIPANTS,
     });
     setIsMinimized(false);
 
@@ -314,6 +486,62 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const acceptCall = useCallback(() => {
     if (!incomingCall) return;
+    const targetConv = incomingCall.conversationId
+      ? conversations.find((c) => c.id === incomingCall.conversationId)
+      : undefined;
+    const isGroup = Boolean(targetConv?.is_team || incomingCall.teamName);
+    const myId = user?.id ? String(user.id) : 'self';
+    const initialParticipants: CallParticipant[] = isGroup
+      ? [
+          {
+            id: myId,
+            name: user?.full_name || user?.username || 'You',
+            handle: user?.username ? `@${user.username.replace(/^@/, '')}` : '@you',
+            avatarUrl: user?.avatar_url || '',
+            isMuted: false,
+            isVideoOff: incomingCall.type !== 'video',
+            isSpeaking: false,
+            handRaised: false,
+            role: 'speaker',
+            status: 'joined',
+            isSelf: true,
+            joinedAt: Date.now(),
+          },
+          {
+            id: incomingCall.callerHandle || incomingCall.callerName,
+            name: incomingCall.callerName,
+            handle: incomingCall.callerHandle,
+            avatarUrl: incomingCall.callerAvatarUrl,
+            isMuted: false,
+            isVideoOff: incomingCall.type !== 'video',
+            isSpeaking: true,
+            handRaised: false,
+            role: 'host',
+            status: 'joined',
+            joinedAt: Date.now(),
+          },
+          ...(targetConv?.members || [])
+            .filter(
+              (m) =>
+                String(m.user_id) !== myId &&
+                `@${(m.user?.username || '').replace(/^@/, '').toLowerCase()}` !== incomingCall.callerHandle.toLowerCase(),
+            )
+            .slice(0, MAX_GROUP_CALL_PARTICIPANTS - 2)
+            .map((m) => ({
+              id: String(m.user_id),
+              name: m.user?.full_name || m.user?.username || 'Member',
+              handle: m.user?.username ? `@${m.user.username.replace(/^@/, '')}` : '@member',
+              avatarUrl: m.user?.avatar_url || '',
+              isMuted: true,
+              isVideoOff: true,
+              isSpeaking: false,
+              handRaised: false,
+              role: 'listener' as const,
+              status: 'ringing' as const,
+            })),
+        ]
+      : [];
+
     setCall({
       id: incomingCall.id,
       type: incomingCall.type,
@@ -330,6 +558,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       isSpeaker: incomingCall.type === 'video',
       isVideoOff: false,
       isIncoming: true,
+      isGroup,
+      participants: initialParticipants,
+      pinnedParticipantId: null,
+      viewMode: initialParticipants.length > 9 ? 'speaker' : 'grid',
+      handRaised: false,
+      maxParticipants: MAX_GROUP_CALL_PARTICIPANTS,
     });
     setIncomingCall(null);
     setIsMinimized(false);
@@ -340,7 +574,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       conversation_id: incomingCall.conversationId,
       target_id: incomingCall.callerHandle,
     });
-  }, [incomingCall]);
+  }, [incomingCall, conversations, user]);
 
   const declineCall = useCallback(() => {
     if (!incomingCall) return;
@@ -378,9 +612,92 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const minimizeCall = useCallback(() => setIsMinimized(true), []);
   const expandCall = useCallback(() => setIsMinimized(false), []);
-  const toggleMute = useCallback(() => setCall((prev) => (prev ? { ...prev, isMuted: !prev.isMuted } : null)), []);
+  const toggleMute = useCallback(() => {
+    setCall((prev) => {
+      if (!prev) return null;
+      const nextMuted = !prev.isMuted;
+      if (prev.isGroup) {
+        realtime.send({
+          type: 'call_participant_state',
+          call_id: prev.id,
+          conversation_id: prev.conversationId,
+          is_muted: nextMuted,
+        });
+      }
+      return {
+        ...prev,
+        isMuted: nextMuted,
+        participants: prev.participants.map((p) => (p.isSelf ? { ...p, isMuted: nextMuted } : p)),
+      };
+    });
+  }, []);
   const toggleSpeaker = useCallback(() => setCall((prev) => (prev ? { ...prev, isSpeaker: !prev.isSpeaker } : null)), []);
-  const toggleVideo = useCallback(() => setCall((prev) => (prev ? { ...prev, isVideoOff: !prev.isVideoOff } : null)), []);
+  const toggleVideo = useCallback(() => {
+    setCall((prev) => {
+      if (!prev) return null;
+      const nextVideoOff = !prev.isVideoOff;
+      if (prev.isGroup) {
+        realtime.send({
+          type: 'call_participant_state',
+          call_id: prev.id,
+          conversation_id: prev.conversationId,
+          is_video_off: nextVideoOff,
+        });
+      }
+      return {
+        ...prev,
+        isVideoOff: nextVideoOff,
+        participants: prev.participants.map((p) => (p.isSelf ? { ...p, isVideoOff: nextVideoOff } : p)),
+      };
+    });
+  }, []);
+  const toggleHandRaise = useCallback(() => {
+    setCall((prev) => {
+      if (!prev) return null;
+      const nextRaised = !prev.handRaised;
+      if (prev.isGroup) {
+        realtime.send({
+          type: 'call_participant_state',
+          call_id: prev.id,
+          conversation_id: prev.conversationId,
+          hand_raised: nextRaised,
+        });
+      }
+      return {
+        ...prev,
+        handRaised: nextRaised,
+        participants: prev.participants.map((p) => (p.isSelf ? { ...p, handRaised: nextRaised } : p)),
+      };
+    });
+  }, []);
+  const pinParticipant = useCallback((participantId: string | null) => {
+    setCall((prev) => {
+      if (!prev) return null;
+      const nextPinned = prev.pinnedParticipantId === participantId ? null : participantId;
+      return {
+        ...prev,
+        pinnedParticipantId: nextPinned,
+        viewMode: nextPinned ? 'speaker' : prev.viewMode,
+      };
+    });
+  }, []);
+  const setViewMode = useCallback((mode: 'grid' | 'speaker') => {
+    setCall((prev) => (prev ? { ...prev, viewMode: mode } : null));
+  }, []);
+  const muteAllParticipants = useCallback(() => {
+    setCall((prev) => {
+      if (!prev || !prev.isGroup) return prev;
+      realtime.send({
+        type: 'call_mute_all',
+        call_id: prev.id,
+        conversation_id: prev.conversationId,
+      });
+      return {
+        ...prev,
+        participants: prev.participants.map((p) => (p.isSelf ? p : { ...p, isMuted: true })),
+      };
+    });
+  }, []);
 
   const requestVideoSwitch = useCallback(() => {
     if (!call || call.type === 'video' || isVideoSwitchPending) return;
@@ -434,6 +751,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
         toggleMute,
         toggleSpeaker,
         toggleVideo,
+        toggleHandRaise,
+        pinParticipant,
+        setViewMode,
+        muteAllParticipants,
         requestVideoSwitch,
         acceptVideoSwitch,
         declineVideoSwitch,

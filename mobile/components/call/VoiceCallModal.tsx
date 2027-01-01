@@ -7,6 +7,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { VideoSwitchDeclinedBar, VideoSwitchModal } from './VideoSwitchModal';
 import { CallAudioWaveform } from './CallAudioWaveform';
+import { CallParticipantsSheet, GroupVoiceCallStage } from './GroupCallViews';
+import type { CallParticipant } from '@/context/call-context';
 import {
   Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +39,16 @@ interface VoiceCallModalProps {
   onDismissDeclinedNotice?: () => void;
   onAcceptVideoSwitch?: () => void;
   onDeclineVideoSwitch?: () => void;
+  isGroup?: boolean;
+  participants?: CallParticipant[];
+  pinnedParticipantId?: string | null;
+  handRaised?: boolean;
+  maxParticipants?: number;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
+  onToggleHandRaise?: () => void;
+  onPinParticipant?: (id: string | null) => void;
+  onMuteAll?: () => void;
 }
 
 export function VoiceCallModal({
@@ -55,6 +67,16 @@ export function VoiceCallModal({
   onDismissDeclinedNotice,
   onAcceptVideoSwitch,
   onDeclineVideoSwitch,
+  isGroup = false,
+  participants = [],
+  pinnedParticipantId = null,
+  handRaised = false,
+  maxParticipants = 300,
+  isMuted: externalMuted,
+  onToggleMute,
+  onToggleHandRaise,
+  onPinParticipant,
+  onMuteAll,
 }: VoiceCallModalProps) {
   const colors = useColors();
   const compact = colors.compactUi;
@@ -62,9 +84,13 @@ export function VoiceCallModal({
 
   const [internalStatus, setInternalStatus] = useState<'ringing' | 'connecting' | 'connected'>('ringing');
   const [internalSeconds, setInternalSeconds] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
+  const [internalMuted, setInternalMuted] = useState(false);
   const [isSpeaker, setIsSpeaker] = useState(false);
   const [isBluetooth, setIsBluetooth] = useState(false);
+  const [participantsSheetVisible, setParticipantsSheetVisible] = useState(false);
+
+  const isMuted = externalMuted ?? internalMuted;
+  const isGroupUi = isGroup && participants.length > 0;
 
   const callStatus = externalStatus ?? internalStatus;
   const callSeconds = externalDuration ?? internalSeconds;
@@ -182,12 +208,54 @@ export function VoiceCallModal({
             <View style={styles.topHeaderCenter}>
               <View style={[styles.encryptionRow, compact && styles.encryptionRowCompact]}>
                 <Ionicons name="lock-closed" size={compact ? 10 : 11} color="#2DD4BF" />
-                <Text style={[styles.encryptionText, compact && styles.encryptionTextCompact, { fontFamily: colors.systemFontFamily }]}>End-to-end encrypted</Text>
+                <Text style={[styles.encryptionText, compact && styles.encryptionTextCompact, { fontFamily: colors.systemFontFamily }]}>
+                  {isGroupUi
+                    ? (callStatus === 'connected' ? formatTimer(callSeconds) : callStatus === 'connecting' ? `Connecting${ringingDots}` : `Ringing${ringingDots}`)
+                    : 'End-to-end encrypted'}
+                </Text>
               </View>
-              <Text style={[styles.callTypeHeading, compact && styles.callTypeHeadingCompact, { fontFamily: colors.systemFontFamily }]}>Voice Call</Text>
+              <Text style={[styles.callTypeHeading, compact && styles.callTypeHeadingCompact, { fontFamily: colors.systemFontFamily }]} numberOfLines={1}>
+                {isGroupUi ? callerName : 'Voice Call'}
+              </Text>
             </View>
 
-            <View style={{ width: compact ? 34 : 40 }} />
+            {isGroupUi ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {onToggleHandRaise && (
+                  <Pressable
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      onToggleHandRaise();
+                    }}
+                    style={[
+                      styles.minimizeBtn,
+                      compact && styles.minimizeBtnCompact,
+                      handRaised && { backgroundColor: 'rgba(251, 191, 36, 0.28)' },
+                    ]}
+                    hitSlop={8}
+                  >
+                    <Ionicons name="hand-left" size={compact ? 16 : 18} color={handRaised ? '#FBBF24' : '#FFFFFF'} />
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setParticipantsSheetVisible(true);
+                  }}
+                  style={[
+                    styles.minimizeBtn,
+                    compact && styles.minimizeBtnCompact,
+                    { width: 'auto', paddingHorizontal: 10, flexDirection: 'row', gap: 4 },
+                  ]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="people" size={14} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{participants.length}</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={{ width: compact ? 34 : 40 }} />
+            )}
           </View>
 
           {/* Video Switch Prompt / Declined Notice (centered feathered overlay right under call header) */}
@@ -210,48 +278,72 @@ export function VoiceCallModal({
             />
           )}
 
-          {/* Main Caller Profile & Sound Pulse */}
-          <View style={[styles.callerCenterWrap, compact && styles.callerCenterWrapCompact]}>
-            <View style={[styles.avatarGlowWrap, compact && styles.avatarGlowWrapCompact]}>
-              <UserAvatar
-                url={callerAvatarUrl}
-                name={callerName}
-                showStatusDot={false}
-                size={compact ? 88 : 110}
-                shape="squircle"
-              />
-            </View>
-
-            <Text style={[styles.callerName, compact && styles.callerNameCompact, { fontFamily: colors.systemFontFamilyBold }]} numberOfLines={1}>
-              {callerName}
-            </Text>
-            <Text style={[styles.callerHandle, compact && styles.callerHandleCompact, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
-              {callerHandle?.startsWith('@') ? callerHandle : `@${callerHandle}`}
-            </Text>
-
-            {/* Status / Live Timer */}
-            <View style={[styles.statusPill, compact && styles.statusPillCompact]}>
-              {callStatus === 'connected' ? (
-                <View style={[styles.liveTimerRow, compact && styles.liveTimerRowCompact]}>
-                  <View style={[styles.liveDot, compact && styles.liveDotCompact]} />
-                  <Text style={[styles.statusPillTimer, compact && styles.statusPillTimerCompact, { fontFamily: colors.systemFontFamilyBold }]}>{formatTimer(callSeconds)}</Text>
-                </View>
-              ) : (
-                <Text style={[styles.statusPillText, compact && styles.statusPillTextCompact, { fontFamily: colors.systemFontFamily }]}>
-                  {callStatus === 'connecting' ? `Connecting${ringingDots}` : `Ringing${ringingDots}`}
-                </Text>
-              )}
-            </View>
-
-            {/* Live Microphone Voice Waveform Visualization */}
-            <CallAudioWaveform
-              isActive={visible && callStatus === 'connected'}
+          {/* Main Caller Profile (1-on-1) OR Adaptive Group Voice Stage (3 -> 300) */}
+          {isGroupUi ? (
+            <GroupVoiceCallStage
+              participants={participants}
+              pinnedParticipantId={pinnedParticipantId}
+              onPinParticipant={(id) => onPinParticipant?.(id)}
+              onOpenParticipants={() => setParticipantsSheetVisible(true)}
+              isConnected={visible && callStatus === 'connected'}
               isMuted={isMuted}
-              color={colors.primary}
               compact={compact}
             />
-          </View>
+          ) : (
+            <View style={[styles.callerCenterWrap, compact && styles.callerCenterWrapCompact]}>
+              <View style={[styles.avatarGlowWrap, compact && styles.avatarGlowWrapCompact]}>
+                <UserAvatar
+                  url={callerAvatarUrl}
+                  name={callerName}
+                  showStatusDot={false}
+                  size={compact ? 88 : 110}
+                  shape="squircle"
+                />
+              </View>
+
+              <Text style={[styles.callerName, compact && styles.callerNameCompact, { fontFamily: colors.systemFontFamilyBold }]} numberOfLines={1}>
+                {callerName}
+              </Text>
+              <Text style={[styles.callerHandle, compact && styles.callerHandleCompact, { color: colors.primary, fontFamily: colors.systemFontFamilyBold }]}>
+                {callerHandle?.startsWith('@') ? callerHandle : `@${callerHandle}`}
+              </Text>
+
+              {/* Status / Live Timer */}
+              <View style={[styles.statusPill, compact && styles.statusPillCompact]}>
+                {callStatus === 'connected' ? (
+                  <View style={[styles.liveTimerRow, compact && styles.liveTimerRowCompact]}>
+                    <View style={[styles.liveDot, compact && styles.liveDotCompact]} />
+                    <Text style={[styles.statusPillTimer, compact && styles.statusPillTimerCompact, { fontFamily: colors.systemFontFamilyBold }]}>{formatTimer(callSeconds)}</Text>
+                  </View>
+                ) : (
+                  <Text style={[styles.statusPillText, compact && styles.statusPillTextCompact, { fontFamily: colors.systemFontFamily }]}>
+                    {callStatus === 'connecting' ? `Connecting${ringingDots}` : `Ringing${ringingDots}`}
+                  </Text>
+                )}
+              </View>
+
+              {/* Live Microphone Voice Waveform Visualization */}
+              <CallAudioWaveform
+                isActive={visible && callStatus === 'connected'}
+                isMuted={isMuted}
+                color={colors.primary}
+                compact={compact}
+              />
+            </View>
+          )}
         </View>
+
+        {isGroupUi && (
+          <CallParticipantsSheet
+            visible={participantsSheetVisible}
+            onClose={() => setParticipantsSheetVisible(false)}
+            participants={participants}
+            pinnedParticipantId={pinnedParticipantId}
+            onPinParticipant={(id) => onPinParticipant?.(id)}
+            onMuteAll={onMuteAll}
+            maxParticipants={maxParticipants}
+          />
+        )}
 
         {/* Bottom Control Actions */}
         <View style={[styles.bottomControls, compact && styles.bottomControlsCompact, { paddingBottom: Math.max(insets.bottom, compact ? 8 : 12) + (compact ? 4 : 8), paddingTop: compact ? 10 : 16, backgroundColor: colors.canvasBackground || (colors.scheme === 'light' ? '#E6E1D7' : '#0D161C'), borderBottomLeftRadius: compact ? 28 : 36, borderBottomRightRadius: compact ? 28 : 36, overflow: 'hidden' }]}>
@@ -261,7 +353,11 @@ export function VoiceCallModal({
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync();
-                setIsMuted((m) => !m);
+                if (onToggleMute) {
+                  onToggleMute();
+                } else {
+                  setInternalMuted((m) => !m);
+                }
               }}
               style={[
                 styles.controlBtn,
