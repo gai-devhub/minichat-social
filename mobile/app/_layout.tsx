@@ -20,6 +20,8 @@ import { SeasonalAmbientOverlay } from '@/components/common/SeasonalDecor';
 
 const queryClient = new QueryClient();
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, headerBackTitle: 'Back' }}>
@@ -38,11 +40,13 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  useFonts(APP_FONTS_MAP);
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS_MAP);
 
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -73,6 +77,10 @@ export default function RootLayout() {
       }
     }
   }, []);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   return (
     <SafeAreaProvider>

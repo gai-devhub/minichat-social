@@ -499,7 +499,7 @@ export function AttachMediaModal({
                 ListFooterComponent={
                   isLoadingMoreGalleryPhotos ? (
                     <ActivityIndicator style={styles.galleryLoadingMore} color={colors.primary} />
-                  ) : null
+                  ) : undefined
                 }
                 renderItem={({ item }) => {
                   const selectIdx = selectedQuickPicks.findIndex((photo) => photo.id === item.id);

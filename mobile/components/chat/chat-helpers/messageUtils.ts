@@ -1,3 +1,4 @@
+import type { ComponentRef } from 'react';
 import { View } from 'react-native';
 import type { Message, ReplyTarget } from '@/context/chat-context';
 
@@ -203,7 +204,7 @@ export function getMediaCornerRadii(bubbleStyle: string, mine: boolean) {
 }
 
 export function measureInWindowAsync(
-  node: View | null,
+  node: ComponentRef<typeof View> | null,
 ): Promise<{ x: number; y: number; width: number; height: number } | null> {
   return new Promise((resolve) => {
     if (!node || typeof node.measureInWindow !== 'function') {

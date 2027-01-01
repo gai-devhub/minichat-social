@@ -215,7 +215,7 @@ export function MediaPreviewModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={[styles.outerRoot, { backgroundColor: canvasBackground }]}>
         {/* Main Curved Media Scene (Signature curve over the canvas footer) */}
         <View
@@ -485,7 +485,7 @@ export function MediaPreviewModal({
                       Add
                     </Text>
                   </Pressable>
-                ) : null
+                ) : undefined
               }
             />
             </View>{/* end thumbnailStripWrap */}

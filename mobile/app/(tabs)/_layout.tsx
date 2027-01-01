@@ -36,7 +36,6 @@ export default function SocialTabLayout() {
   return (
     <View style={[styles.rootWrapper, { backgroundColor: canvasBackground }]}>
       <Tabs
-        initialRouteName="messages"
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: colors.primary,
@@ -80,7 +79,7 @@ export default function SocialTabLayout() {
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
-                color={color}
+                color={typeof color === 'string' ? color : undefined}
                 size={size}
               />
             ),
@@ -93,7 +92,7 @@ export default function SocialTabLayout() {
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'radio' : 'radio-outline'}
-                color={color}
+                color={typeof color === 'string' ? color : undefined}
                 size={size + 1}
               />
             ),
@@ -106,7 +105,7 @@ export default function SocialTabLayout() {
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'megaphone' : 'megaphone-outline'}
-                color={color}
+                color={typeof color === 'string' ? color : undefined}
                 size={size}
               />
             ),
@@ -119,7 +118,7 @@ export default function SocialTabLayout() {
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? 'people' : 'people-outline'}
-                color={color}
+                color={typeof color === 'string' ? color : undefined}
                 size={size + 1}
               />
             ),

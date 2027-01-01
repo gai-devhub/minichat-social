@@ -560,13 +560,13 @@ export default function ChatThreadScreen() {
   const [throwingMessageIds, setThrowingMessageIds] = useState<string[]>([]);
   const [flyingDeleteGhosts, setFlyingDeleteGhosts] = useState<FlyingDeleteGhost[]>([]);
   const [trashBinAnimating, setTrashBinAnimating] = useState(false);
-  const rootScreenRef = useRef<View>(null);
-  const headerTrashRef = useRef<View>(null);
-  const messageRowRefs = useRef<Record<string, View | null>>({});
+  const rootScreenRef = useRef<React.ComponentRef<typeof View>>(null);
+  const headerTrashRef = useRef<React.ComponentRef<typeof View>>(null);
+  const messageRowRefs = useRef<Record<string, React.ComponentRef<typeof View> | null>>({});
   const binScale = useRef(new Animated.Value(1)).current;
   const binShake = useRef(new Animated.Value(0)).current;
 
-  const registerMessageRowRef = useCallback((id: string, node: View | null) => {
+  const registerMessageRowRef = useCallback((id: string, node: React.ComponentRef<typeof View> | null) => {
     if (node) {
       messageRowRefs.current[id] = node;
     } else {
@@ -1412,7 +1412,7 @@ export default function ChatThreadScreen() {
                     </View>
                   </View>
                 </View>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={
               <View style={styles.emptyThread}>

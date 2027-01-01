@@ -54,7 +54,7 @@ export function SegmentedFilter<T extends string = string>({
 }: SegmentedFilterProps<T>) {
   const colors = useColors();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
   const [measuredMenuWidth, setMeasuredMenuWidth] = useState<number | null>(null);

@@ -65,7 +65,7 @@ export const ExpandingMessageInput = forwardRef<TextInput, ExpandingMessageInput
     ref,
   ) {
     const colors = useColors();
-    const scrollRef = useRef<ScrollView>(null);
+    const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const resolvedMinHeight = minHeight ?? (compact ? 40 : 44);
     const verticalPadding = 12; // 6 top + 6 bottom on outer pill
     const minInputHeight = Math.max(28, resolvedMinHeight - verticalPadding);

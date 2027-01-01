@@ -45,7 +45,7 @@ export default function AIChatScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const recorderRef = useRef<any>(null);
   const inputRef = useRef<any>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     let active = true;

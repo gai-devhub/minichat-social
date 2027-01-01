@@ -42,7 +42,7 @@ export interface SwipeableBubbleProps {
   isSelecting?: boolean;
   isSelected?: boolean;
   isThrowingToBin?: boolean;
-  registerRowRef?: (id: string, node: View | null) => void;
+  registerRowRef?: (id: string, node: React.ComponentRef<typeof View> | null) => void;
 }
 
 export function SwipeableBubble({
