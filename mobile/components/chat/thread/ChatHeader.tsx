@@ -23,7 +23,7 @@ export interface ChatHeaderProps {
   isTyping: boolean;
   selectedMessageCount: number;
   trashBinAnimating: boolean;
-  headerTrashRef: React.RefObject<View | null>;
+  headerTrashRef: React.RefObject<React.ComponentRef<typeof View> | null>;
   binScale: Animated.Value;
   binShake: Animated.Value;
   menuVisible: boolean;

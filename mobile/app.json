@@ -52,34 +52,217 @@
       [
         "expo-alternate-app-icons",
         [
-          { "name": "Christmas", "ios": "./assets/images/icons/christmas.png", "android": { "foregroundImage": "./assets/images/icons/christmas.png", "backgroundColor": "#143A2B" } },
-          { "name": "NewYear", "ios": "./assets/images/icons/new_year.png", "android": { "foregroundImage": "./assets/images/icons/new_year.png", "backgroundColor": "#1E1B4B" } },
-          { "name": "Valentine", "ios": "./assets/images/icons/valentine.png", "android": { "foregroundImage": "./assets/images/icons/valentine.png", "backgroundColor": "#4C0519" } },
-          { "name": "Easter", "ios": "./assets/images/icons/easter.png", "android": { "foregroundImage": "./assets/images/icons/easter.png", "backgroundColor": "#4C1D95" } },
-          { "name": "EidAlFitr", "ios": "./assets/images/icons/eid_al_fitr.png", "android": { "foregroundImage": "./assets/images/icons/eid_al_fitr.png", "backgroundColor": "#064E3B" } },
-          { "name": "EidAlAdha", "ios": "./assets/images/icons/eid_al_adha.png", "android": { "foregroundImage": "./assets/images/icons/eid_al_adha.png", "backgroundColor": "#115E59" } },
-          { "name": "Halloween", "ios": "./assets/images/icons/halloween.png", "android": { "foregroundImage": "./assets/images/icons/halloween.png", "backgroundColor": "#2E1065" } },
-          { "name": "Diwali", "ios": "./assets/images/icons/diwali.png", "android": { "foregroundImage": "./assets/images/icons/diwali.png", "backgroundColor": "#7C2D12" } },
-          { "name": "Sunset", "ios": "./assets/images/icons/sunset.png", "android": { "foregroundImage": "./assets/images/icons/sunset.png", "backgroundColor": "#FF6B4A" } },
-          { "name": "Ocean", "ios": "./assets/images/icons/ocean.png", "android": { "foregroundImage": "./assets/images/icons/ocean.png", "backgroundColor": "#0C4A6E" } },
-          { "name": "Emerald", "ios": "./assets/images/icons/emerald.png", "android": { "foregroundImage": "./assets/images/icons/emerald.png", "backgroundColor": "#065F46" } },
-          { "name": "Aurora", "ios": "./assets/images/icons/aurora.png", "android": { "foregroundImage": "./assets/images/icons/aurora.png", "backgroundColor": "#312E81" } },
-          { "name": "GoldNoir", "ios": "./assets/images/icons/gold_noir.png", "android": { "foregroundImage": "./assets/images/icons/gold_noir.png", "backgroundColor": "#1C1917" } },
-          { "name": "MinimalLight", "ios": "./assets/images/icons/minimal_light.png", "android": { "foregroundImage": "./assets/images/icons/minimal_light.png", "backgroundColor": "#F8FAFC" } },
-          { "name": "CyberNeon", "ios": "./assets/images/icons/cyber_neon.png", "android": { "foregroundImage": "./assets/images/icons/cyber_neon.png", "backgroundColor": "#09090B" } },
-          { "name": "Sakura", "ios": "./assets/images/icons/sakura.png", "android": { "foregroundImage": "./assets/images/icons/sakura.png", "backgroundColor": "#3B1528" } },
-          { "name": "MidnightViolet", "ios": "./assets/images/icons/midnight_violet.png", "android": { "foregroundImage": "./assets/images/icons/midnight_violet.png", "backgroundColor": "#271447" } },
-          { "name": "CrimsonCarbon", "ios": "./assets/images/icons/crimson_carbon.png", "android": { "foregroundImage": "./assets/images/icons/crimson_carbon.png", "backgroundColor": "#141418" } },
-          { "name": "FrostedGlass", "ios": "./assets/images/icons/frosted_glass.png", "android": { "foregroundImage": "./assets/images/icons/frosted_glass.png", "backgroundColor": "#1E2F42" } },
-          { "name": "AmberBronze", "ios": "./assets/images/icons/amber_bronze.png", "android": { "foregroundImage": "./assets/images/icons/amber_bronze.png", "backgroundColor": "#2A180D" } },
-          { "name": "MintMatcha", "ios": "./assets/images/icons/mint_matcha.png", "android": { "foregroundImage": "./assets/images/icons/mint_matcha.png", "backgroundColor": "#1A3327" } },
-          { "name": "DaylightWhite", "ios": "./assets/images/icons/daylight_white.png", "android": { "foregroundImage": "./assets/images/icons/daylight_white.png", "backgroundColor": "#FAF7F2" } },
-          { "name": "CloudSky", "ios": "./assets/images/icons/cloud_sky.png", "android": { "foregroundImage": "./assets/images/icons/cloud_sky.png", "backgroundColor": "#F2F8FF" } },
-          { "name": "CobaltSapphire", "ios": "./assets/images/icons/cobalt_sapphire.png", "android": { "foregroundImage": "./assets/images/icons/cobalt_sapphire.png", "backgroundColor": "#0B1B3B" } },
-          { "name": "RoseGold", "ios": "./assets/images/icons/rose_gold.png", "android": { "foregroundImage": "./assets/images/icons/rose_gold.png", "backgroundColor": "#2C1820" } },
-          { "name": "ObsidianChrome", "ios": "./assets/images/icons/obsidian_chrome.png", "android": { "foregroundImage": "./assets/images/icons/obsidian_chrome.png", "backgroundColor": "#0B0D10" } }
+          {
+            "name": "Christmas",
+            "ios": "./assets/images/icons/christmas.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/christmas.png",
+              "backgroundColor": "#143A2B"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/images/icons/new_year.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/new_year.png",
+              "backgroundColor": "#1E1B4B"
+            }
+          },
+          {
+            "name": "Valentine",
+            "ios": "./assets/images/icons/valentine.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/valentine.png",
+              "backgroundColor": "#4C0519"
+            }
+          },
+          {
+            "name": "Easter",
+            "ios": "./assets/images/icons/easter.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/easter.png",
+              "backgroundColor": "#4C1D95"
+            }
+          },
+          {
+            "name": "EidAlFitr",
+            "ios": "./assets/images/icons/eid_al_fitr.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/eid_al_fitr.png",
+              "backgroundColor": "#064E3B"
+            }
+          },
+          {
+            "name": "EidAlAdha",
+            "ios": "./assets/images/icons/eid_al_adha.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/eid_al_adha.png",
+              "backgroundColor": "#115E59"
+            }
+          },
+          {
+            "name": "Halloween",
+            "ios": "./assets/images/icons/halloween.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/halloween.png",
+              "backgroundColor": "#2E1065"
+            }
+          },
+          {
+            "name": "Diwali",
+            "ios": "./assets/images/icons/diwali.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/diwali.png",
+              "backgroundColor": "#7C2D12"
+            }
+          },
+          {
+            "name": "Sunset",
+            "ios": "./assets/images/icons/sunset.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/sunset.png",
+              "backgroundColor": "#FF6B4A"
+            }
+          },
+          {
+            "name": "Ocean",
+            "ios": "./assets/images/icons/ocean.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/ocean.png",
+              "backgroundColor": "#0C4A6E"
+            }
+          },
+          {
+            "name": "Emerald",
+            "ios": "./assets/images/icons/emerald.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/emerald.png",
+              "backgroundColor": "#065F46"
+            }
+          },
+          {
+            "name": "Aurora",
+            "ios": "./assets/images/icons/aurora.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/aurora.png",
+              "backgroundColor": "#312E81"
+            }
+          },
+          {
+            "name": "GoldNoir",
+            "ios": "./assets/images/icons/gold_noir.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/gold_noir.png",
+              "backgroundColor": "#1C1917"
+            }
+          },
+          {
+            "name": "MinimalLight",
+            "ios": "./assets/images/icons/minimal_light.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/minimal_light.png",
+              "backgroundColor": "#F8FAFC"
+            }
+          },
+          {
+            "name": "CyberNeon",
+            "ios": "./assets/images/icons/cyber_neon.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/cyber_neon.png",
+              "backgroundColor": "#09090B"
+            }
+          },
+          {
+            "name": "Sakura",
+            "ios": "./assets/images/icons/sakura.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/sakura.png",
+              "backgroundColor": "#3B1528"
+            }
+          },
+          {
+            "name": "MidnightViolet",
+            "ios": "./assets/images/icons/midnight_violet.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/midnight_violet.png",
+              "backgroundColor": "#271447"
+            }
+          },
+          {
+            "name": "CrimsonCarbon",
+            "ios": "./assets/images/icons/crimson_carbon.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/crimson_carbon.png",
+              "backgroundColor": "#141418"
+            }
+          },
+          {
+            "name": "FrostedGlass",
+            "ios": "./assets/images/icons/frosted_glass.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/frosted_glass.png",
+              "backgroundColor": "#1E2F42"
+            }
+          },
+          {
+            "name": "AmberBronze",
+            "ios": "./assets/images/icons/amber_bronze.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/amber_bronze.png",
+              "backgroundColor": "#2A180D"
+            }
+          },
+          {
+            "name": "MintMatcha",
+            "ios": "./assets/images/icons/mint_matcha.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/mint_matcha.png",
+              "backgroundColor": "#1A3327"
+            }
+          },
+          {
+            "name": "DaylightWhite",
+            "ios": "./assets/images/icons/daylight_white.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/daylight_white.png",
+              "backgroundColor": "#FAF7F2"
+            }
+          },
+          {
+            "name": "CloudSky",
+            "ios": "./assets/images/icons/cloud_sky.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/cloud_sky.png",
+              "backgroundColor": "#F2F8FF"
+            }
+          },
+          {
+            "name": "CobaltSapphire",
+            "ios": "./assets/images/icons/cobalt_sapphire.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/cobalt_sapphire.png",
+              "backgroundColor": "#0B1B3B"
+            }
+          },
+          {
+            "name": "RoseGold",
+            "ios": "./assets/images/icons/rose_gold.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/rose_gold.png",
+              "backgroundColor": "#2C1820"
+            }
+          },
+          {
+            "name": "ObsidianChrome",
+            "ios": "./assets/images/icons/obsidian_chrome.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/obsidian_chrome.png",
+              "backgroundColor": "#0B0D10"
+            }
+          }
         ]
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

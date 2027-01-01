@@ -32,7 +32,7 @@ function toDateKey(date: Date) {
 export function ChatDateJump({ dateKey, label, onSelectDate }: ChatDateJumpProps) {
   const colors = useColors();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<React.ComponentRef<typeof View>>(null);
   const [visible, setVisible] = useState(false);
   const [month, setMonth] = useState(() => {
     const selected = parseDateKey(dateKey);

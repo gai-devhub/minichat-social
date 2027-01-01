@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ModalCloseButton } from '@/components/common/ModalCloseButton';
 import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { LanguagePickerModal } from '@/components/common/LanguagePickerModal';
 import { DEFAULT_MOBILE_SYSTEM_PREFS, ThemePreference, useThemePreference } from '@/context/theme-context';
 import { OCCASION_LIST, OCCASIONS, detectOccasionForDate, type SeasonalOverride } from '@/utils/occasions';
 import { SeasonalHatSvg } from '@/components/common/SeasonalDecor';
@@ -23,7 +24,7 @@ import { APP_ICON_CATALOG, MiniChatAppIcon, resolveAppIconId, type AppIconId } f
 import { clearAppMediaCache, getManagedMediaCacheBytes } from '@/services/appMediaCache';
 import { cacheMediaBehaviorSettings } from '@/services/dataSettingsService';
 import { getApiBaseUrl } from '@/services/apiBaseUrl';
-import { APP_LANGUAGES, getLanguageLabel, useTranslation } from '@/i18n/translations';
+import { getLanguageLabel, useTranslation } from '@/i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 
@@ -91,13 +92,6 @@ export default function AppearanceScreen() {
 
   // Language modal state (for App Language row in Display)
   const [showLanguageModal, setShowLanguageModal] = useState(false);
-  const [languageSearch, setLanguageSearch] = useState('');
-
-  const filteredLanguages = APP_LANGUAGES.filter((l) => {
-    const q = languageSearch.trim().toLowerCase();
-    if (!q) return true;
-    return l.label.toLowerCase().includes(q) || l.native.toLowerCase().includes(q);
-  });
 
   const handleSelectLanguage = async (langId: string) => {
     triggerSelectionHaptic();
@@ -535,7 +529,6 @@ export default function AppearanceScreen() {
                     pressed && { opacity: 0.7 },
                   ]}
                   onPress={() => {
-                    setLanguageSearch('');
                     setShowLanguageModal(true);
                     triggerSelectionHaptic();
                   }}
@@ -1034,109 +1027,14 @@ export default function AppearanceScreen() {
         )}
       </ScrollView>
 
-      {/* Language Selector Modal (Bottom Sheet Style) */}
-      <Modal
+      {/* Language Selector Modal (Shared with Welcome) */}
+      <LanguagePickerModal
         visible={showLanguageModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowLanguageModal(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setShowLanguageModal(false)}
-          />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.background, borderColor: colors.border, paddingHorizontal: 0, paddingTop: 0 }]}>
-            <ModalSheetHeader
-              eyebrow="DISPLAY"
-              title={t('appearance.selectLanguage')}
-              subtitle={t('appearance.selectLanguageSub')}
-              onClose={() => setShowLanguageModal(false)}
-            />
-
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: 20 }]}>
-              <Ionicons name="search-outline" size={17} color={colors.mutedForeground} style={styles.searchIcon} />
-              <TextInput
-                value={languageSearch}
-                onChangeText={setLanguageSearch}
-                placeholder={t('appearance.searchLanguages')}
-                placeholderTextColor={colors.mutedForeground}
-                style={[styles.searchInput, { color: colors.foreground, fontFamily: colors.systemFontFamily }]}
-                autoCapitalize="none"
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-              />
-              {languageSearch.length > 0 && (
-                <Pressable onPress={() => setLanguageSearch('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
-                </Pressable>
-              )}
-            </View>
-
-            <ScrollView
-              style={styles.fontsScrollList}
-              contentContainerStyle={[styles.fontsScrollContent, { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 12 }]}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {filteredLanguages.length === 0 ? (
-                <View style={styles.emptyWrap}>
-                  <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                    No languages found
-                  </Text>
-                </View>
-              ) : (
-                filteredLanguages.map((lang, index) => {
-                  const isSelected = appLanguage === lang.id;
-                  return (
-                    <React.Fragment key={lang.id}>
-                      <Pressable
-                        onPress={() => void handleSelectLanguage(lang.id)}
-                        style={({ pressed }) => [
-                          {
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            paddingVertical: 13,
-                            paddingHorizontal: 4,
-                          },
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text
-                            style={[
-                              styles.actionTitle,
-                              {
-                                color: isSelected ? colors.primary : colors.foreground,
-                                fontFamily: isSelected ? colors.systemFontFamilyBold : colors.systemFontFamily,
-                              },
-                            ]}
-                          >
-                            {lang.label}
-                          </Text>
-                          <Text style={[styles.actionSubtitle, { color: colors.mutedForeground, fontFamily: colors.systemFontFamily }]}>
-                            {lang.native}
-                          </Text>
-                        </View>
-                        {isSelected && (
-                          <Ionicons name="checkmark" size={20} color={colors.primary} style={{ marginLeft: 12 }} />
-                        )}
-                      </Pressable>
-                      {index < filteredLanguages.length - 1 && (
-                        <View style={[styles.listDivider, { backgroundColor: colors.border, marginLeft: 4 }]} />
-                      )}
-                    </React.Fragment>
-                  );
-                })
-              )}
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        selectedLanguageId={appLanguage}
+        onSelect={(langId) => void handleSelectLanguage(langId)}
+        onClose={() => setShowLanguageModal(false)}
+        eyebrow="DISPLAY"
+      />
 
       {/* Font Selector Modal (Bottom Sheet Style) */}
       <Modal

@@ -7,7 +7,6 @@ import {
   Share,
   StyleSheet,
   View,
-  type ViewToken,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -80,7 +79,7 @@ export function ReelsFeed({
   }, []);
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: Array<{ index?: number | null; item?: unknown }> }) => {
       const top = viewableItems[0];
       if (!top || top.index === null || top.index === undefined) return;
       const nextStory = top.item as StatusStory | undefined;

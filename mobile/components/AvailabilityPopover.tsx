@@ -46,7 +46,7 @@ export function AvailabilityPopover({
   const colors = useColors();
   const isDark = colors.scheme === 'dark';
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 

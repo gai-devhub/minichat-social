@@ -1,47 +1,38 @@
-import { Text, TextInput, useThemePreference } from '@/context/theme-context';
+import { Text, useThemePreference } from '@/context/theme-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniChatAppIcon, resolveAppIconId } from '@/components/common/AppIcons';
-import { ModalCloseButton } from '@/components/common/ModalCloseButton';
-import { ModalSheetHeader } from '@/components/common/ModalSheetHeader';
+import { LanguagePickerModal } from '@/components/common/LanguagePickerModal';
 import { useActiveOccasion } from '@/components/common/SeasonalDecor';
 import { useColors } from '@/hooks/useColors';
-import { APP_LANGUAGES, getLanguageById, useTranslation } from '@/i18n/translations';
+import { getLanguageById, useTranslation } from '@/i18n/translations';
 
 export default function WelcomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { systemPrefs, appLanguage, setAppLanguage } = useThemePreference();
   const { t } = useTranslation();
   const activeOccasion = useActiveOccasion();
   const resolvedIcon = resolveAppIconId(systemPrefs.appIcon ?? 'auto', activeOccasion?.id ?? null);
 
+  const isSmallScreen = height < 720;
+  const isCompactWidth = width < 360;
+
   const selectedLang = getLanguageById(appLanguage);
   const [langModalVisible, setLangModalVisible] = useState(false);
-  const [langSearch, setLangSearch] = useState('');
-
-  const filteredLanguages = useMemo(() => {
-    const q = langSearch.trim().toLowerCase();
-    if (!q) return APP_LANGUAGES;
-    return APP_LANGUAGES.filter(
-      (l) =>
-        l.label.toLowerCase().includes(q) ||
-        l.native.toLowerCase().includes(q) ||
-        l.region.toLowerCase().includes(q),
-    );
-  }, [langSearch]);
 
   const highlights: Array<{
     icon: keyof typeof Ionicons.glyphMap;
@@ -81,8 +72,9 @@ export default function WelcomeScreen() {
         styles.screen,
         {
           backgroundColor: colors.background,
-          paddingTop: Math.max(insets.top, 24),
-          paddingBottom: Math.max(insets.bottom, 24),
+          paddingTop: Math.max(insets.top, isSmallScreen ? 10 : 20),
+          paddingBottom: Math.max(insets.bottom, isSmallScreen ? 12 : 20),
+          paddingHorizontal: isCompactWidth ? 16 : 22,
         },
       ]}
     >
@@ -91,42 +83,78 @@ export default function WelcomeScreen() {
         <Pressable
           onPress={() => {
             Haptics.selectionAsync();
-            setLangSearch('');
             setLangModalVisible(true);
           }}
           style={({ pressed }) => [styles.langBtn, { opacity: pressed ? 0.65 : 1 }]}
         >
           <Ionicons name="globe-outline" size={15} color={colors.mutedForeground} />
-          <Text style={[styles.langText, { color: colors.foreground }]}>
+          <Text preserveTranslation style={[styles.langText, { color: colors.foreground }]}>
             {selectedLang.native}
           </Text>
           <Ionicons name="chevron-down" size={14} color={colors.mutedForeground} />
         </Pressable>
       </View>
 
-      {/* Clean Top-Aligned Hero */}
-      <View style={styles.centerWrap}>
-        <View style={{ marginBottom: 18 }}>
-          <MiniChatAppIcon iconId={resolvedIcon} size={82} />
+      {/* Scrollable Hero & Feature Highlights (never overlaps bottom CTA on small screens) */}
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={[
+          styles.centerWrap,
+          isSmallScreen && styles.centerWrapSmall,
+        ]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <View style={{ marginBottom: isSmallScreen ? 10 : 18 }}>
+          <MiniChatAppIcon iconId={resolvedIcon} size={isSmallScreen ? 64 : 82} />
         </View>
 
-        <Text style={[styles.title, { color: colors.foreground }]}>
+        <Text
+          style={[
+            styles.title,
+            isSmallScreen && styles.titleSmall,
+            { color: colors.foreground },
+          ]}
+        >
           {t('welcome.title')}
         </Text>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+        <Text
+          style={[
+            styles.subtitle,
+            isSmallScreen && styles.subtitleSmall,
+            { color: colors.mutedForeground },
+          ]}
+        >
           {t('welcome.subtitle')}
         </Text>
 
-        <View style={styles.highlightsWrap}>
+        <View style={[styles.highlightsWrap, isSmallScreen && styles.highlightsWrapSmall]}>
           {highlights.map((item, idx) => (
             <React.Fragment key={item.icon}>
-              <View style={styles.highlightRow}>
-                <Ionicons name={item.icon} size={21} color={colors.primary} style={styles.highlightIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.highlightTitle, { color: colors.foreground }]}>
+              <View style={[styles.highlightRow, isSmallScreen && styles.highlightRowSmall]}>
+                <Ionicons
+                  name={item.icon}
+                  size={isSmallScreen ? 19 : 21}
+                  color={colors.primary}
+                  style={styles.highlightIcon}
+                />
+                <View style={styles.highlightTextWrap}>
+                  <Text
+                    style={[
+                      styles.highlightTitle,
+                      isSmallScreen && styles.highlightTitleSmall,
+                      { color: colors.foreground },
+                    ]}
+                  >
                     {item.title}
                   </Text>
-                  <Text style={[styles.highlightDesc, { color: colors.mutedForeground }]}>
+                  <Text
+                    style={[
+                      styles.highlightDesc,
+                      isSmallScreen && styles.highlightDescSmall,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
                     {item.desc}
                   </Text>
                 </View>
@@ -137,13 +165,17 @@ export default function WelcomeScreen() {
             </React.Fragment>
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       {/* Bottom Action Area */}
-      <View style={styles.bottomWrap}>
+      <View style={[styles.bottomWrap, isSmallScreen && styles.bottomWrapSmall]}>
         <Pressable
           onPress={handleOpenTermsToAgree}
-          style={({ pressed }) => [styles.primaryBtn, { opacity: pressed ? 0.86 : 1 }]}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            isSmallScreen && styles.primaryBtnSmall,
+            { opacity: pressed ? 0.86 : 1 },
+          ]}
         >
           <LinearGradient
             colors={[colors.primary, '#f05a47']}
@@ -168,8 +200,14 @@ export default function WelcomeScreen() {
           </Text>
         </Pressable>
 
-        <Text style={[styles.legalText, { color: colors.mutedForeground }]}>
-          Read our{' '}
+        <Text
+          style={[
+            styles.legalText,
+            isSmallScreen && styles.legalTextSmall,
+            { color: colors.mutedForeground },
+          ]}
+        >
+          {t('welcome.legalPrefix')}{' '}
           <Text
             onPress={() => {
               Haptics.selectionAsync();
@@ -179,7 +217,8 @@ export default function WelcomeScreen() {
           >
             {t('welcome.privacyPolicy')}
           </Text>
-          . Tap &ldquo;{t('welcome.agreeContinue')}&rdquo; to accept the{' '}
+          {t('welcome.legalTap')} &ldquo;{t('welcome.agreeContinue')}&rdquo;{' '}
+          {t('welcome.legalAccept')}{' '}
           <Text
             onPress={() => {
               Haptics.selectionAsync();
@@ -193,105 +232,18 @@ export default function WelcomeScreen() {
         </Text>
       </View>
 
-      {/* Language Picker Bottom Drawer (Matches System Sheet) */}
-      <Modal
+      {/* Language Picker Bottom Sheet (Identical to Settings -> Language) */}
+      <LanguagePickerModal
         visible={langModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setLangModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setLangModalVisible(false)} />
-          <View
-            style={[
-              styles.modalContent,
-              { backgroundColor: colors.background },
-            ]}
-          >
-            <ModalSheetHeader
-              eyebrow="LANGUAGE"
-              title={t('welcome.chooseLanguage')}
-              onClose={() => setLangModalVisible(false)}
-            />
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                marginHorizontal: 16,
-                marginBottom: 10,
-                paddingHorizontal: 12,
-                height: 40,
-                borderRadius: 12,
-                borderWidth: StyleSheet.hairlineWidth,
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-              }}
-            >
-              <Ionicons name="search-outline" size={16} color={colors.mutedForeground} />
-              <TextInput
-                value={langSearch}
-                onChangeText={setLangSearch}
-                placeholder={t('appearance.searchLanguages')}
-                placeholderTextColor={colors.mutedForeground}
-                style={{ flex: 1, fontSize: 14, color: colors.foreground }}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {langSearch.length > 0 && (
-                <Pressable onPress={() => setLangSearch('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
-                </Pressable>
-              )}
-            </View>
-            <ScrollView
-              style={{ maxHeight: 420 }}
-              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 12 }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <View style={[styles.optionsContainer, { borderTopColor: colors.border }]}>
-                {filteredLanguages.map((lang, idx) => {
-                  const active = lang.id === selectedLang.id;
-                  return (
-                    <React.Fragment key={lang.id}>
-                      <Pressable
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          setAppLanguage(lang.id);
-                          setLangModalVisible(false);
-                        }}
-                        style={({ pressed }) => [
-                          styles.optionRow,
-                          { backgroundColor: pressed ? colors.card : 'transparent' },
-                        ]}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={[
-                              styles.langRowNative,
-                              { color: active ? colors.primary : colors.foreground },
-                            ]}
-                          >
-                            {lang.native}
-                          </Text>
-                          <Text style={[styles.langRowSub, { color: colors.mutedForeground }]}>
-                            {lang.label} · {lang.region}
-                          </Text>
-                        </View>
-                        {active && <Ionicons name="checkmark" size={22} color={colors.primary} />}
-                      </Pressable>
-                      {idx < filteredLanguages.length - 1 && (
-                        <View style={[styles.optionDivider, { backgroundColor: colors.border }]} />
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        selectedLanguageId={selectedLang.id}
+        onSelect={(langId) => {
+          Haptics.selectionAsync();
+          setAppLanguage(langId);
+          setLangModalVisible(false);
+        }}
+        onClose={() => setLangModalVisible(false)}
+        eyebrow="LANGUAGE"
+      />
     </View>
   );
 }
@@ -299,11 +251,10 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: 22,
-    justifyContent: 'space-between',
   },
   topRow: {
     alignItems: 'flex-end',
+    marginBottom: 4,
   },
   langBtn: {
     flexDirection: 'row',
@@ -316,48 +267,81 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
+  scrollArea: {
+    flex: 1,
+    width: '100%',
+  },
   centerWrap: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
     alignItems: 'center',
-    flex: 1,
-    justifyContent: 'flex-start',
-    paddingTop: 32,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 14,
+  },
+  centerWrapSmall: {
+    paddingVertical: 6,
   },
   highlightsWrap: {
     width: '100%',
-    marginTop: 28,
+    marginTop: 24,
     paddingHorizontal: 4,
+  },
+  highlightsWrapSmall: {
+    marginTop: 14,
   },
   highlightRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
+  },
+  highlightRowSmall: {
+    gap: 12,
+    paddingVertical: 8,
   },
   highlightIcon: {
     width: 24,
     textAlign: 'center',
   },
+  highlightTextWrap: {
+    flex: 1,
+  },
   highlightTitle: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 14.5,
   },
+  highlightTitleSmall: {
+    fontSize: 13.5,
+  },
   highlightDesc: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
+    lineHeight: 17,
     marginTop: 2,
+  },
+  highlightDescSmall: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 1,
   },
   highlightDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 38,
   },
   title: {
+    width: '100%',
     fontFamily: 'Outfit_700Bold',
     fontSize: 26,
-    letterSpacing: -0.5,
+    lineHeight: 32,
+    letterSpacing: -0.4,
     textAlign: 'center',
+    paddingHorizontal: 4,
+  },
+  titleSmall: {
+    fontSize: 22,
+    lineHeight: 28,
   },
   subtitle: {
     fontFamily: 'Inter_400Regular',
@@ -365,22 +349,39 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
     marginTop: 6,
-    maxWidth: 290,
+    maxWidth: 300,
+    paddingHorizontal: 4,
+  },
+  subtitleSmall: {
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    marginTop: 4,
   },
   bottomWrap: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
     alignItems: 'center',
-    gap: 12,
-    paddingBottom: 6,
+    gap: 11,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  bottomWrapSmall: {
+    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
   legalText: {
+    width: '100%',
     fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
-    lineHeight: 19,
+    lineHeight: 18.5,
     textAlign: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
+  },
+  legalTextSmall: {
+    fontSize: 11.5,
+    lineHeight: 16.5,
   },
   primaryBtn: {
     width: '100%',
@@ -388,12 +389,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
   },
+  primaryBtnSmall: {
+    height: 46,
+  },
   btnGradient: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    paddingHorizontal: 16,
   },
   primaryBtnText: {
     fontFamily: 'Inter_700Bold',
@@ -402,56 +407,11 @@ const styles = StyleSheet.create({
   },
   altLinkBtn: {
     paddingVertical: 4,
+    paddingHorizontal: 12,
   },
   altLinkText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 13,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 0,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  modalTitle: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: 18,
-  },
-  modalBody: {
-    paddingHorizontal: 16,
-  },
-  optionsContainer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-  },
-  optionDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 20,
-  },
-  langRowNative: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 15,
-  },
-  langRowSub: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 12.5,
-    marginTop: 2,
+    textAlign: 'center',
   },
 });

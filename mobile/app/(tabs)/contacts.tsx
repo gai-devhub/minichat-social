@@ -659,7 +659,7 @@ export default function ContactsScreen() {
                     : 'Switch to Find People to add friends by @username'}
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item: row, index }) => {
             const nextRow = contactRows[index + 1];
@@ -914,10 +914,10 @@ export default function ContactsScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
           ListHeaderComponent={
-            showSelfInDiscover ? renderSavedMessagesRow() : null
+            showSelfInDiscover ? renderSavedMessagesRow() : undefined
           }
           ListEmptyComponent={
-            showSelfInDiscover ? null : (
+            showSelfInDiscover ? undefined : (
               <View style={styles.emptyState}>
                 <View style={[styles.emptyIconCircle, { backgroundColor: colors.card }]}>
                   <Ionicons name="search" size={28} color={colors.primary} />

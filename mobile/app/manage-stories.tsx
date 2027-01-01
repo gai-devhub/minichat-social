@@ -617,7 +617,9 @@ export default function StatusManagementScreen() {
             void editVideoRef.current?.playAsync?.();
           }
         }}
-        onRequestClose={() => !saving && setEditingStatus(null)}
+        onRequestClose={() => {
+          if (!saving) setEditingStatus(null);
+        }}
       >
         <SafeAreaView
           style={[styles.modalScreen, { backgroundColor: canvasBackground }]}

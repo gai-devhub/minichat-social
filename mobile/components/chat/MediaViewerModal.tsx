@@ -415,7 +415,6 @@ export function MediaViewerModal({
     >
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
       />
       <KeyboardAvoidingView
         style={[styles.outerRoot, { backgroundColor: canvasBackground }]}
