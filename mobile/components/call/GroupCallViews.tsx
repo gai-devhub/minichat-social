@@ -927,9 +927,9 @@ const styles = StyleSheet.create({
   videoTile: {
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#1B252E',
+    backgroundColor: 'rgba(18, 26, 32, 0.54)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.12)',
     position: 'relative',
   },
   videoTileFallback: {
@@ -976,7 +976,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(11, 19, 27, 0.74)',
+    backgroundColor: 'rgba(11, 19, 27, 0.68)',
   },
   tileFooterText: {
     color: '#FFFFFF',
@@ -1004,8 +1004,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     overflow: 'hidden',
   },
   sheetControls: {

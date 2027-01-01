@@ -2,12 +2,14 @@ import { Text } from '@/context/theme-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   Dimensions, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { normalizeServerMediaUrl } from '@/context/chat-context';
 import { playCallSound, stopCallSound } from '@/services/callSoundService';
 import { CallParticipantsSheet, GroupVideoCallStage } from './GroupCallViews';
 import type { CallParticipant } from '@/context/call-context';
@@ -46,6 +48,7 @@ export function VideoCallModal({
   onMinimize,
   callerName = 'Gilbert',
   callerHandle = '@gilbert',
+  callerAvatarUrl,
   onSwitchToVoice,
   durationSeconds: externalDuration,
   callStatus: externalStatus,
@@ -160,8 +163,28 @@ export function VideoCallModal({
     >
       <View style={[styles.container, { backgroundColor: colors.canvasBackground || (colors.scheme === 'light' ? '#E6E1D7' : '#0D161C') }]}>
         <View style={[styles.curvedMainScreen, compact && styles.curvedMainScreenCompact]}>
-          {/* 1-on-1 remote placeholder & vignette (hidden in adaptive group video mode) */}
-          {!isGroupUi && (
+          {/* Ambient Blurred Backdrop + Cinematic Vignette (consistent across 1-on-1 & group video) */}
+          {isGroupUi ? (
+            <>
+              {(normalizeServerMediaUrl(callerAvatarUrl) || callerAvatarUrl) ? (
+                <Image
+                  source={{ uri: normalizeServerMediaUrl(callerAvatarUrl) || callerAvatarUrl }}
+                  style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.18 }] }]}
+                  contentFit="cover"
+                  blurRadius={28}
+                  cachePolicy="memory-disk"
+                />
+              ) : null}
+              <LinearGradient
+                colors={[
+                  'rgba(11, 15, 20, 0.52)',
+                  'rgba(11, 15, 20, 0.62)',
+                  'rgba(11, 15, 20, 0.86)',
+                ]}
+                style={StyleSheet.absoluteFill}
+              />
+            </>
+          ) : (
             <>
               <View style={styles.remotePlaceholder}>
                 <Ionicons name="person-circle-outline" size={compact ? 82 : 104} color="rgba(255,255,255,0.72)" />

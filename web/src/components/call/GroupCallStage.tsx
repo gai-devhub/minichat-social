@@ -111,8 +111,10 @@ export function GroupCallStage({
           border: isPinned
             ? '2px solid #2DD4BF'
             : speaking
-              ? '2px solid #f05a47'
-              : '1px solid rgba(255,255,255,0.1)',
+              ? '2px solid var(--primary, #f05a47)'
+              : '1px solid rgba(255,255,255,0.12)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -251,8 +253,10 @@ export function GroupCallStage({
                       gap: 6,
                       padding: 10,
                       borderRadius: 14,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: speaking ? '1.5px solid #f05a47' : '1px solid rgba(255,255,255,0.08)',
+                      background: 'rgba(255,255,255,0.07)',
+                      backdropFilter: 'blur(16px)',
+                      WebkitBackdropFilter: 'blur(16px)',
+                      border: speaking ? '1.5px solid var(--primary, #f05a47)' : '1px solid rgba(255,255,255,0.1)',
                     }}
                   >
                     <Avatar name={p.name} src={p.avatarUrl} size="md" />
@@ -331,8 +335,10 @@ export function GroupCallStage({
                 gap: 6,
                 padding: count <= 4 ? '18px 12px' : '12px 8px',
                 borderRadius: 18,
-                background: 'rgba(255,255,255,0.07)',
-                border: speaking ? '1.5px solid #f05a47' : '1px solid rgba(255,255,255,0.09)',
+                background: 'rgba(255,255,255,0.08)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                border: speaking ? '1.5px solid var(--primary, #f05a47)' : '1px solid rgba(255,255,255,0.1)',
                 position: 'relative',
                 opacity: p.status === 'ringing' ? 0.65 : 1,
               }}
@@ -515,7 +521,9 @@ export function GroupCallStage({
               padding: '5px 10px',
               borderRadius: 999,
               border: '1px solid rgba(255,255,255,0.14)',
-              background: drawerOpen ? 'rgba(240,90,71,0.24)' : 'rgba(255,255,255,0.08)',
+              background: drawerOpen ? 'color-mix(in srgb, var(--primary, #f05a47) 26%, transparent)' : 'rgba(255,255,255,0.08)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
               color: '#FFFFFF',
               fontSize: 11.5,
               fontWeight: 600,
@@ -537,7 +545,9 @@ export function GroupCallStage({
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'rgba(11,19,27,0.96)',
+            background: 'rgba(11,19,27,0.82)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
             zIndex: 20,
             display: 'flex',
             flexDirection: 'column',
@@ -557,9 +567,9 @@ export function GroupCallStage({
                   style={{
                     padding: '5px 10px',
                     borderRadius: 999,
-                    border: '1px solid rgba(240,90,71,0.4)',
-                    background: 'rgba(240,90,71,0.15)',
-                    color: '#FDA4AF',
+                    border: '1px solid color-mix(in srgb, var(--primary, #f05a47) 45%, transparent)',
+                    background: 'color-mix(in srgb, var(--primary, #f05a47) 18%, transparent)',
+                    color: 'var(--primary, #f05a47)',
                     fontSize: 11.5,
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -632,8 +642,8 @@ export function GroupCallStage({
                   padding: '4px 10px',
                   borderRadius: 999,
                   border: 'none',
-                  background: filter === tab.id ? '#f05a47' : 'rgba(255,255,255,0.08)',
-                  color: '#FFFFFF',
+                  background: filter === tab.id ? 'var(--primary, #f05a47)' : 'rgba(255,255,255,0.08)',
+                  color: filter === tab.id ? 'var(--primary-fg, #FFFFFF)' : '#FFFFFF',
                   fontSize: 11.5,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -663,7 +673,7 @@ export function GroupCallStage({
                     <div style={{ color: '#FFFFFF', fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {p.isSelf ? `${p.name} (You)` : p.name}
                       {p.role === 'host' && (
-                        <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: 'rgba(240,90,71,0.22)', color: '#FCA5A5' }}>
+                        <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: 'color-mix(in srgb, var(--primary, #f05a47) 22%, transparent)', color: 'var(--primary, #f05a47)' }}>
                           Host
                         </span>
                       )}
