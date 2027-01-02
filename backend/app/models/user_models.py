@@ -28,6 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
+from ..crypto import EncryptedText
 from ..db.bases import UsersBase
 
 
@@ -51,7 +52,7 @@ class UserAccount(UsersBase):
     cover_url = Column(String(512), nullable=True)
 
     # Social profile details
-    bio = Column(Text, nullable=True)
+    bio = Column(EncryptedText, nullable=True)
     location = Column(String(120), nullable=True)
     timezone = Column(String(50), nullable=True)
     website = Column(String(255), nullable=True)
@@ -148,7 +149,7 @@ class Contact(UsersBase):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     contact_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    nickname = Column(String(120), nullable=True)
+    nickname = Column(EncryptedText, nullable=True)
     is_favorite = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
@@ -195,7 +196,7 @@ class BlockedUser(UsersBase):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     blocked_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    reason = Column(Text, nullable=True)
+    reason = Column(EncryptedText, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
 

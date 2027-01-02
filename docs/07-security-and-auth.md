@@ -43,18 +43,26 @@ flowchart TD
 
 ---
 
-## 7.2 AES-256-GCM Encryption at Rest (`backend/app/crypto.py`)
+## 7.2 AES-256-GCM Encryption at Rest & Input Sanitization (`backend/app/crypto.py`, `backend/app/security.py`)
 
-MiniChat encrypts sensitive text fields before persisting them to PostgreSQL:
+MiniChat sanitizes and encrypts all user-generated text fields before persisting them to PostgreSQL:
 - **Algorithm**: `AESGCM` (AES-256-GCM) with a random 12-byte (`96-bit`) nonce per encryption call and a 16-byte authentication tag.
 - **Wire / Storage Format**:
   ```text
   aes-gcm:v1:<base64(12-byte nonce + ciphertext + 16-byte auth tag)>
   ```
+- **Encrypted Columns**:
+  - **Core DB (`minichat_core_db`)**: `messages.text`, `messages.reply_target_snapshot`, `notifications.title`, `notifications.body`, `status_stories.text`, `status_comments.text`, `status_comments.reply_to_text`, `user_notes.text`, `ai_conversations.messages_json`, `reels.caption`, `reel_comments.text`, `reel_comments.reply_to_text`.
+  - **Users DB (`minichat_users_db`)**: `users.bio`, `contacts.nickname`, `blocked_users.reason`.
+  - Searchable lookup identifiers (`users.username`, `users.email`, `users.phone_digits`, `conversations.handle`) remain indexed for fast queries.
 - **Key Resolution (`get_aes_key`)**:
   1. Reads `AES_ENCRYPTION_KEY` (or `CHAT_ENCRYPTION_KEY`) from environment. A 64-character hex string is decoded directly to 32 bytes; any other value is derived to 32 bytes via **HKDF-SHA256**.
   2. Falls back to deriving a 32-byte key from `SECRET_KEY` via HKDF-SHA256 if no dedicated AES key is set.
-- **ORM Integration**: `EncryptedText` transparently encrypts on write and decrypts on read; `encrypt_snapshot` / `decrypt_snapshot` protect `reply_snapshot` text.
+- **ORM Integration**: `EncryptedText` transparently sanitizes & encrypts on write and decrypts back to normal readable text on read (so contacts/audiences view messages, stories, reels, and comments normally over HTTPS); `EncryptedJSONB` protects `reply_target_snapshot` text.
+- **XSS, Anti-Phishing & Security Headers (`SecurityMiddleware`)**:
+  - Automatically sanitizes JSON request bodies (stripping `<script>`, `<iframe>`, inline JS event handlers, control chars, and `javascript:` / `vbscript:` / `data:text/html` payloads) while skipping password/token/hash fields.
+  - Blocks credential-spoofing phishing URLs (`https://brand.com@evil.com`) and punycode/IDN homograph spoofing (`xn--`) with `400 Bad Request` across Mobile, Web, and Desktop.
+  - Attaches OWASP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) on every response.
 
 ---
 

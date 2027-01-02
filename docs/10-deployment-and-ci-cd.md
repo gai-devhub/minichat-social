@@ -20,18 +20,20 @@ flowchart LR
     Sim -->|REST + WSS| API
 ```
 
-### 1. PostgreSQL & Backend (`backend/`)
+### 1. Three-Tier PostgreSQL, Redis & Backend (`backend/`)
 ```bash
-createdb minichatDB
+createdb minichat_core_db && psql -d minichat_core_db -f backend/sql/00_init_core.sql
+createdb minichat_users_db && psql -d minichat_users_db -f backend/sql/01_init_users.sql
+createdb minichat_analytics_db && psql -d minichat_analytics_db -f backend/sql/02_init_analytics.sql
 cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # Configure DATABASE_URL, SECRET_KEY, AES_ENCRYPTION_KEY, optional S3/SMTP
+cp .env.example .env   # Configure DATABASE_CORE_URL, DATABASE_USERS_URL, DATABASE_ANALYTICS_URL, REDIS_URL, SECRET_KEY, AES_ENCRYPTION_KEY
 python3 init_db.py
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-- Health check: `http://127.0.0.1:8000/health`
+- Health check (includes 3-tier DB + Redis/cache status): `http://127.0.0.1:8000/health`
 - Swagger UI: `http://127.0.0.1:8000/docs`
 
 ### 2. Web & Tauri v2 Desktop (`web/`)

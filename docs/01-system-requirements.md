@@ -67,7 +67,8 @@ flowchart LR
 | Component | Requirement | Notes |
 | --- | --- | --- |
 | **Python** | 3.10+ (tested on 3.10–3.14) | Backend FastAPI runtime |
-| **PostgreSQL** | 14+ (port `5432` default) | Primary relational database (`minichatDB`) |
+| **PostgreSQL** | 14+ (port `5432` default) | Three-tier databases: `minichat_core_db`, `minichat_users_db`, `minichat_analytics_db` |
+| **Redis** *(optional)* | 7+ (port `6379` default) | Multi-node WebSocket Pub/Sub, distributed caching, locks & rate limiting (falls back to in-memory locally) |
 | **Node.js** | v18+ (CI uses Node 22) | Required for `web/` and `mobile/` |
 | **npm** | v9+ | Package management |
 | **Rust / Cargo + Tauri CLI** | `@tauri-apps/api ^2.13.0`, `@tauri-apps/cli ^2.13.1` | Native macOS/Windows desktop app in `web/src-tauri/` |
@@ -82,6 +83,7 @@ flowchart LR
 - `python-multipart` — Multipart file uploads
 - `python-dotenv`, `Jinja2` — `.env` loading and HTML/text email templating
 - `boto3` — S3-compatible object storage client (AWS S3, Cloudflare R2, MinIO, Wasabi)
+- `redis>=5.0.0` — Redis client for WebSocket Pub/Sub, distributed caching, locks, and HTTP rate limiting
 
 ---
 
@@ -182,9 +184,14 @@ flowchart TD
 
 | Variable | Purpose | Default / Example |
 | --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection URI | `postgresql://postgres:postgres@localhost:5432/minichatDB` |
-| `DATABASE_READ_URL` | Optional PostgreSQL read replica URI | Empty = uses primary `DATABASE_URL` |
-| `REDIS_URL` | Optional Redis URL for multi-node WebSocket fan-out | Empty = single-node in-memory hub |
+| `DATABASE_CORE_URL` | Tier 1 Core Master DB URI (messaging, stories, reels, notifications) | `postgresql://postgres:password@localhost:5432/minichat_core_db` |
+| `DATABASE_CORE_READ_URL` | Optional PostgreSQL read replica URI for Core reads | Empty = uses `DATABASE_CORE_URL` |
+| `DATABASE_USERS_URL` | Tier 2 App / Users DB URI (users, auth, sessions, contacts, settings) | `postgresql://postgres:password@localhost:5432/minichat_users_db` |
+| `DATABASE_ANALYTICS_URL` | Tier 3 Analytics / Logs DB URI (engagement events, interest profiles, story views, calls) | `postgresql://postgres:password@localhost:5432/minichat_analytics_db` |
+| `DATABASE_URL` | Optional legacy single-DB fallback URI | Used only if a tier URL above is blank |
+| `REDIS_URL` | Optional Redis URL for multi-node WS Pub/Sub, caching, distributed locks & rate limiting | Empty = single-node in-memory fallback |
+| `REDIS_WS_CHANNEL` / `REDIS_CACHE_PREFIX` | Redis channel & key prefix | `minichat:ws:fanout` / `minichat:v1:` |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_AUTH_PER_MIN`, `RATE_LIMIT_UPLOAD_PER_MIN`, `RATE_LIMIT_API_PER_MIN` | HTTP rate-limiting middleware controls | `true`, `30`, `60`, `300` |
 | `SERVER_BASE_URL` | Public base URL for local upload links | `http://127.0.0.1:8000` |
 | `SECRET_KEY` | JWT signing secret (also HKDF fallback for AES) | *Required in production* |
 | `ALGORITHM` | JWT signing algorithm | `HS256` |

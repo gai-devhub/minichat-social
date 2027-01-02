@@ -155,7 +155,8 @@ class EncryptedText(TypeDecorator):
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
-        return encrypt_text(value)
+        from .security import sanitize_text
+        return encrypt_text(sanitize_text(value))
 
     def process_result_value(self, value, dialect):
         if value is None:

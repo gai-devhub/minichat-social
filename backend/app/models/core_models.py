@@ -190,7 +190,7 @@ class StatusStory(CoreBase):
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
-    text = Column(Text, nullable=True)
+    text = Column(EncryptedText, nullable=True)
     image_url = Column(Text, nullable=True)
     video_url = Column(Text, nullable=True)
     audio_url = Column(Text, nullable=True)
@@ -248,9 +248,9 @@ class StatusComment(CoreBase):
     status_id = Column(UUID(as_uuid=True), ForeignKey("status_stories.id", ondelete="CASCADE"), nullable=False, index=True)
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    text = Column(Text, nullable=False)
+    text = Column(EncryptedText, nullable=False)
     reply_to_author = Column(String(255), nullable=True)
-    reply_to_text = Column(Text, nullable=True)
+    reply_to_text = Column(EncryptedText, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
     story = relationship("StatusStory", back_populates="comments")
@@ -268,7 +268,7 @@ class UserNote(CoreBase):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, unique=True, index=True)
-    text = Column(String(120), nullable=False)
+    text = Column(EncryptedText, nullable=False)
     emoji = Column(String(16), nullable=True)
     bg_color = Column(String(32), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
@@ -308,7 +308,7 @@ class Notification(CoreBase):
     # Cross-tier references to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
     sender_id = Column(UUID(as_uuid=True), nullable=True, index=True)
-    title = Column(String(255), nullable=False)
+    title = Column(EncryptedText, nullable=False)
     body = Column(EncryptedText, nullable=False)
     type = Column(Enum("message", "group", "channel", "contact", "call", "system", name="notification_type_enum"), default="message")
     action_route = Column(String(255), nullable=True)
@@ -335,7 +335,7 @@ class AiConversation(CoreBase):
 
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), primary_key=True)
-    messages_json = Column(Text, nullable=False, default="[]")
+    messages_json = Column(EncryptedText, nullable=False, default="[]")
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -346,7 +346,7 @@ class Reel(CoreBase):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    caption = Column(Text, nullable=True)
+    caption = Column(EncryptedText, nullable=True)
     media_type = Column(String(20), nullable=False, default="video")  # "video" | "image" | "text"
     media_url = Column(Text, nullable=True)  # Permanent S3 object URL (reels/{uuid}.ext)
     thumbnail_url = Column(Text, nullable=True)  # Optional S3 thumbnail URL
@@ -392,9 +392,9 @@ class ReelComment(CoreBase):
     reel_id = Column(UUID(as_uuid=True), ForeignKey("reels.id", ondelete="CASCADE"), nullable=False, index=True)
     # Cross-tier reference to users.id in minichat_users_db
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    text = Column(Text, nullable=False)
+    text = Column(EncryptedText, nullable=False)
     reply_to_author = Column(String(120), nullable=True)
-    reply_to_text = Column(Text, nullable=True)
+    reply_to_text = Column(EncryptedText, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, index=True)
 
     reel = relationship("Reel", back_populates="comments")

@@ -1,15 +1,21 @@
 # 4. Database Schema & Persistence
 
-Mini Chat uses **PostgreSQL 14+** accessed through **SQLAlchemy 2.0** (`backend/app/database.py` and `backend/app/models.py`), with a reference DDL in `backend/001_chat.sql`.
+Mini Chat uses a **Three-Tier PostgreSQL 14+ Architecture** accessed through **SQLAlchemy 2.0** (`backend/app/db/` and `backend/app/models/`), with per-tier initialization scripts in `backend/sql/`:
+
+1. **Tier 1 — Core Master DB (`minichat_core_db`, `CoreBase`):** 17 tables in `backend/app/models/core_models.py` (conversations, messages, reactions, notifications, AI chats, stories, notes, highlights, reels) + optional read replica (`DATABASE_CORE_READ_URL`).
+2. **Tier 2 — App / Users DB (`minichat_users_db`, `UsersBase`):** 15 tables in `backend/app/models/user_models.py` (users, contacts, blocks, sessions, security keys, OTP/QR auth, preferences, settings, offline quotas).
+3. **Tier 3 — Analytics / Logs DB (`minichat_analytics_db`, `AnalyticsBase`):** 4 tables in `backend/app/models/analytics_models.py` (engagement events, interest profiles, story views, call sessions).
 
 ---
 
 ## 4.1 Database Initialization & Migrations
 
-- **Connection**: Configured via `DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/minichatDB` in `README.md` / `database.py`).
-- **Fresh Setup / Reset**: `python3 backend/init_db.py` drops and recreates the `public` schema, runs `Base.metadata.create_all`, and ensures the baseline system state is ready.
-- **Startup Schema Guards**: `lifespan` in `backend/app/main.py` runs `Base.metadata.create_all(bind=engine)` and executes idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements for incremental columns (`two_step_pin_hash`, `qr_code`, `disappearing_seconds`, `expires_at`, `audio_waveform`, `ephemeral_views_used`, `phone_digits`, `phone_last9`, etc.).
-- **Legacy Encryption Migration**: `backend/scripts/migrate_encrypt_messages.py` encrypts existing plaintext `Message.text`, `reply_snapshot`, and `Notification` fields using AES-256-GCM.
+- **Connections**: Configured via `DATABASE_CORE_URL`, `DATABASE_USERS_URL`, and `DATABASE_ANALYTICS_URL` (with optional `DATABASE_CORE_READ_URL` read replica, and automatic fallback to legacy `DATABASE_URL` when a tier URL is omitted). Multi-bind `SessionLocal` automatically routes every ORM model to its tier's engine, and dedicated dependencies (`get_core_db`, `get_core_read_db`, `get_users_db`, `get_analytics_db`) target individual tiers directly.
+- **SQL Init Scripts**: `backend/sql/00_init_core.sql`, `backend/sql/01_init_users.sql`, and `backend/sql/02_init_analytics.sql` enable required PostgreSQL extensions (`uuid-ossp`, `pg_trgm`) per tier.
+- **Fresh Setup / Reset**: `python3 backend/init_db.py` drops and recreates `public` across all three tier databases, re-enables extensions, runs `create_all_tables()`, and seeds `@minichat`.
+- **Single-DB to Three-Tier Migration**: `python3 backend/scripts/migrate_to_three_tier_db.py` idempotently copies data from a legacy single database into the three tier databases using `ON CONFLICT DO NOTHING`.
+- **Startup Schema Guards**: `lifespan` in `backend/app/main.py` runs `create_all_tables()` and executes idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` and composite/GIN index statements on each tier's engine (`core_engine`, `users_engine`, `analytics_engine`).
+- **Legacy Encryption Migration**: `backend/scripts/migrate_encrypt_messages.py` encrypts existing plaintext `Message.text`, `reply_snapshot`, and `Notification` fields on `minichat_core_db` using AES-256-GCM.
 
 ### Schema Initialization & Startup Migration Pipeline
 
@@ -272,7 +278,7 @@ flowchart LR
 
 ---
 
-## 4.3 Complete Table / Model Inventory (36 Models in `backend/app/models.py`)
+## 4.3 Complete Table / Model Inventory (36 Models in `backend/app/models/`)
 
 ### Users, Social Graph & Security
 | Model | Table | Purpose & Key Fields |

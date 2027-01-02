@@ -10,7 +10,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 import os
 from fastapi.staticfiles import StaticFiles
-from . import models, storage
+from . import cache, models, storage
+from .rate_limit import RateLimitMiddleware
+from .security import SecurityMiddleware
 from .db import (
     SessionLocal,
     analytics_engine,
@@ -32,6 +34,9 @@ async def cleanup_inactive_accounts_loop():
     """
     while True:
         try:
+            if not cache.acquire_distributed_lock("cleanup_inactive_accounts", ttl_seconds=3600):
+                await asyncio.sleep(6 * 3600)
+                continue
             db = SessionLocal()
             try:
                 now = datetime.now(timezone.utc)
@@ -69,6 +74,9 @@ async def cleanup_expired_messages_loop():
     import re as _re
     _ephemeral_re = _re.compile(r"^\s*\[\[view:([12])\]\]")
     while True:
+        if not cache.acquire_distributed_lock("cleanup_expired_messages", ttl_seconds=55):
+            await asyncio.sleep(60)
+            continue
         db = SessionLocal()
         try:
             expired = (
@@ -162,7 +170,8 @@ async def cleanup_expired_statuses_loop():
     """Remove expired story records and their managed media continuously."""
     while True:
         try:
-            await asyncio.to_thread(cleanup_expired_statuses_once)
+            if cache.acquire_distributed_lock("cleanup_expired_statuses", ttl_seconds=25):
+                await asyncio.to_thread(cleanup_expired_statuses_once)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -206,6 +215,9 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS stickers JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS reactions JSONB DEFAULT '{}'::jsonb;"))
+            # Widen columns that now store AES-256-GCM ciphertext so base64 payloads never truncate
+            conn.execute(text("ALTER TABLE user_notes ALTER COLUMN text TYPE TEXT;"))
+            conn.execute(text("ALTER TABLE notifications ALTER COLUMN title TYPE TEXT;"))
             # High-throughput composite indexes for hot chat, stories, reels, and notes queries
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))
@@ -235,6 +247,8 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_qr_code ON users(qr_code);"))
+            # Widen columns that now store AES-256-GCM ciphertext
+            conn.execute(text("ALTER TABLE contacts ALTER COLUMN nickname TYPE TEXT;"))
             conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_type VARCHAR(16) NOT NULL DEFAULT 'none';"))
             conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_hash VARCHAR(255);"))
             conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS language VARCHAR(32) DEFAULT 'en';"))
@@ -326,6 +340,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="MiniChat Social API", lifespan=lifespan)
 
 app.add_middleware(GZipMiddleware, minimum_size=500)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(SecurityMiddleware)
 
 # Allow Cross-Origin requests from web, desktop & mobile clients
 app.add_middleware(
@@ -494,7 +510,11 @@ def read_root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "database_tiers": ["core", "users", "analytics"],
+        "cache": cache.get_cache_status(),
+    }
 
 
 @app.websocket("/ws/chat/{user_id}")

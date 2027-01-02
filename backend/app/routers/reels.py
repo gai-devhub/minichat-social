@@ -3,7 +3,6 @@ from typing import Any, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
 from .. import auth, db as database, models, recommendation, schemas, storage
@@ -161,20 +160,19 @@ def list_reels(
             selectinload(models.Reel.saves),
             selectinload(models.Reel.comments).selectinload(models.ReelComment.user),
         )
-        .outerjoin(models.UserAccount, models.Reel.user_id == models.UserAccount.id)
     )
 
-    if q and q.strip():
-        term = f"%{q.strip()}%"
-        query = query.filter(
-            or_(
-                models.Reel.caption.ilike(term),
-                models.UserAccount.full_name.ilike(term),
-                models.UserAccount.username.ilike(term),
-            )
-        )
+    fetch_limit = 200 if (q and q.strip()) else max(1, min(limit, 100))
+    reels = query.order_by(models.Reel.created_at.desc()).limit(fetch_limit).all()
 
-    reels = query.order_by(models.Reel.created_at.desc()).limit(max(1, min(limit, 100))).all()
+    if q and q.strip():
+        needle = q.strip().lower()
+        reels = [
+            r for r in reels
+            if needle in (r.caption or "").lower()
+            or needle in ((r.user.full_name if r.user else "") or "").lower()
+            or needle in ((r.user.username if r.user else "") or "").lower()
+        ][:max(1, min(limit, 100))]
 
     if tag and tag.strip():
         clean_tag = tag.strip().lower().lstrip("#")

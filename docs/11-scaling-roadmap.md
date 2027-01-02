@@ -34,11 +34,12 @@ Based on live benchmarking of the current codebase (`/Users/Gil/Desktop/code/min
 - **Backend RSS memory:** ~55 MB per worker.
 
 ### Scaling Foundations Already Built in MiniChat
-- `GZipMiddleware` enabled (`backend/app/main.py`)
-- SQLAlchemy connection pooling + read-replica routing via `DATABASE_READ_URL` / `get_read_db()` (`backend/app/database.py`)
-- Composite indexes on `messages`, `conversation_members`, `status_stories`, `reels`, `user_notes` (`backend/app/main.py`)
-- Indexed `phone_digits` & `phone_last9` + PostgreSQL `pg_trgm` GIN indexes on `users.username` and `users.full_name` (`backend/app/models.py`, `backend/app/routers/contacts.py`)
+- `GZipMiddleware` & Redis-backed `RateLimitMiddleware` enabled (`backend/app/main.py`, `backend/app/rate_limit.py`)
+- **Three-tier PostgreSQL split** (`minichat_core_db`, `minichat_users_db`, `minichat_analytics_db`) with per-tier pools + read-replica routing via `DATABASE_CORE_READ_URL` / `get_core_read_db()` (`backend/app/db/`)
+- Composite indexes on `messages`, `conversation_members`, `status_stories`, `reels`, `user_notes`, `user_engagement_events`, `status_views`, and `call_sessions` (`backend/app/main.py`)
+- Indexed `phone_digits` & `phone_last9` + PostgreSQL `pg_trgm` GIN indexes on `users.username` and `users.full_name` (`backend/app/models/user_models.py`, `backend/app/routers/contacts.py`)
 - Per-user sharded Redis WebSocket Pub/Sub (`minichat:ws:u:{key}`) in `backend/app/ws_manager.py`
+- Redis distributed caching, presence helpers, rate limiting & distributed locks for background cleanup workers (`backend/app/cache.py`, automatic in-memory fallback when `REDIS_URL` is unset)
 - Mobile phonebook match caching (`mobile/services/socialService.ts`)
 
 ---
@@ -296,9 +297,10 @@ This table maps your **exact current files** to how they evolve across stages:
 
 | Current MiniChat File | Stage 1 (→ 500k) | Stage 2 (→ 10M) | Stage 3 (→ 2.7B) |
 | :--- | :--- | :--- | :--- |
-| `backend/app/main.py` | Gunicorn + Uvicorn workers; remove `--reload`; add Redis rate limiting | Split WS endpoint out to Go/Rust gateway; keep REST API | Cell-scoped stateless API services |
+| `backend/app/main.py` | Gunicorn + Uvicorn workers; remove `--reload` (Redis rate limiting & distributed cleanup locks already built!) | Split WS endpoint out to Go/Rust gateway; keep REST API | Cell-scoped stateless API services |
 | `backend/app/ws_manager.py` | Enable `REDIS_URL` (sharded `minichat:ws:u:{key}` already built!) | Replaced by Go/Rust Gateway + gRPC Session Router | Regional Edge PoP Gateways + QUIC/Binary |
-| `backend/app/database.py` | Add PgBouncer (`transaction` mode) + `DATABASE_READ_URL` replicas | Citus-sharded Postgres for metadata; ScyllaDB client for messages | Cell-local databases + Global Directory KV |
+| `backend/app/db/` | Add PgBouncer (`transaction` mode) + `DATABASE_CORE_READ_URL` replicas on the 3-tier DBs | Citus-sharded Postgres for metadata; ScyllaDB client for messages | Cell-local databases + Global Directory KV |
+| `backend/app/cache.py` & `rate_limit.py` | Point `REDIS_URL` at managed Redis Cluster for shared cache, locks & rate limits | Add per-user token buckets & edge WAF rate limits | Regional Redis clusters per cell |
 | `backend/app/routers/chats.py` | Paginate `GET /api/chats` (last msg preview only) + cursor history | Publish sends to Kafka; read history from ScyllaDB; hybrid channel fan-out | Cell-routed message pipeline + inter-cell mesh |
 | `backend/app/routers/contacts.py` | Already upgraded (`phone_digits`, `phone_last9`, `pg_trgm`, `get_read_db`) | Move full-text search to OpenSearch/Meilisearch | Global sharded Directory + PSI contact matching |
 | `backend/app/storage.py` | Presigned direct-to-S3 uploads + CloudFront CDN | Async media workers (thumbnails, HLS, waveforms) | Multi-region edge object caches + content dedup |

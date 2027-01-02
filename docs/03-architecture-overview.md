@@ -13,9 +13,12 @@ minichat-social/
 │       └── desktop-release.yml   # Tag-triggered macOS & Windows desktop CI/CD
 ├── backend/
 │   ├── app/
-│   │   ├── main.py               # FastAPI app, lifespan, 3 background workers, WebSocket hub
-│   │   ├── database.py           # SQLAlchemy 2.0 engine, read replica & SessionLocal
-│   │   ├── models.py             # 36 ORM models mapped to PostgreSQL
+│   │   ├── main.py               # FastAPI app, lifespan, 3 locked background workers, WebSocket hub
+│   │   ├── db/                   # Three-tier SQLAlchemy 2.0 package (engines.py, bases.py, sessions.py)
+│   │   ├── models/               # 36 ORM models split into core_models.py, user_models.py, analytics_models.py
+│   │   ├── cache.py              # Redis caching, presence, distributed locks & rate-limit counters (in-memory fallback)
+│   │   ├── rate_limit.py         # HTTP RateLimitMiddleware for auth, upload & API routes
+│   │   ├── security.py           # XSS sanitizer, anti-phishing URL guard & OWASP SecurityMiddleware
 │   │   ├── schemas.py            # Pydantic v2 request/response schemas
 │   │   ├── auth.py               # JWT & bcrypt password hashing helpers
 │   │   ├── crypto.py             # AES-256-GCM encryption + EncryptedText TypeDecorator
@@ -23,9 +26,11 @@ minichat-social/
 │   │   ├── ws_manager.py         # Connected WebSocket registry, multi-device tracking & Redis Pub/Sub fan-out
 │   │   └── routers/              # 9 modular API routers (auth, contacts, chats, notifications, status, reels, upload, ai, link_preview)
 │   ├── mails/                    # SMTP mailer & Jinja2 HTML/TXT templates (OTP, welcome, reset, login link)
-│   ├── 001_chat.sql              # Reference SQL schema
-│   ├── init_db.py                # Schema creation & baseline setup
-│   ├── scripts/migrate_encrypt_messages.py # One-time migration to encrypt legacy plaintext rows
+│   ├── sql/                      # Three-tier PostgreSQL init SQL (00_init_core.sql, 01_init_users.sql, 02_init_analytics.sql)
+│   ├── init_db.py                # Three-tier schema reset, extensions & baseline setup
+│   ├── scripts/
+│   │   ├── migrate_to_three_tier_db.py  # Idempotent migration from single DB into the 3 tiers
+│   │   └── migrate_encrypt_messages.py  # One-time migration to encrypt legacy plaintext rows
 │   └── requirements.txt
 ├── web/
 │   ├── src-tauri/                # Tauri v2 Rust desktop shell (macOS .app/.dmg & Windows)

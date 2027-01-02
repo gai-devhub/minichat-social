@@ -108,23 +108,20 @@ def get_statuses(
             selectinload(models.StatusStory.likes).selectinload(models.StatusLike.user),
             selectinload(models.StatusStory.comments).selectinload(models.StatusComment.user),
         )
-        .outerjoin(models.UserAccount)
         .filter((models.StatusStory.expires_at.is_(None)) | (models.StatusStory.expires_at > now))
     )
 
-    if q and q.strip():
-        search_term = f"%{q.strip()}%"
-        from sqlalchemy import or_
-        base_query = base_query.filter(
-            or_(
-                models.StatusStory.text.ilike(search_term),
-                models.StatusStory.audio_title.ilike(search_term),
-                models.UserAccount.full_name.ilike(search_term),
-                models.UserAccount.username.ilike(search_term),
-            )
-        )
+    stories = base_query.order_by(models.StatusStory.created_at.desc()).limit(200 if (q and q.strip()) else 120).all()
 
-    stories = base_query.order_by(models.StatusStory.created_at.desc()).limit(120).all()
+    if q and q.strip():
+        needle = q.strip().lower()
+        stories = [
+            s for s in stories
+            if needle in (s.text or "").lower()
+            or needle in (s.audio_title or "").lower()
+            or needle in ((s.user.full_name if s.user else "") or "").lower()
+            or needle in ((s.user.username if s.user else "") or "").lower()
+        ][:120]
 
     # Batch-load viewer receipt settings & author story privacy/comment settings in a single query
     all_viewer_ids = {view.viewer_id for story in stories for view in story.views}

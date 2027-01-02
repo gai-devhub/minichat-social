@@ -21,7 +21,7 @@ A real-time consumer social messaging platform inspired by **WhatsApp**, **Teleg
 
 ## Tech Stack
 
-- **Backend**: FastAPI, SQLAlchemy 2.0, PostgreSQL 14+, Uvicorn, WebSockets, PyJWT / `python-jose`, Passlib (bcrypt), AES-256-GCM (`cryptography`), `boto3` (S3/R2/MinIO), Jinja2 SMTP mailer, optional Redis Pub/Sub.
+- **Backend**: FastAPI, SQLAlchemy 2.0, **Three-Tier PostgreSQL 14+** (`minichat_core_db`, `minichat_users_db`, `minichat_analytics_db`), Uvicorn, WebSockets, PyJWT / `python-jose`, Passlib (bcrypt), AES-256-GCM (`cryptography`), `boto3` (S3/R2/MinIO), Jinja2 SMTP mailer, Redis (Pub/Sub, distributed caching, locks & rate limiting with automatic in-memory fallback).
 - **Web & Desktop**: React 19, TypeScript 6, Vite 8, **Tauri v2** (`@tauri-apps/api`, `@tauri-apps/cli`).
 - **Mobile**: React Native `0.86.3`, Expo SDK `~57.0.31`, Expo Router `~57.0.29`, TypeScript.
 
@@ -29,15 +29,20 @@ A real-time consumer social messaging platform inspired by **WhatsApp**, **Teleg
 
 ## Quick Start
 
-### 1. Database Setup (PostgreSQL)
+### 1. Three-Tier Database Setup (PostgreSQL)
 
 ```bash
-createdb minichatDB
+createdb minichat_core_db && psql -d minichat_core_db -f backend/sql/00_init_core.sql
+createdb minichat_users_db && psql -d minichat_users_db -f backend/sql/01_init_users.sql
+createdb minichat_analytics_db && psql -d minichat_analytics_db -f backend/sql/02_init_analytics.sql
 ```
 
-Default connection string (`DATABASE_URL`):
+Connection strings in `backend/.env`:
 ```text
-postgresql://postgres:postgres@localhost:5432/minichatDB
+DATABASE_CORE_URL=postgresql://postgres:password@localhost:5432/minichat_core_db
+DATABASE_USERS_URL=postgresql://postgres:password@localhost:5432/minichat_users_db
+DATABASE_ANALYTICS_URL=postgresql://postgres:password@localhost:5432/minichat_analytics_db
+# Optional: REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
 ### 2. Backend Setup

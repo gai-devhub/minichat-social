@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+import hashlib
 import html
 import ipaddress
 import re
 import socket
 import ssl
-import time
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 try:
     import certifi
@@ -17,12 +17,11 @@ except ImportError:
 
 from fastapi import APIRouter, HTTPException, Query
 
+from .. import cache
+
 router = APIRouter(prefix="/api", tags=["link-preview"])
 
-# Simple in-memory TTL cache: url -> (expires_at, payload)
-_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 _CACHE_TTL_SECONDS = 900
-_MAX_CACHE_ENTRIES = 500
 _MAX_BYTES = 262_144  # 256 KB
 
 
@@ -172,15 +171,11 @@ def _fetch_link_metadata(url: str) -> Dict[str, Any]:
 @router.get("/link-preview")
 def get_link_preview(url: str = Query(..., min_length=8, max_length=2048)):
     normalized = url.strip()
-    now = time.time()
-    cached = _CACHE.get(normalized)
-    if cached and cached[0] > now:
-        return cached[1]
+    cache_key = f"link_preview:{hashlib.sha256(normalized.encode('utf-8')).hexdigest()[:32]}"
+    cached = cache.cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return cached
 
     payload = _fetch_link_metadata(normalized)
-    if len(_CACHE) >= _MAX_CACHE_ENTRIES:
-        # Evict oldest quarter
-        for k in list(_CACHE.keys())[: _MAX_CACHE_ENTRIES // 4]:
-            _CACHE.pop(k, None)
-    _CACHE[normalized] = (now + _CACHE_TTL_SECONDS, payload)
+    cache.cache_set_json(cache_key, payload, ttl_seconds=_CACHE_TTL_SECONDS)
     return payload
