@@ -58,7 +58,11 @@ export function ChatHeader({
             src={conversation.avatar_url}
             online={conversation.online}
             availabilityStatus={conversation.availability_status}
-            showPresence={!conversation.is_team}
+            showPresence={
+              !conversation.is_team &&
+              (conversation.username || '').replace(/^@/, '').toLowerCase() !== 'minichat' &&
+              (conversation.availability_status || '').trim().toLowerCase() !== 'official'
+            }
           />
           <div className="chat__thread-titles">
             <div className="chat__thread-name">{conversation.name}</div>

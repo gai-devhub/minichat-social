@@ -212,7 +212,11 @@ export function ChatSidebar({
                   src={conversation.avatar_url}
                   online={conversation.online}
                   availabilityStatus={conversation.availability_status}
-                  showPresence={!conversation.is_team}
+                  showPresence={
+                    !conversation.is_team &&
+                    (conversation.username || '').replace(/^@/, '').toLowerCase() !== 'minichat' &&
+                    (conversation.availability_status || '').trim().toLowerCase() !== 'official'
+                  }
                 />
                 <span className="list__body">
                   <span className="list__title">

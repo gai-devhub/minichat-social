@@ -21,7 +21,18 @@ from .db import (
     dispose_all_engines,
     users_engine,
 )
-from .routers import ai, auth as auth_router, chats, contacts, link_preview, notifications, reels, status, upload
+from .routers import (
+    ai,
+    auth as auth_router,
+    chats,
+    cloud_backup,
+    contacts,
+    link_preview,
+    notifications,
+    reels,
+    status,
+    upload,
+)
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -397,6 +408,7 @@ app.include_router(reels.router)
 app.include_router(upload.router)
 app.include_router(ai.router)
 app.include_router(link_preview.router)
+app.include_router(cloud_backup.router)
 
 class CachedStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):

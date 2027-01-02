@@ -361,6 +361,27 @@ class UserBackupSetting(UsersBase):
     user = relationship("UserAccount", back_populates="backup_settings")
 
 
+class CloudBackupConnection(UsersBase):
+    """Stores AES-256-GCM encrypted OAuth tokens for direct cloud backups (Google Drive, OneDrive, Dropbox)."""
+    __tablename__ = "cloud_backup_connections"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_cloud_backup_user_provider"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider = Column(String(32), nullable=False, index=True)  # google_drive | onedrive | dropbox | icloud
+    account_email = Column(String(160), nullable=True)
+    account_name = Column(String(160), nullable=True)
+    access_token = Column(EncryptedText, nullable=True)
+    refresh_token = Column(EncryptedText, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    remote_file_id = Column(String(255), nullable=True)
+    last_synced_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("UserAccount")
+
+
 class UserOfflineQuota(UsersBase):
     """Tracks each user's 250/month offline & emergency text message allowance."""
     __tablename__ = "user_offline_quotas"

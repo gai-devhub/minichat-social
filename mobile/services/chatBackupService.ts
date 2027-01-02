@@ -1,14 +1,26 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { getApiBaseUrl } from './apiBaseUrl';
 
-export type BackupProvider = 'icloud' | 'google_drive' | 'onedrive' | 'local' | 'none';
+export type BackupProvider = 'icloud' | 'google_drive' | 'onedrive' | 'dropbox' | 'local' | 'none';
+export type OAuthCloudProvider = 'google_drive' | 'onedrive' | 'dropbox';
 export type AutoBackupFrequency = 'off' | 'daily' | 'weekly' | 'monthly';
 export type BackupE2eSecretType = 'none' | 'passcode' | 'password';
+
+export interface CloudProviderConnectionInfo {
+  configured: boolean;
+  connected: boolean;
+  native_ios_only?: boolean;
+  account_email?: string | null;
+  account_name?: string | null;
+  has_remote_backup: boolean;
+  last_synced_at?: string | null;
+}
 
 export interface BackupMetadata {
   provider: BackupProvider;
@@ -91,16 +103,22 @@ export function formatBackupBytes(bytes: number): string {
 export function getProviderDisplayName(provider?: string | null): string {
   switch (provider) {
     case 'icloud':
-      return 'iCloud Drive';
+      return 'iCloud';
     case 'google_drive':
-      return 'Google Drive (Gmail)';
+      return 'Google Drive';
     case 'onedrive':
       return 'OneDrive';
+    case 'dropbox':
+      return 'Dropbox';
     case 'local':
       return 'Device Storage';
     default:
-      return Platform.OS === 'ios' ? 'iCloud Drive' : 'Google Drive';
+      return Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
   }
+}
+
+export function isOAuthCloudProvider(provider?: string | null): provider is OAuthCloudProvider {
+  return provider === 'google_drive' || provider === 'onedrive' || provider === 'dropbox';
 }
 
 // ---------------------------------------------------------------------------
@@ -462,6 +480,8 @@ export async function createAndSaveBackup(options: {
   metadata?: BackupMetadata;
   localUri?: string;
   filename?: string;
+  cloudEmail?: string;
+  syncedDirectlyToCloud?: boolean;
   error?: string;
 }> {
   try {
@@ -501,6 +521,53 @@ export async function createAndSaveBackup(options: {
     const serialized = JSON.stringify(envelope, null, 2);
     const filename = data.filename || `minichat-backup-${Date.now()}.mcbackup`;
 
+    // Direct-to-cloud upload (Google Drive, OneDrive, Dropbox) — NO local file picker or share sheet
+    if (isOAuthCloudProvider(options.provider)) {
+      let uploadRes = await uploadBackupEnvelopeDirectToCloud(options.provider, envelope);
+      if (!uploadRes.success && uploadRes.needsAuth) {
+        const authRes = await connectCloudAccount(options.provider);
+        if (!authRes.connected) {
+          return {
+            success: false,
+            error:
+              authRes.error ||
+              `Connect your ${getProviderDisplayName(options.provider)} account to back up directly to your cloud.`,
+          };
+        }
+        uploadRes = await uploadBackupEnvelopeDirectToCloud(options.provider, envelope);
+      }
+      if (!uploadRes.success) {
+        return {
+          success: false,
+          error: uploadRes.error || `Could not upload backup to ${getProviderDisplayName(options.provider)}.`,
+        };
+      }
+      return {
+        success: true,
+        metadata: data.metadata,
+        filename: 'minichat-backup.mcbackup',
+        cloudEmail: uploadRes.accountEmail,
+        syncedDirectlyToCloud: true,
+      };
+    }
+
+    // Native iOS iCloud Container upload (when running in an Xcode build with iCloud capability)
+    if (options.provider === 'icloud') {
+      const iCloudRes = await writeBackupToNativeICloud(serialized);
+      if (!iCloudRes.success) {
+        return {
+          success: false,
+          error: iCloudRes.error,
+        };
+      }
+      return {
+        success: true,
+        metadata: data.metadata,
+        filename: 'minichat-backup.mcbackup',
+        syncedDirectlyToCloud: true,
+      };
+    }
+
     let localUri: string | undefined;
     if (Platform.OS !== 'web') {
       const dir = getBackupDir();
@@ -509,14 +576,6 @@ export async function createAndSaveBackup(options: {
       await FileSystem.writeAsStringAsync(localUri, serialized, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-
-      if (options.openCloudShareSheet !== false && (await Sharing.isAvailableAsync())) {
-        await Sharing.shareAsync(localUri, {
-          mimeType: 'application/octet-stream',
-          dialogTitle: `Save backup to ${getProviderDisplayName(options.provider)}`,
-          UTI: 'public.data',
-        });
-      }
     }
 
     return {
@@ -531,6 +590,191 @@ export async function createAndSaveBackup(options: {
       error: err?.message || 'Failed to create chat backup.',
     };
   }
+}
+
+export async function getCloudBackupStatus(): Promise<Record<string, CloudProviderConnectionInfo>> {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${getApiBaseUrl()}/cloud-backup/status`, { headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return {};
+    return data.providers || {};
+  } catch {
+    return {};
+  }
+}
+
+export async function connectCloudAccount(
+  provider: OAuthCloudProvider
+): Promise<{ connected: boolean; email?: string; error?: string }> {
+  try {
+    const returnUrl = Linking.createURL('cloud-backup-connected');
+    const headers = await getAuthHeaders();
+    const res = await fetch(
+      `${getApiBaseUrl()}/cloud-backup/connect/${provider}?return_url=${encodeURIComponent(returnUrl)}`,
+      { headers }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.auth_url) {
+      return {
+        connected: false,
+        error: data.detail || `Could not start ${getProviderDisplayName(provider)} sign-in.`,
+      };
+    }
+
+    const browserResult = await WebBrowser.openAuthSessionAsync(data.auth_url, returnUrl);
+    if (browserResult.type === 'success' && browserResult.url) {
+      const parsed = Linking.parse(browserResult.url);
+      const isConnected = String(parsed.queryParams?.connected || '') === 'true';
+      const email = parsed.queryParams?.email ? String(parsed.queryParams.email) : undefined;
+      if (isConnected) {
+        return { connected: true, email };
+      }
+    }
+    return { connected: false, error: `${getProviderDisplayName(provider)} sign-in was cancelled.` };
+  } catch (err: any) {
+    return { connected: false, error: err?.message || 'Cloud sign-in failed.' };
+  }
+}
+
+export async function disconnectCloudAccount(provider: OAuthCloudProvider): Promise<boolean> {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${getApiBaseUrl()}/cloud-backup/disconnect/${provider}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function uploadBackupEnvelopeDirectToCloud(
+  provider: OAuthCloudProvider,
+  envelope: any
+): Promise<{ success: boolean; needsAuth?: boolean; accountEmail?: string; error?: string }> {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${getApiBaseUrl()}/cloud-backup/upload/${provider}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ envelope }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      return { success: false, needsAuth: true, error: data.detail };
+    }
+    if (!res.ok) {
+      return { success: false, error: data.detail || 'Direct cloud upload failed.' };
+    }
+    return { success: true, accountEmail: data.account_email || undefined };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Direct cloud upload failed.' };
+  }
+}
+
+async function writeBackupToNativeICloud(
+  serialized: string
+): Promise<{ success: boolean; error?: string }> {
+  if (Platform.OS !== 'ios') {
+    return { success: false, error: 'iCloud is only available on iOS devices. Use Google Drive, OneDrive, or Dropbox instead.' };
+  }
+  try {
+    // Dynamically load native iCloud container module when built in Xcode with iCloud capability
+    const dynamicRequire = (globalThis as any).require;
+    const cloudStorage = dynamicRequire ? dynamicRequire('react-native-cloud-storage') : null;
+    if (cloudStorage?.CloudStorage?.writeFile) {
+      await cloudStorage.CloudStorage.writeFile('/minichat-backup.mcbackup', serialized);
+      return { success: true };
+    }
+  } catch {
+    // Native iCloud module not linked in Expo Go
+  }
+  return {
+    success: false,
+    error:
+      'Direct iCloud sync requires an iOS Xcode build with the iCloud capability enabled. Switch to Google Drive, OneDrive, or Dropbox for instant cloud backup right now.',
+  };
+}
+
+async function readBackupFromNativeICloud(): Promise<InspectedBackupFile | null> {
+  if (Platform.OS !== 'ios') return null;
+  try {
+    const dynamicRequire = (globalThis as any).require;
+    const cloudStorage = dynamicRequire ? dynamicRequire('react-native-cloud-storage') : null;
+    if (cloudStorage?.CloudStorage?.readFile) {
+      const rawText: string = await cloudStorage.CloudStorage.readFile('/minichat-backup.mcbackup');
+      const parsed = JSON.parse(rawText);
+      return envelopeToInspectedBackup(parsed, 'minichat-backup.mcbackup', rawText.length, 'icloud');
+    }
+  } catch {
+    // Not linked or no backup yet
+  }
+  throw new Error(
+    'Direct iCloud restore requires an iOS Xcode build with the iCloud capability enabled. Connect Google Drive, OneDrive, or Dropbox instead.'
+  );
+}
+
+function envelopeToInspectedBackup(
+  parsed: any,
+  filename: string,
+  sizeBytes: number,
+  providerFallback?: string
+): InspectedBackupFile {
+  if (parsed?.format === 'minichat-backup-v1') {
+    return {
+      uri: `cloud://${providerFallback || parsed.provider || 'cloud'}/${filename}`,
+      filename,
+      isEncrypted: Boolean(parsed.encrypted),
+      createdAt: parsed.created_at,
+      ownerName: parsed.owner_name,
+      provider: parsed.provider || providerFallback,
+      accountLabel: parsed.account_label,
+      conversationsCount: parsed.stats?.conversations_count ?? 0,
+      messagesCount: parsed.stats?.messages_count ?? 0,
+      sizeBytes,
+      rawEnvelope: parsed,
+    };
+  }
+  throw new Error('Cloud backup data is not a valid MiniChat backup.');
+}
+
+export async function downloadBackupDirectFromCloud(
+  provider: BackupProvider
+): Promise<InspectedBackupFile | null> {
+  if (provider === 'icloud') {
+    return readBackupFromNativeICloud();
+  }
+  if (!isOAuthCloudProvider(provider)) {
+    throw new Error('Select Google Drive, OneDrive, Dropbox, or iCloud to restore directly from your cloud account.');
+  }
+
+  const headers = await getAuthHeaders();
+  let res = await fetch(`${getApiBaseUrl()}/cloud-backup/download/${provider}`, { headers });
+  let data = await res.json().catch(() => ({}));
+
+  if (res.status === 401) {
+    const authRes = await connectCloudAccount(provider);
+    if (!authRes.connected) {
+      throw new Error(
+        authRes.error || `Please connect your ${getProviderDisplayName(provider)} account first.`
+      );
+    }
+    res = await fetch(`${getApiBaseUrl()}/cloud-backup/download/${provider}`, { headers });
+    data = await res.json().catch(() => ({}));
+  }
+
+  if (!res.ok || !data.envelope) {
+    throw new Error(data.detail || `No backup found in your ${getProviderDisplayName(provider)} account.`);
+  }
+
+  return envelopeToInspectedBackup(
+    data.envelope,
+    data.filename || 'minichat-backup.mcbackup',
+    data.size_bytes || 0,
+    provider
+  );
 }
 
 export async function pickBackupFromCloudDrive(): Promise<InspectedBackupFile | null> {

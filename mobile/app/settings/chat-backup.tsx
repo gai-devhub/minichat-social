@@ -27,11 +27,11 @@ import {
   BackupProvider,
   createAndSaveBackup,
   disableBackupE2eSecret,
+  downloadBackupDirectFromCloud,
   fetchBackupSettings,
   formatBackupBytes,
   getProviderDisplayName,
   InspectedBackupFile,
-  pickBackupFromCloudDrive,
   restoreFromBackupEnvelope,
   setupBackupE2eSecret,
   updateBackupSettings,
@@ -40,28 +40,28 @@ import {
 
 const PROVIDERS: Array<{ id: BackupProvider; label: string; subtitle: string; icon: any }> = [
   {
-    id: 'icloud',
-    label: 'iCloud Drive',
-    subtitle: 'Save to your Apple iCloud Drive via iOS Files',
-    icon: 'cloud-outline',
+    id: 'google_drive',
+    label: 'Google Drive',
+    subtitle: 'Sync directly to your personal Google Drive cloud (OAuth)',
+    icon: 'logo-google',
   },
   {
-    id: 'google_drive',
-    label: 'Google Drive (Gmail)',
-    subtitle: 'Save to your personal Google Drive account',
-    icon: 'logo-google',
+    id: 'icloud',
+    label: 'iCloud',
+    subtitle: 'Sync directly to your Apple iCloud container (iOS native build)',
+    icon: 'cloud-outline',
   },
   {
     id: 'onedrive',
     label: 'OneDrive',
-    subtitle: 'Save to Microsoft OneDrive cloud storage',
+    subtitle: 'Sync directly to your Microsoft OneDrive cloud (OAuth)',
     icon: 'cloud-upload-outline',
   },
   {
-    id: 'local',
-    label: 'Device Storage / Other',
-    subtitle: 'Save locally or share to Dropbox / any Files provider',
-    icon: 'phone-portrait-outline',
+    id: 'dropbox',
+    label: 'Dropbox',
+    subtitle: 'Sync directly to your Dropbox App Folder (OAuth)',
+    icon: 'cube-outline',
   },
 ];
 
@@ -242,7 +242,7 @@ export default function ChatBackupScreen() {
       includeMedia: meta?.include_media ?? true,
       e2eEncrypted: Boolean(meta?.has_e2e_secret && verifiedSecret),
       passphrase: verifiedSecret,
-      openCloudShareSheet: true,
+      openCloudShareSheet: false,
     });
 
     setBackingUp(false);
@@ -255,8 +255,8 @@ export default function ChatBackupScreen() {
     if (result.metadata) setMeta(result.metadata);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     Alert.alert(
-      'Backup Ready',
-      `Your ${meta?.has_e2e_secret ? 'end-to-end encrypted ' : ''}chat backup (${result.filename}) was saved locally and opened in your share sheet so you can store it in ${getProviderDisplayName(activeProvider)}.`
+      'Cloud Backup Complete',
+      `Your ${meta?.has_e2e_secret ? 'end-to-end encrypted ' : ''}chat backup was uploaded directly to your ${getProviderDisplayName(activeProvider)} account.`
     );
   };
 
@@ -299,8 +299,12 @@ export default function ChatBackupScreen() {
 
   const handleRestoreFromCloud = async () => {
     Haptics.selectionAsync();
+    const activeProvider: BackupProvider =
+      meta?.provider && meta.provider !== 'none' && meta.provider !== 'local'
+        ? meta.provider
+        : 'google_drive';
     try {
-      const picked = await pickBackupFromCloudDrive();
+      const picked = await downloadBackupDirectFromCloud(activeProvider);
       if (!picked) return;
       if (picked.isEncrypted) {
         setPendingRestoreFile(picked);
@@ -309,7 +313,10 @@ export default function ChatBackupScreen() {
       }
       await executeRestore(picked);
     } catch (err: any) {
-      Alert.alert('Invalid Backup File', err?.message || 'Could not read that backup file.');
+      Alert.alert(
+        'Cloud Restore',
+        err?.message || `Could not download backup from ${getProviderDisplayName(activeProvider)}.`
+      );
     }
   };
 

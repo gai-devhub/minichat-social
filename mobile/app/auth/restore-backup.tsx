@@ -23,13 +23,13 @@ import {
   BackupMetadata,
   BackupProvider,
   createAndSaveBackup,
+  downloadBackupDirectFromCloud,
   fetchBackupSettings,
   formatBackupBytes,
   getProviderDisplayName,
   InspectedBackupFile,
   inspectBackupFile,
   listLocalBackups,
-  pickBackupFromCloudDrive,
   setPendingRestoreJob,
   verifyBackupE2eSecret,
 } from '@/services/chatBackupService';
@@ -113,8 +113,12 @@ export default function RestoreBackupScreen() {
   const handlePickFromCloud = async () => {
     Haptics.selectionAsync();
     setErrorMessage('');
+    const activeProvider: BackupProvider =
+      serverMeta?.provider && serverMeta.provider !== 'none' && serverMeta.provider !== 'local'
+        ? serverMeta.provider
+        : 'google_drive';
     try {
-      const picked = await pickBackupFromCloudDrive();
+      const picked = await downloadBackupDirectFromCloud(activeProvider);
       if (picked) {
         setSelectedBackup(picked);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -157,11 +161,9 @@ export default function RestoreBackupScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const provider: BackupProvider =
-      serverMeta?.provider && serverMeta.provider !== 'none'
+      serverMeta?.provider && serverMeta.provider !== 'none' && serverMeta.provider !== 'local'
         ? serverMeta.provider
-        : Platform.OS === 'ios'
-          ? 'icloud'
-          : 'google_drive';
+        : 'google_drive';
 
     const res = await createAndSaveBackup({
       provider,
@@ -170,7 +172,7 @@ export default function RestoreBackupScreen() {
       includeVideos: serverMeta?.include_videos ?? false,
       e2eEncrypted: Boolean(serverMeta?.has_e2e_secret && verifiedSecret),
       passphrase: verifiedSecret,
-      openCloudShareSheet: true,
+      openCloudShareSheet: false,
     });
 
     setBackingUpNow(false);
@@ -418,11 +420,11 @@ export default function RestoreBackupScreen() {
                 onPress={handlePickFromCloud}
                 style={[styles.pickerBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <Ionicons name="folder-open-outline" size={19} color={colors.primary} />
+                <Ionicons name="cloud-download-outline" size={19} color={colors.primary} />
                 <Text style={[styles.pickerBtnText, { color: colors.foreground }]}>
                   {selectedBackup
-                    ? 'Choose another file from iCloud / Google Drive'
-                    : 'Browse iCloud Drive, Google Drive or Files'}
+                    ? `Re-sync from ${getProviderDisplayName(serverMeta?.provider || 'google_drive')}`
+                    : `Restore Directly from ${getProviderDisplayName(serverMeta?.provider || 'google_drive')}`}
                 </Text>
               </Pressable>
 

@@ -264,7 +264,16 @@ export function UserAvatar({
       {/* Online / Availability Status Dot Indicator */}
       {showStatusDot && !blockedStatus && (() => {
         const avail = (conversation?.availabilityStatus || '').trim().toLowerCase();
-        if (avail === 'appear offline') return null;
+        const convUser = (conversation?.username || '').replace(/^@/, '').trim().toLowerCase();
+        const convName = (conversation?.name || name || '').trim().toLowerCase();
+        if (
+          avail === 'appear offline' ||
+          avail === 'official' ||
+          convUser === 'minichat' ||
+          (convName === 'minichat' && conversation?.teamPolicies?.membersCanMessage === false)
+        ) {
+          return null;
+        }
         const dotBg = !onlineStatus
           ? colors.mutedForeground
           : avail === 'do not disturb'

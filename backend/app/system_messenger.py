@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import secrets
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 
 from sqlalchemy import func
@@ -30,6 +30,20 @@ logger = logging.getLogger(__name__)
 OFFICIAL_USERNAME = "minichat"
 OFFICIAL_FULL_NAME = "MiniChat"
 OFFICIAL_EMAIL = "official@minichat.social"
+OFFICIAL_AVATAR_URL = "/uploads/official/icon.png"
+
+OFFICIAL_MEDIA_URLS: Dict[str, str] = {
+    "welcome": "/uploads/official/welcome.jpg?v=2",
+    "birthday": "/uploads/official/birthday.jpg?v=2",
+    "new_year": "/uploads/official/new_year.jpg?v=2",
+    "valentine": "/uploads/official/valentine.jpg?v=2",
+    "easter": "/uploads/official/easter.jpg?v=2",
+    "eid_al_fitr": "/uploads/official/eid_al_fitr.jpg?v=2",
+    "eid_al_adha": "/uploads/official/eid_al_adha.jpg?v=2",
+    "halloween": "/uploads/official/halloween.jpg?v=2",
+    "diwali": "/uploads/official/diwali.jpg?v=2",
+    "christmas": "/uploads/official/christmas.jpg?v=2",
+}
 
 _EID_AL_FITR_DATES: Dict[int, Tuple[int, int]] = {
     2025: (3, 30),
@@ -124,33 +138,18 @@ def _display_name(user: models.UserAccount) -> str:
 def build_welcome_message(user: models.UserAccount) -> str:
     name = _display_name(user)
     return (
-        f"Hey {name} — welcome to the MiniChat family! 🎉✨\n\n"
-        "We're genuinely thrilled to have you here. MiniChat is your cozy, fast, and "
-        "encrypted space to laugh, share life as it happens, and stay close to the people "
-        "who mean the most to you.\n\n"
-        "Here are a few fun things to try right away:\n"
-        "🎨 Personalize your vibe — pick from 26 custom & seasonal App Icons and chat themes\n"
-        "📸 Share your moment — post a 24-hour Story, quick avatar Note, or short Reel\n"
-        "📞 Hop on a crystal-clear voice or video call (solo or with your whole crew!)\n"
-        "🤖 Say hi to Gil, your built-in AI assistant, anytime you need ideas or quick answers\n\n"
-        "This is your official MiniChat chat — we'll pop in right here with birthday "
-        "surprises, holiday cheer, and shiny new feature drops.\n\n"
-        "Tap a ❤️ or 🎉 reaction on this message to celebrate day one with us!"
+        f"Welcome to MiniChat, {name}! 🎉✨\n\n"
+        "We're so happy you're here — chat safely, share Stories & Reels, and call the people you love.\n\n"
+        "Drop a ❤️ below to celebrate day one with us!"
     )
 
 
 def build_birthday_message(user: models.UserAccount) -> str:
     name = _display_name(user)
     return (
-        f"Happy Birthday, {name}!! 🎂🎈🥳✨\n\n"
-        "Today is ALL about YOU! We hope your day is overflowing with big smiles, "
-        "your favorite food, unforgettable laughs, and love from every direction.\n\n"
-        "Here's to a brand-new chapter filled with good health, exciting wins, "
-        "peace of mind, and moments you'll treasure forever. 🥂💛\n\n"
-        "✨ Birthday idea: Drop a Birthday Note above your avatar or share a quick "
-        "Birthday Story so your friends on MiniChat can flood you with love today!\n\n"
-        "Tap a 🎂 or 🎉 reaction on this message to blow out the candles with us — "
-        "have the most amazing day, from all of us at MiniChat!"
+        f"Happy Birthday, {name}! 🎂🎈\n\n"
+        "Wishing you a joyful day filled with laughter, love, and unforgettable moments all year long.\n\n"
+        "Share a Birthday Story & tap 🎂 to celebrate!"
     )
 
 
@@ -158,83 +157,44 @@ def build_occasion_message(occasion_id: str, user: models.UserAccount, year: int
     name = _display_name(user)
     templates = {
         "new_year": (
-            f"Happy New Year, {name}!! 🎆🥂✨🎉\n\n"
-            f"Cheers to {year}! Thank you for being such a wonderful part of the MiniChat "
-            "community. May this new year bring you fresh adventures, big breakthroughs, "
-            "deep laughter, and endless moments with the people you love most.\n\n"
-            "✨ Ring it in with us:\n"
-            f"• Post your first Story or avatar Note of {year} to kick off the year\n"
-            "• Send a quick voice note to someone you're grateful for\n"
-            "• Enjoy the festive New Year confetti & party vibes across the app!\n\n"
-            f"Drop a 🎆 or 🥂 reaction on this message to toast to an unforgettable {year} — "
-            "with love from the entire MiniChat team!"
+            f"Happy New Year, {name}! 🎆🥂\n\n"
+            f"Cheers to {year}! May this fresh chapter bring big wins, cozy laughs, and endless memories with your favorite people.\n\n"
+            "Tap 🎆 to toast with us!"
         ),
         "valentine": (
-            f"Happy Valentine's Day, {name}! 💝🌹✨\n\n"
-            "Whether you're celebrating a partner, hyping up your best friends, calling "
-            "family, or treating yourself today — you are appreciated and loved!\n\n"
-            "💌 Little ways to spread the love today:\n"
-            "• Send a sweet voice note to someone who always makes you smile\n"
-            "• Share a cozy Valentine's Story or cute Note for your circle\n"
-            "• Try out the Valentine's hearts & theme in Appearance settings\n\n"
-            "Tap a 💝 or ❤️ reaction on this message to send some love back into the universe!"
+            f"Happy Valentine's Day, {name}! 💝🌹\n\n"
+            "Celebrating love, friendship, and the people who make every day brighter — including you!\n\n"
+            "Send someone a sweet voice note & tap 💝!"
         ),
         "easter": (
-            f"Happy Easter, {name}! 🌸🐣🌷✨\n\n"
-            "Wishing you a bright, peaceful, and joy-filled Easter surrounded by warmth, "
-            "good company, and fresh spring energy!\n\n"
-            "May this season bring you renewed hope, sweet treats, and plenty of reasons "
-            "to smile with family and friends.\n\n"
-            "🌼 Share a sunny Easter moment on Stories or give someone a quick call today — "
-            "and tap a 🌸 or 🐣 reaction on this message to celebrate!"
+            f"Happy Easter, {name}! 🌸🐣\n\n"
+            "Wishing you a bright, peaceful spring day full of warmth, sweet treats, and happy moments with loved ones.\n\n"
+            "Tap 🌸 to celebrate with us!"
         ),
         "eid_al_fitr": (
-            f"Eid Mubarak, {name}! 🌙✨🕌💛\n\n"
-            "Wishing you, your family, and your loved ones a truly blessed and joyful "
-            "Eid al-Fitr! May your home be filled with laughter, gratitude, peace, "
-            "sweet treats, and abundant blessings all year round.\n\n"
-            "✨ Hop on a video call with loved ones near and far, or share your Eid "
-            "celebration on MiniChat Stories!\n\n"
-            "Tap a 🌙 or ✨ reaction on this message — Eid Mubarak from all of us at MiniChat!"
+            f"Eid Mubarak, {name}! 🌙✨\n\n"
+            "Wishing you and your loved ones peace, joy, sweet treats, and abundant blessings on this joyful Eid al-Fitr.\n\n"
+            "Tap 🌙 to share the blessings!"
         ),
         "eid_al_adha": (
-            f"Eid Mubarak, {name}! 🌙✨💛\n\n"
-            "Sending our warmest wishes to you and your loved ones on this blessed "
-            "Eid al-Adha. May this special occasion bring peace to your heart, joy to "
-            "your home, and endless blessings to your family.\n\n"
-            "✨ Take a moment to send a warm voice note or video-call the people you "
-            "cherish most today.\n\n"
-            "Tap a 🌙 or 💛 reaction on this message — Eid Mubarak from the MiniChat team!"
+            f"Eid Mubarak, {name}! 🌙💛\n\n"
+            "Sending warmest wishes of peace, kindness, and endless blessings to you and your family on Eid al-Adha.\n\n"
+            "Call someone you love & tap 🌙!"
         ),
         "halloween": (
-            f"Happy Halloween, {name}!! 🎃👻🦇✨\n\n"
-            "Spooky season has officially arrived! Whether you're dressing up, hosting "
-            "movie night, or raiding the candy bowl, we hope your night is packed with "
-            "thrills, laughs, and zero tricks (okay, maybe a few fun ones 😉).\n\n"
-            "🕸️ Fun ways to celebrate on MiniChat:\n"
-            "• Show off your costume or spooky setup on Stories & Reels\n"
-            "• Switch on the Halloween App Icon & eerie festive mode\n\n"
-            "Drop a 🎃 or 👻 reaction on this message if you're ready for spooky night!"
+            f"Happy Halloween, {name}! 🎃👻\n\n"
+            "Spooky season is here! Hope your night is packed with thrills, sweet treats, and big laughs.\n\n"
+            "Post your costume on Stories & tap 🎃!"
         ),
         "diwali": (
-            f"Happy Diwali, {name}! 🪔✨🎆💛\n\n"
-            "May the Festival of Lights fill your life with radiant joy, good health, "
-            "prosperity, and unforgettable warmth with family and friends!\n\n"
-            "✨ Light up your friends' feeds with your Diwali moments on Stories, or "
-            "hop on a festive call with loved ones near and far.\n\n"
-            "Tap a 🪔 or ✨ reaction on this message — wishing you a sparkling Diwali "
-            "from all of us at MiniChat!"
+            f"Happy Diwali, {name}! 🪔✨\n\n"
+            "May the Festival of Lights fill your home with radiant joy, warmth, and prosperity all year round.\n\n"
+            "Share your Diwali glow & tap 🪔!"
         ),
         "christmas": (
-            f"Merry Christmas, {name}!! 🎄✨🎁❤️\n\n"
-            "Wishing you the coziest, warmest, and most magical Christmas! May your day "
-            "be wrapped in laughter, delicious food, heartwarming conversations, and "
-            "precious memories with the people who mean the world to you.\n\n"
-            "❄️ Cozy holiday vibes on MiniChat:\n"
-            "• Enjoy the falling snow & festive Santa Hat mode\n"
-            "• Video-call loved ones you wish were right in the room with you\n"
-            "• Share your favorite holiday moment on Stories!\n\n"
-            "Tap a 🎄 or ❤️ reaction on this message — Merry Christmas from all of us at MiniChat!"
+            f"Merry Christmas, {name}! 🎄❤️\n\n"
+            "Wishing you a cozy, magical holiday wrapped in laughter, warm hugs, and precious memories with loved ones.\n\n"
+            "Tap 🎄 to spread the cheer!"
         ),
     }
     return templates.get(occasion_id)
@@ -271,6 +231,10 @@ def ensure_minichat_system_account(db: Session) -> models.UserAccount:
         .first()
     )
     if sys_user:
+        if sys_user.avatar_url != OFFICIAL_AVATAR_URL:
+            sys_user.avatar_url = OFFICIAL_AVATAR_URL
+            db.commit()
+            db.refresh(sys_user)
         return sys_user
 
     sys_user = models.UserAccount(
@@ -278,7 +242,8 @@ def ensure_minichat_system_account(db: Session) -> models.UserAccount:
         username=OFFICIAL_USERNAME,
         email=OFFICIAL_EMAIL,
         password_hash=auth.get_password_hash(secrets.token_urlsafe(32)),
-        bio="Official MiniChat account for welcome messages, occasion wishes, and product updates.",
+        avatar_url=OFFICIAL_AVATAR_URL,
+        bio="Official MiniChat account",
         availability_status="Official",
         is_online=True,
     )
@@ -328,14 +293,21 @@ def get_or_create_official_dm(
             .first()
         )
         if existing:
+            changed = False
             if existing.members_can_message:
                 existing.members_can_message = False
+                changed = True
+            if existing.avatar_url != OFFICIAL_AVATAR_URL:
+                existing.avatar_url = OFFICIAL_AVATAR_URL
+                changed = True
+            if changed:
                 db.commit()
             return existing
 
     conv = models.Conversation(
         name=OFFICIAL_FULL_NAME,
         username=OFFICIAL_USERNAME,
+        avatar_url=OFFICIAL_AVATAR_URL,
         conversation_type="direct",
         is_team=False,
         is_public=False,
@@ -380,6 +352,9 @@ def send_official_dm(
     delivery_key: str,
     system_user: Optional[models.UserAccount] = None,
     broadcast_ws: bool = True,
+    media_url: Optional[str] = None,
+    media_type: Optional[str] = None,
+    created_at_override: Optional[datetime] = None,
 ) -> Optional[models.Message]:
     """
     Send a one-way official DM from MiniChat to `user`, deduplicated by `delivery_key`.
@@ -399,11 +374,13 @@ def send_official_dm(
     sys_user = system_user or ensure_minichat_system_account(db)
     conv = get_or_create_official_dm(db, user, system_user=sys_user)
 
-    now = datetime.now(timezone.utc)
+    now = created_at_override or datetime.now(timezone.utc)
     msg = models.Message(
         conversation_id=conv.id,
         sender_id=sys_user.id,
         text=text,
+        media_url=media_url,
+        media_type=media_type or ("image" if media_url else None),
         status="sent",
         created_at=now,
     )
@@ -448,6 +425,8 @@ def send_official_dm(
                         "sender_name": sys_user.full_name,
                         "sender_username": sys_user.username,
                         "text": msg.text,
+                        "media_url": msg.media_url,
+                        "media_type": msg.media_type,
                         "status": msg.status,
                         "created_at": msg.created_at.isoformat() if msg.created_at else now.isoformat(),
                     },
@@ -460,12 +439,14 @@ def send_official_dm(
 
 
 def send_welcome_dm(db: Session, user: models.UserAccount) -> Optional[models.Message]:
-    """Send the personalized Welcome DM to a user (deduplicated)."""
+    """Send the personalized Welcome DM with festive banner image (deduplicated)."""
     return send_official_dm(
         db=db,
         user=user,
         text=build_welcome_message(user),
         delivery_key="welcome:v1",
+        media_url=OFFICIAL_MEDIA_URLS["welcome"],
+        media_type="image",
     )
 
 
@@ -484,10 +465,18 @@ def run_scheduled_official_messages(db: Session, target_date: Optional[date] = N
         .all()
     )
 
+    base_now = datetime.now(timezone.utc)
     stats = {"welcome": 0, "occasion": 0, "birthday": 0}
     for user in users:
         if send_official_dm(
-            db, user, build_welcome_message(user), "welcome:v1", system_user=sys_user
+            db,
+            user,
+            build_welcome_message(user),
+            "welcome:v1",
+            system_user=sys_user,
+            media_url=OFFICIAL_MEDIA_URLS["welcome"],
+            media_type="image",
+            created_at_override=base_now - timedelta(minutes=10),
         ):
             stats["welcome"] += 1
 
@@ -499,6 +488,9 @@ def run_scheduled_official_messages(db: Session, target_date: Optional[date] = N
                 occ_text,
                 f"occasion:{today.year}:{occasion_id}",
                 system_user=sys_user,
+                media_url=OFFICIAL_MEDIA_URLS.get(occasion_id),
+                media_type="image" if OFFICIAL_MEDIA_URLS.get(occasion_id) else None,
+                created_at_override=base_now - timedelta(minutes=3),
             ):
                 stats["occasion"] += 1
 
@@ -509,6 +501,9 @@ def run_scheduled_official_messages(db: Session, target_date: Optional[date] = N
                 build_birthday_message(user),
                 f"birthday:{today.year}",
                 system_user=sys_user,
+                media_url=OFFICIAL_MEDIA_URLS["birthday"],
+                media_type="image",
+                created_at_override=base_now,
             ):
                 stats["birthday"] += 1
 
