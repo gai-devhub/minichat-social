@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Loader2, Mic, Paperclip, Send, Smile, X } from 'lucide-react';
+import { Loader2, Lock, Mic, Paperclip, Send, Smile, X } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { ExpandingMessageInput } from '../../common/ExpandingMessageInput';
 import { formatAudioTime } from '../VoiceMessagePlayer';
@@ -82,6 +82,42 @@ export function ChatComposer({
     return (
       <div className="composer">
         <div className="composer__box">This conversation is blocked.</div>
+      </div>
+    );
+  }
+
+  const normalizedHandle = (conversation.username || conversation.handle || '').replace(/^@/, '').toLowerCase();
+  const isOfficialMiniChatDm =
+    !conversation.is_team &&
+    conversation.conversation_type !== 'channel' &&
+    (conversation.members_can_message === false || normalizedHandle === 'minichat');
+  const isReadOnlyForUser =
+    isOfficialMiniChatDm ||
+    (conversation.members_can_message === false &&
+      conversation.my_role !== 'owner' &&
+      conversation.my_role !== 'admin');
+
+  if (isReadOnlyForUser) {
+    const notice = isOfficialMiniChatDm
+      ? 'Only MiniChat can send messages in this conversation.'
+      : conversation.conversation_type === 'channel'
+        ? 'Only channel admins can post in this channel.'
+        : 'Only group admins can send messages in this group.';
+    return (
+      <div className="composer">
+        <div
+          className="composer__box"
+          style={{
+            justifyContent: 'center',
+            gap: '8px',
+            opacity: 0.8,
+            userSelect: 'none',
+            cursor: 'default',
+          }}
+        >
+          <Lock size={14} />
+          <span>{notice}</span>
+        </div>
       </div>
     );
   }

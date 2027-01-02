@@ -437,3 +437,14 @@ class ReelSave(CoreBase):
         primaryjoin="foreign(ReelSave.user_id) == UserAccount.id",
         viewonly=True,
     )
+
+
+class SystemMessageDelivery(CoreBase):
+    """Tracks official MiniChat DM deliveries (welcome, occasions, birthdays, updates) to prevent duplicates."""
+    __tablename__ = "system_message_deliveries"
+    __table_args__ = (UniqueConstraint("user_id", "delivery_key", name="uq_sys_msg_user_key"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    delivery_key = Column(String(120), nullable=False, index=True)
+    delivered_at = Column(DateTime(timezone=True), default=utcnow)

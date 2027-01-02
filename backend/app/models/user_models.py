@@ -53,6 +53,7 @@ class UserAccount(UsersBase):
 
     # Social profile details
     bio = Column(EncryptedText, nullable=True)
+    birthday = Column(String(16), nullable=True)  # ISO YYYY-MM-DD or MM-DD for birthday wishes
     location = Column(String(120), nullable=True)
     timezone = Column(String(50), nullable=True)
     website = Column(String(255), nullable=True)

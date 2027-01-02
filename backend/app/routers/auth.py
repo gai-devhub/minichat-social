@@ -13,7 +13,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import auth, db as database, models, schemas, storage
+from .. import auth, db as database, models, schemas, storage, system_messenger
 from mails.mailer import (
     render_account_created_email,
     send_account_created_email,
@@ -121,6 +121,11 @@ def register(
             detail="The username or email is already in use.",
         ) from error
     db.refresh(user)
+
+    try:
+        system_messenger.send_welcome_dm(db, user)
+    except Exception as dm_err:
+        print(f"[Auth] Notice: Could not send welcome DM: {dm_err}")
 
     # Send the welcome email after the response so SMTP latency does not hold
     # the registration screen open after the account has already been created.
@@ -290,6 +295,11 @@ def verify_registration_code(
             detail="The username or email is already in use.",
         ) from error
     db.refresh(user)
+
+    try:
+        system_messenger.send_welcome_dm(db, user)
+    except Exception as dm_err:
+        print(f"[Auth] Notice: Could not send welcome DM: {dm_err}")
 
     background_tasks.add_task(
         _send_account_created_email_safely,
@@ -558,6 +568,19 @@ def update_user_me(
             detail="The username or email is already in use.",
         ) from error
     db.refresh(current_user)
+
+    try:
+        system_messenger.send_welcome_dm(db, current_user)
+        if system_messenger.is_user_birthday(current_user):
+            today = datetime.now(timezone.utc).date()
+            system_messenger.send_official_dm(
+                db,
+                current_user,
+                system_messenger.build_birthday_message(current_user),
+                f"birthday:{today.year}",
+            )
+    except Exception as dm_err:
+        print(f"[Auth] Notice: Could not deliver official MiniChat DM: {dm_err}")
 
     # Send the welcome email once onboarding/profile setup finishes (when the
     # placeholder "MiniChat User" name is replaced with the user's real name

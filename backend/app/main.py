@@ -3,14 +3,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
 from uuid import UUID
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 import os
 from fastapi.staticfiles import StaticFiles
-from . import cache, models, storage
+from . import cache, models, storage, system_messenger
 from .rate_limit import RateLimitMiddleware
 from .security import SecurityMiddleware
 from .db import (
@@ -180,6 +180,34 @@ async def cleanup_expired_statuses_loop():
         await asyncio.sleep(30)
 
 
+def _run_official_messages_once() -> None:
+    db = SessionLocal()
+    try:
+        stats = system_messenger.run_scheduled_official_messages(db)
+        if any(stats.values()):
+            print(f"[MiniChat Official] Delivered automated DMs: {stats}")
+    except Exception:
+        db.rollback()
+        import logging
+        logging.getLogger(__name__).exception("Official MiniChat occasion/birthday delivery failed")
+    finally:
+        db.close()
+
+
+async def official_occasions_and_birthdays_loop():
+    """Deliver personalized MiniChat Welcome, Occasion, and Birthday DMs periodically."""
+    while True:
+        try:
+            if cache.acquire_distributed_lock("official_occasions_loop", ttl_seconds=3500):
+                await asyncio.to_thread(_run_official_messages_once)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Official MiniChat occasions worker failed")
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: create all tables across the three database tiers
@@ -243,6 +271,7 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS qr_code VARCHAR(128);"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR(512);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS birthday VARCHAR(16);"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSONB DEFAULT '[]'::jsonb;"))
@@ -322,6 +351,7 @@ async def lifespan(app: FastAPI):
     cleaner_task = asyncio.create_task(cleanup_inactive_accounts_loop())
     expired_messages_task = asyncio.create_task(cleanup_expired_messages_loop())
     expired_statuses_task = asyncio.create_task(cleanup_expired_statuses_loop())
+    official_occasions_task = asyncio.create_task(official_occasions_and_birthdays_loop())
 
     yield
 
@@ -330,8 +360,14 @@ async def lifespan(app: FastAPI):
     cleaner_task.cancel()
     expired_messages_task.cancel()
     expired_statuses_task.cancel()
+    official_occasions_task.cancel()
     try:
-        await asyncio.gather(cleaner_task, expired_messages_task, expired_statuses_task)
+        await asyncio.gather(
+            cleaner_task,
+            expired_messages_task,
+            expired_statuses_task,
+            official_occasions_task,
+        )
     except asyncio.CancelledError:
         pass
     dispose_all_engines()
@@ -515,6 +551,39 @@ def health_check():
         "database_tiers": ["core", "users", "analytics"],
         "cache": cache.get_cache_status(),
     }
+
+
+@app.post("/api/system/broadcast-update")
+def broadcast_system_update(payload: dict, request: Request):
+    """
+    Admin-only endpoint to broadcast a personalized product update or new feature
+    announcement into every user's read-only official MiniChat DM thread.
+    Requires header `X-Admin-Key` matching `SYSTEM_ADMIN_KEY` (or `SECRET_KEY`).
+    Supports `{full_name}` placeholder in `title` and `body`.
+    """
+    from fastapi import HTTPException
+    expected_key = (os.getenv("SYSTEM_ADMIN_KEY") or os.getenv("SECRET_KEY") or "").strip()
+    provided_key = (request.headers.get("x-admin-key") or "").strip()
+    if not expected_key or provided_key != expected_key:
+        raise HTTPException(status_code=403, detail="Invalid or missing admin key.")
+
+    update_key = str(payload.get("update_key") or "").strip()
+    title = str(payload.get("title") or "").strip()
+    body = str(payload.get("body") or "").strip()
+    if not update_key or not body:
+        raise HTTPException(status_code=400, detail="update_key and body are required.")
+
+    db = SessionLocal()
+    try:
+        delivered = system_messenger.broadcast_official_update(
+            db=db,
+            update_key=update_key,
+            title=title,
+            body=body,
+        )
+        return {"ok": True, "update_key": update_key, "delivered_count": delivered}
+    finally:
+        db.close()
 
 
 @app.websocket("/ws/chat/{user_id}")
@@ -781,17 +850,21 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                                 models.BlockedUser.user_id.in_(peer_ids),
                                 models.BlockedUser.blocked_user_id == s_uuid,
                             ).first())
-                        if conv.is_team:
+                        if conv.is_team or not conv.members_can_message:
                             sender_membership = db.query(models.ConversationMember).filter_by(
                                 conversation_id=c_uuid,
                                 user_id=s_uuid,
                             ).first()
                             rejection_reason = None
                             if not sender_membership:
-                                rejection_reason = "Not a member of this team"
-                            elif sender_membership.role != "admin" and not conv.members_can_message:
-                                rejection_reason = "Only team admins can send messages"
-                            elif not conv.media_sharing and (
+                                rejection_reason = "Not a member of this conversation"
+                            elif sender_membership.role not in {"owner", "admin"} and not conv.members_can_message:
+                                rejection_reason = (
+                                    "Only team admins can send messages"
+                                    if conv.is_team
+                                    else "Only MiniChat can send messages in this conversation."
+                                )
+                            elif conv.is_team and not conv.media_sharing and (
                                 media_type in {"image", "video", "audio", "document"}
                                 or (media_url and media_type != "contact")
                             ):

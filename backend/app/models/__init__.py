@@ -32,6 +32,7 @@ from .core_models import (
     StatusLike,
     StatusStory,
     StoryHighlight,
+    SystemMessageDelivery,
     UserNote,
 )
 from .user_models import (
@@ -83,6 +84,7 @@ __all__ = [
     "StatusStory",
     "StatusView",
     "StoryHighlight",
+    "SystemMessageDelivery",
     "UserAccount",
     "UserBackupSetting",
     "UserDataSetting",

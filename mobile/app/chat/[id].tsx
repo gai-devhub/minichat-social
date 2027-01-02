@@ -218,12 +218,18 @@ export default function ChatThreadScreen() {
         member.username?.replace(/^@/, '').toLowerCase() === user?.username?.replace(/^@/, '').toLowerCase(),
       )
     : undefined;
-  const canSendTeamMessages = !conversation?.isBlocked && (!conversation?.isTeam ||
+  const isChannel = conversation?.conversationType === 'channel';
+  const isOfficialMiniChatDm = Boolean(
+    !isChannel &&
+    !conversation?.isTeam &&
+    (conversation?.teamPolicies?.membersCanMessage === false ||
+      conversation?.username?.replace(/^@/, '').toLowerCase() === 'minichat'),
+  );
+  const canSendTeamMessages = !conversation?.isBlocked && !isOfficialMiniChatDm && (!conversation?.isTeam ||
     Boolean(conversation.teamPolicies?.membersCanMessage ?? true) || currentTeamMember?.role === 'admin');
   const canShareTeamMedia = !conversation?.isTeam || Boolean(conversation.teamPolicies?.mediaSharing ?? true);
   const activeOccasion = useActiveOccasion();
-  const isChannel = conversation?.conversationType === 'channel';
-  const hideComposer = Boolean(isChannel && !canSendTeamMessages && !conversation?.isBlocked);
+  const hideComposer = Boolean((isChannel || isOfficialMiniChatDm) && !canSendTeamMessages && !conversation?.isBlocked);
   const disableBottomOverlayClip = !conversation || hideComposer;
 
   useEffect(() => {
@@ -1521,7 +1527,9 @@ export default function ChatThreadScreen() {
                   textAlign: 'center',
                 }}
               >
-                Only channel admins can post in this channel
+                {isOfficialMiniChatDm
+                  ? 'Only MiniChat can send messages in this chat'
+                  : 'Only channel admins can post in this channel'}
               </Text>
             </View>
           )}

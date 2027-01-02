@@ -869,12 +869,13 @@ async def send_message(
             raise HTTPException(status_code=403, detail="Messaging is unavailable while one of you has blocked the other")
         blocked_by_recipient = any(b.blocked_user_id == current_user.id for b in blocks)
 
-    if conv.is_team and member.role not in {"owner", "admin"} and not conv.members_can_message:
-        detail_msg = (
-            "Only channel admins can broadcast posts"
-            if conv.conversation_type == "channel"
-            else "Only group admins can send messages"
-        )
+    if not conv.members_can_message and member.role not in {"owner", "admin"}:
+        if conv.conversation_type == "channel":
+            detail_msg = "Only channel admins can broadcast posts"
+        elif conv.is_team:
+            detail_msg = "Only group admins can send messages"
+        else:
+            detail_msg = "Only MiniChat can send messages in this conversation."
         raise HTTPException(status_code=403, detail=detail_msg)
     has_restricted_media = msg_in.media_type in {"image", "video", "audio", "document"} or (
         bool(msg_in.media_url) and msg_in.media_type != "contact"
@@ -2362,7 +2363,7 @@ async def forward_message(
         target_conv = db.query(models.Conversation).filter_by(id=target_conv_id).first()
         if not target_conv:
             continue
-        if target_conv.is_team and target_member.role not in {"owner", "admin"} and not target_conv.members_can_message:
+        if not target_conv.members_can_message and target_member.role not in {"owner", "admin"}:
             continue
 
         now_ts = utcnow()

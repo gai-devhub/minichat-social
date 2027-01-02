@@ -38,6 +38,7 @@ class UserUpdate(BaseModel):
     location: Optional[str] = None
     timezone: Optional[str] = None
     bio: Optional[str] = None
+    birthday: Optional[str] = None
     website: Optional[str] = None
     education: Optional[List[EducationItem]] = None
     social_links: Optional[List[SocialLinkItem]] = None
@@ -97,6 +98,7 @@ class UserOut(BaseModel):
     location: Optional[str] = None
     timezone: Optional[str] = None
     bio: Optional[str] = None
+    birthday: Optional[str] = None
     website: Optional[str] = None
     education: Optional[List[dict]] = None
     social_links: Optional[List[dict]] = None
