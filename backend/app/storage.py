@@ -314,6 +314,8 @@ def cleanup_expired_statuses(db: Session) -> int:
                 f"{len(failed_urls)} media object(s) could not be deleted."
             )
             continue
+        # Purge cross-tier story views from minichat_analytics_db before deleting the story
+        db.query(models.StatusView).filter_by(status_id=s.id).delete(synchronize_session=False)
         db.delete(s)
         deleted_count += 1
 

@@ -25,7 +25,7 @@ minichat-social/
 │   ├── mails/                    # SMTP mailer & Jinja2 HTML/TXT templates (OTP, welcome, reset, login link)
 │   ├── 001_chat.sql              # Reference SQL schema
 │   ├── init_db.py                # Schema creation & baseline setup
-│   ├── migrate_encrypt_messages.py # One-time migration to encrypt legacy plaintext rows
+│   ├── scripts/migrate_encrypt_messages.py # One-time migration to encrypt legacy plaintext rows
 │   └── requirements.txt
 ├── web/
 │   ├── src-tauri/                # Tauri v2 Rust desktop shell (macOS .app/.dmg & Windows)

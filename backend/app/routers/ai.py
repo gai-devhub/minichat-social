@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import auth, database, models
+from .. import auth, db as database, models
 
 router = APIRouter(prefix="/api/ai", tags=["AI Assistant"])
 

@@ -9,7 +9,7 @@ Mini Chat uses **PostgreSQL 14+** accessed through **SQLAlchemy 2.0** (`backend/
 - **Connection**: Configured via `DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/minichatDB` in `README.md` / `database.py`).
 - **Fresh Setup / Reset**: `python3 backend/init_db.py` drops and recreates the `public` schema, runs `Base.metadata.create_all`, and ensures the baseline system state is ready.
 - **Startup Schema Guards**: `lifespan` in `backend/app/main.py` runs `Base.metadata.create_all(bind=engine)` and executes idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements for incremental columns (`two_step_pin_hash`, `qr_code`, `disappearing_seconds`, `expires_at`, `audio_waveform`, `ephemeral_views_used`, `phone_digits`, `phone_last9`, etc.).
-- **Legacy Encryption Migration**: `backend/migrate_encrypt_messages.py` encrypts existing plaintext `Message.text`, `reply_snapshot`, and `Notification` fields using AES-256-GCM.
+- **Legacy Encryption Migration**: `backend/scripts/migrate_encrypt_messages.py` encrypts existing plaintext `Message.text`, `reply_snapshot`, and `Notification` fields using AES-256-GCM.
 
 ### Schema Initialization & Startup Migration Pipeline
 

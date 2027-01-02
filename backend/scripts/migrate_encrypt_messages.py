@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
 """
 Migration Script: Encrypt Existing Database Messages with AES-256-GCM
-Scans existing rows in 'messages' and 'notifications' tables in PostgreSQL.
+Scans existing rows in 'messages' and 'notifications' tables in PostgreSQL (`minichat_core_db`).
 Any rows where 'text' or 'body' is not already encrypted (does not start with 'aes-gcm:v1:')
 will be encrypted in-place using the configured AES-256-GCM key.
 """
 
+import json
 import sys
-import os
+from pathlib import Path
 
-# Ensure backend root is in sys.path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Ensure backend root is in sys.path when invoked from any directory
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 from dotenv import load_dotenv
-load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+load_dotenv(BACKEND_DIR / ".env")
 
 from sqlalchemy import text
-from app.database import engine, SessionLocal
+from app.db import CoreSessionLocal, core_engine as engine
 from app.crypto import encrypt_text, encrypt_snapshot, CIPHER_PREFIX
 
 
 def migrate_existing_data():
-    print(f"Connecting to database: {engine.url.render_as_string(hide_password=True)}")
-    session = SessionLocal()
+    print(f"Connecting to Core DB: {engine.url.render_as_string(hide_password=True)}")
+    session = CoreSessionLocal()
     try:
         # 1. Encrypt existing unencrypted messages
         msg_rows = session.execute(
@@ -53,7 +56,6 @@ def migrate_existing_data():
                     params["enc_text"] = updates["text"]
                 if "reply_target_snapshot" in updates:
                     set_clauses.append("reply_target_snapshot = CAST(:enc_snapshot AS jsonb)")
-                    import json
                     params["enc_snapshot"] = json.dumps(updates["reply_target_snapshot"])
 
                 stmt = f"UPDATE messages SET {', '.join(set_clauses)} WHERE id = :msg_id;"

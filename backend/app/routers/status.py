@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
-from .. import auth, database, models, recommendation, schemas, storage
+from .. import auth, db as database, models, recommendation, schemas, storage
 from ..ws_manager import schedule_targeted_broadcast
 
 router = APIRouter(prefix="/api/status", tags=["Status Stories"])

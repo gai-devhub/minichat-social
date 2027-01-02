@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 import bcrypt
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
-from . import database, models
+from . import db as database, models
 
 # Constants
 SECRET_KEY = os.getenv(

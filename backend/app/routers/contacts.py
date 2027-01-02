@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, selectinload
 
-from .. import auth, database, models, schemas
+from .. import auth, db as database, models, schemas
 
 router = APIRouter(prefix="/api/contacts", tags=["Contacts & Social Graph"])
 

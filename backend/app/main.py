@@ -11,7 +11,14 @@ from fastapi.middleware.gzip import GZipMiddleware
 import os
 from fastapi.staticfiles import StaticFiles
 from . import models, storage
-from .database import Base, SessionLocal, engine
+from .db import (
+    SessionLocal,
+    analytics_engine,
+    core_engine,
+    create_all_tables,
+    dispose_all_engines,
+    users_engine,
+)
 from .routers import ai, auth as auth_router, chats, contacts, link_preview, notifications, reels, status, upload
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
@@ -166,23 +173,14 @@ async def cleanup_expired_statuses_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: create all tables
-    Base.metadata.create_all(bind=engine)
-    with engine.begin() as conn:
+    # Startup: create all tables across the three database tiers
+    create_all_tables()
+    from sqlalchemy import text
+
+    # Tier 1: Core Master DB (minichat_core_db)
+    with core_engine.begin() as conn:
         try:
-            from sqlalchemy import text
             conn.execute(text("ALTER TYPE message_status_enum ADD VALUE IF NOT EXISTS 'blocked';"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS delete_account_away_for VARCHAR(50) DEFAULT '6 months';"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_verification BOOLEAN DEFAULT FALSE;"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_pin_hash VARCHAR(255);"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(120);"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS qr_code VARCHAR(128);"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR(512);"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB DEFAULT '[]'::jsonb;"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '[]'::jsonb;"))
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSONB DEFAULT '[]'::jsonb;"))
-            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_qr_code ON users(qr_code);"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS disappearing_seconds INTEGER NOT NULL DEFAULT 0;"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS handle VARCHAR(64);"))
             conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;"))
@@ -205,11 +203,40 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS location_data JSONB;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS forwarded_from_id UUID REFERENCES messages(id) ON DELETE SET NULL;"))
             conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS forwarded_from_name VARCHAR(120);"))
-            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_type VARCHAR(16) NOT NULL DEFAULT 'none';"))
-            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_hash VARCHAR(255);"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS stickers JSONB DEFAULT '[]'::jsonb;"))
             conn.execute(text("ALTER TABLE status_stories ADD COLUMN IF NOT EXISTS reactions JSONB DEFAULT '{}'::jsonb;"))
+            # High-throughput composite indexes for hot chat, stories, reels, and notes queries
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_user_conv ON conversation_members(user_id, conversation_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_conv_user ON conversation_members(conversation_id, user_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_expires_created ON status_stories(expires_at, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_user_created ON status_stories(user_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_created_desc ON reels(created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_user_created ON reels(user_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_likes_reel_user ON reel_likes(reel_id, user_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_comments_reel_created ON reel_comments(reel_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_notes_expires_created ON user_notes(expires_at, created_at DESC);"))
+        except Exception as col_err:
+            print(f"Warning verifying core DB columns/indexes: {col_err}")
+
+    # Tier 2: App / Users DB (minichat_users_db)
+    with users_engine.begin() as conn:
+        try:
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS delete_account_away_for VARCHAR(50) DEFAULT '6 months';"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_verification BOOLEAN DEFAULT FALSE;"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_pin_hash VARCHAR(255);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(120);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS qr_code VARCHAR(128);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR(512);"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSONB DEFAULT '[]'::jsonb;"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_qr_code ON users(qr_code);"))
+            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_type VARCHAR(16) NOT NULL DEFAULT 'none';"))
+            conn.execute(text("ALTER TABLE user_backup_settings ADD COLUMN IF NOT EXISTS e2e_secret_hash VARCHAR(255);"))
             conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS language VARCHAR(32) DEFAULT 'en';"))
             conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS notification_settings JSONB DEFAULT '{}'::jsonb;"))
             conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS connected_accounts JSONB DEFAULT '{}'::jsonb;"))
@@ -226,18 +253,6 @@ async def lifespan(app: FastAPI):
             """))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_digits ON users(phone_digits);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_last9 ON users(phone_last9);"))
-            # High-throughput composite indexes for hot chat, stories, reels, and notes queries
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_messages_sender_created ON messages(sender_id, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_user_conv ON conversation_members(user_id, conversation_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_conv_members_conv_user ON conversation_members(conversation_id, user_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_expires_created ON status_stories(expires_at, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_user_created ON status_stories(user_id, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_created_desc ON reels(created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reels_user_created ON reels(user_id, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_likes_reel_user ON reel_likes(reel_id, user_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reel_comments_reel_created ON reel_comments(reel_id, created_at DESC);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_notes_expires_created ON user_notes(expires_at, created_at DESC);"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_offline_quota_user_month ON user_offline_quotas(user_id, month_key);"))
             # Enable pg_trgm trigram GIN indexes for sub-15ms substring search on 200k+ users
             try:
@@ -247,7 +262,18 @@ async def lifespan(app: FastAPI):
             except Exception as trgm_err:
                 print(f"Info: pg_trgm indexes skipped ({trgm_err})")
         except Exception as col_err:
-            print(f"Warning verifying columns/tables: {col_err}")
+            print(f"Warning verifying users DB columns/indexes: {col_err}")
+
+    # Tier 3: Analytics / Logs DB (minichat_analytics_db)
+    with analytics_engine.begin() as conn:
+        try:
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_engagement_user_created ON user_engagement_events(user_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_engagement_story_created ON user_engagement_events(story_id, created_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_status_views_status_viewer ON status_views(status_id, viewer_id);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_call_sessions_caller_started ON call_sessions(caller_id, started_at DESC);"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_call_sessions_receiver_started ON call_sessions(receiver_id, started_at DESC);"))
+        except Exception as col_err:
+            print(f"Warning verifying analytics DB indexes: {col_err}")
 
     # Ensure official public channel exists
     db = SessionLocal()
@@ -294,7 +320,7 @@ async def lifespan(app: FastAPI):
         await asyncio.gather(cleaner_task, expired_messages_task, expired_statuses_task)
     except asyncio.CancelledError:
         pass
-    engine.dispose()
+    dispose_all_engines()
 
 
 app = FastAPI(title="MiniChat Social API", lifespan=lifespan)

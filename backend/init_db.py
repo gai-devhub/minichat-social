@@ -1,30 +1,48 @@
 import secrets
 from sqlalchemy import text
-from app.database import engine, SessionLocal
+from app.db import (
+    CoreSessionLocal,
+    analytics_engine,
+    core_engine,
+    create_all_tables,
+    users_engine,
+)
 from app import models
 
 
 def migrate_fresh():
     """
-    Drops all existing tables and types in PostgreSQL, recreates clean tables
-    for MiniChat Social (direct chats, groups, broadcast channels, contacts, stories, calls),
-    and seeds an official MiniChat Updates public channel.
+    Drops all existing tables and types across the three PostgreSQL database tiers
+    (minichat_core_db, minichat_users_db, minichat_analytics_db), re-enables required
+    PostgreSQL extensions, recreates clean tables for each tier, and seeds the
+    official MiniChat Updates public channel.
     """
-    print(f"Connecting to database: {engine.url}")
+    tier_configs = [
+        ("users (minichat_users_db)", users_engine, ("uuid-ossp", "pg_trgm")),
+        ("core (minichat_core_db)", core_engine, ("uuid-ossp", "pg_trgm")),
+        ("analytics (minichat_analytics_db)", analytics_engine, ("uuid-ossp",)),
+    ]
+    seen_ids: set[int] = set()
 
-    with engine.begin() as conn:
-        print("Dropping existing public schema...")
-        conn.execute(text("DROP SCHEMA public CASCADE;"))
-        conn.execute(text("CREATE SCHEMA public;"))
-        conn.execute(text("GRANT ALL ON SCHEMA public TO postgres;"))
-        conn.execute(text("GRANT ALL ON SCHEMA public TO public;"))
-        print("Schema reset successfully.")
+    for label, eng, extensions in tier_configs:
+        if id(eng) in seen_ids:
+            continue
+        seen_ids.add(id(eng))
+        print(f"Resetting {label}: {eng.url.render_as_string(hide_password=True)}")
+        with eng.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE;"))
+            conn.execute(text("CREATE SCHEMA public;"))
+            conn.execute(text("GRANT ALL ON SCHEMA public TO postgres;"))
+            conn.execute(text("GRANT ALL ON SCHEMA public TO public;"))
+            for ext in extensions:
+                conn.execute(text(f'CREATE EXTENSION IF NOT EXISTS "{ext}";'))
+        print(f"Schema & extensions reset successfully for {label}.")
 
-    print("Re-creating all database tables from SQLAlchemy models...")
-    models.Base.metadata.create_all(bind=engine)
+    print("Re-creating all tables across the three database tiers...")
+    create_all_tables()
     print("Tables created successfully.")
 
-    db = SessionLocal()
+    db = CoreSessionLocal()
     try:
         existing = (
             db.query(models.Conversation)
@@ -54,7 +72,7 @@ def migrate_fresh():
     finally:
         db.close()
 
-    print("Fresh migration completed successfully!")
+    print("Fresh three-tier migration completed successfully!")
 
 
 if __name__ == "__main__":

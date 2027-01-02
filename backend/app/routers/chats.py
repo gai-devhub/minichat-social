@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session, selectinload
 
-from .. import auth, database, models, schemas
+from .. import auth, db as database, models, schemas
 from ..storage import delete_file
 from ..ws_manager import (
     broadcast_all,

@@ -13,7 +13,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import auth, database, models, schemas, storage
+from .. import auth, db as database, models, schemas, storage
 from mails.mailer import (
     render_account_created_email,
     send_account_created_email,

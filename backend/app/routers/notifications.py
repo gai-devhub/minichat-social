@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from .. import auth, database, models, schemas
+from .. import auth, db as database, models, schemas
 
 router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
 

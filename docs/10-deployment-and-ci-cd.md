@@ -93,6 +93,6 @@ git push origin v1.0.1
 ## 10.3 Operational Notes
 
 - **Build Artifacts & Cache Clearing**: `web/dist/`, `web/src-tauri/target/`, and `mobile/ios/` are gitignored. Clear local caches via `rm -rf web/node_modules/.vite web/dist mobile/.expo`.
-- **Legacy Message Encryption**: If upgrading an existing database with unencrypted messages, run `python3 backend/migrate_encrypt_messages.py` after setting `AES_ENCRYPTION_KEY`.
+- **Legacy Message Encryption**: If upgrading an existing database with unencrypted messages, run `python3 backend/scripts/migrate_encrypt_messages.py` after setting `AES_ENCRYPTION_KEY`.
 - **SMTP & S3 Optionality**: Without SMTP credentials, OTP/welcome/reset emails are not sent externally; without S3 credentials, uploads fall back to `backend/uploads/` served from `/uploads`.
 - **Startup Schema Migrations**: `backend/app/main.py` automatically applies idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements (such as `ephemeral_views_used`, `phone_digits`, `phone_last9`) on server restart.
