@@ -1,6 +1,6 @@
 # MiniChat — Social Messaging, Groups, Channels, Stories & Reels
 
-A real-time consumer social messaging platform inspired by **WhatsApp**, **Telegram**, and **Instagram**, built with **FastAPI** (Python), **PostgreSQL**, **React / Vite / Tauri v2** (Web & macOS/Windows Desktop), and **React Native / Expo** (iOS & Android).
+A real-time consumer social messaging platform inspired by **WhatsApp**, **Telegram**, and **Instagram**, built with **FastAPI** (Python), **PostgreSQL**, **React / Vite / Tauri v2** (Web & macOS/Windows/Linux Desktop), and **React Native / Expo** (iOS & Android).
 
 ---
 
@@ -70,8 +70,14 @@ npm run dev
 # Tauri desktop dev mode
 npm run tauri:dev
 
-# Build macOS .app & .dmg (outputs to web/src-tauri/target/release/bundle/)
+# Build macOS .app & .dmg (run on macOS — outputs to web/src-tauri/target/release/bundle/)
 npm run tauri:build
+
+# Build Windows .exe (NSIS) & .msi installers (run on Windows — outputs to web/src-tauri/target/release/bundle/)
+npm run tauri:build -- --bundles nsis,msi
+
+# Build Linux .AppImage, .deb & .rpm packages (run on Linux — outputs to web/src-tauri/target/release/bundle/)
+npm run tauri:build -- --bundles appimage,deb,rpm
 ```
 
 ### 4. Mobile App Setup (Expo)
